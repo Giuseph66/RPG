@@ -23,7 +23,8 @@ import { createPlatformRandomSource, parseDiceFormula, rollExpression } from "@d
 import type { CoinDenomination } from "@domain/contracts/primitives";
 import { COMPENDIUM_CATEGORIES } from "@application/compendium/types";
 import { CREATURE_SIZES, CREATURE_TYPES } from "@domain/creatures";
-import { bookCreatures, CREATURE_SORTS, masterCreatures, playerCreatures, searchCreatures, searchSpells, SPELL_CLASSES, type CreatureEntry } from "./catalog-queries";
+import type { CreatureSearchFilters, ExpandedCreatureCatalog } from "@application/creatures";
+import { bookCreatures, CREATURE_SORTS, expandedCreature, masterCreatures, playerCreatures, searchCreatures, searchSpells, SPELL_CLASSES, type CreatureEntry } from "./catalog-queries";
 import { ChatSheetUnavailableError, DEFAULT_CHAT_SCOPE } from "@application/ports/chat-agent";
 import { ownSlots, preparedLimitFor } from "@domain/character/evolution/spell-tables";
 
@@ -42,6 +43,8 @@ interface Dependencies {
   readonly ids: IdGenerator;
   readonly clock: Clock;
   readonly currentUid: () => string | undefined;
+  /** Imported creature catalog, already set to not repeat the book creatures. */
+  readonly expandedCatalog?: () => Pick<ExpandedCreatureCatalog, "search" | "getById">;
 }
 const text = (input: Record<string, unknown>, key: string, max = 8000): string => {
   if (typeof input[key] !== "string" || !input[key].trim() || input[key].length > max) throw new Error(`Informe ${key} com até ${max} caracteres.`);
@@ -66,7 +69,7 @@ function passage(content: string, query: string): string {
 const prop = (description: string) => ({ type: "string", description });
 const tool = (name: string, description: string, properties: Record<string, unknown> = {}, required: string[] = []): ChatToolDefinition => ({ type: "function", function: { name, description, parameters: { type: "object", properties, required, additionalProperties: false } } });
 export const READ_TOOLS = [
-  tool("search_creatures", "Filtra, ordena e compara as criaturas do livro e as da campanha que esta pessoa pode ver (bestas, monstros, NPCs, elenco) em UMA chamada. Use sempre para criatura, animal, besta ou monstro: maior/menor PV, CA, furtividade, velocidade, por ND ou tipo. Nunca procure criaturas nome a nome. topPerChallenge devolve a melhor de cada ND segundo sortBy. Com query e detail devolve a ficha completa (até 3).", { query: prop("Parte do nome, só quando o usuário citou uma criatura"), origin: { type: "string", enum: ["all", "book", "campaign"], description: "campaign = só o elenco da campanha" }, type: { type: "string", enum: [...CREATURE_TYPES], description: "beast = besta/animal" }, size: { type: "string", enum: [...CREATURE_SIZES] }, minChallenge: { type: "number", description: "ND mínimo; 1/4 = 0.25" }, maxChallenge: { type: "number" }, minHitPoints: { type: "number" }, sortBy: { type: "string", enum: [...CREATURE_SORTS], description: "hitPoints = PV/vida; stealth = furtividade; challengeRating = ND" }, order: { type: "string", enum: ["desc", "asc"] }, topPerChallenge: { type: "boolean" }, includeSwarms: { type: "boolean", description: "false exclui enxames" }, limit: { type: "integer", minimum: 1, maximum: 30 }, detail: { type: "boolean" } }),
+  tool("search_creatures", "Filtra, ordena e compara as criaturas do livro, do catálogo ampliado (importadas; 'criaturas ampliadas') e as da campanha que esta pessoa pode ver (bestas, monstros, NPCs, elenco) em UMA chamada. Use sempre para criatura, animal, besta ou monstro: maior/menor PV, CA, furtividade, velocidade, por ND ou tipo. Nunca procure criaturas nome a nome. topPerChallenge devolve a melhor de cada ND segundo sortBy. Com query e detail devolve a ficha completa (até 3).", { query: prop("Parte do nome, só quando o usuário citou uma criatura"), origin: { type: "string", enum: ["all", "book", "expanded", "campaign"], description: "expanded = só o catálogo ampliado; campaign = só o elenco da campanha" }, type: { type: "string", enum: [...CREATURE_TYPES], description: "beast = besta/animal" }, size: { type: "string", enum: [...CREATURE_SIZES] }, minChallenge: { type: "number", description: "ND mínimo; 1/4 = 0.25" }, maxChallenge: { type: "number" }, minHitPoints: { type: "number" }, sortBy: { type: "string", enum: [...CREATURE_SORTS], description: "hitPoints = PV/vida; stealth = furtividade; challengeRating = ND" }, order: { type: "string", enum: ["desc", "asc"] }, topPerChallenge: { type: "boolean" }, includeSwarms: { type: "boolean", description: "false exclui enxames" }, limit: { type: "integer", minimum: 1, maximum: 30 }, detail: { type: "boolean" } }),
   tool("search_spells", "Filtra e lista magias do livro em UMA chamada por círculo, classe, escola, concentração ou ritual. detail devolve a descrição completa (até 3 resultados).", { query: prop("Parte do nome ou da descrição"), level: { type: "integer", minimum: 0, maximum: 9, description: "0 = truque" }, minLevel: { type: "integer", minimum: 0 }, maxLevel: { type: "integer", maximum: 9 }, class: { type: "string", enum: [...SPELL_CLASSES] }, school: prop("Escola em português"), concentration: { type: "boolean" }, ritual: { type: "boolean" }, limit: { type: "integer", minimum: 1, maximum: 30 }, detail: { type: "boolean" } }),
   tool("search_rules", "Busca textos de regras, itens, talentos e classes no livro/compêndio. Envie todos os termos de uma vez em queries (até 5). Para listas ou comparações use search_creatures ou search_spells. Retorna fontes reais.", { queries: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 5, description: "Termos curtos, em português" }, category: { type: "string", enum: COMPENDIUM_CATEGORIES.map((item) => item.id) } }, ["queries"]),
   tool("read_sheet", "Consulta a ficha selecionada, cálculos do motor, recursos, equipamentos e magias. section limita o contexto.", { section: { type: "string", enum: ["all", "identity", "abilities", "combat", "inventory", "spells", "resources"] } }),
@@ -188,6 +191,41 @@ export function createGameChatAgent(d: Dependencies): ChatAgent {
     // Input is displayed verbatim for review and revalidated again at commit.
     return { content: "Proposta preparada. Nada foi executado. O usuário precisa revisar e confirmar no cartão da resposta.", proposal: { name, label, input, scope, ...(review ? { review: review.slice(0, 4000) } : {}), ...(revision === undefined ? {} : { expectedRevision: revision }) } };
   }
+  let expanded: ReturnType<NonNullable<Dependencies["expandedCatalog"]>> | undefined;
+  /** Only the best matches come over: the catalog has tens of thousands, ranked where its index lives. */
+  async function expandedCreatures(input: Record<string, unknown>) {
+    const none = { entries: [] as CreatureEntry[], total: 0, notice: "" };
+    if (input.origin === "book" || input.origin === "campaign") return none;
+    const query = typeof input.query === "string" ? input.query.trim() : "";
+    const sort = typeof input.sortBy === "string" ? input.sortBy : query ? "name" : "challengeRating";
+    if (sort !== "name" && sort !== "challengeRating" && sort !== "hitPoints" && sort !== "armorClass") return { ...none, notice: `\nO catálogo ampliado não ordena por ${sort}: a resposta não o considera; diga isso.` };
+    expanded ??= d.expandedCatalog!();
+    const filters: CreatureSearchFilters = {
+      source: "expanded", includeReferences: false, limit: 60, ...(query ? { query } : {}),
+      ...(typeof input.type === "string" ? { creatureType: input.type as CreatureSearchFilters["creatureType"] } : {}),
+      ...(typeof input.size === "string" ? { size: input.size as CreatureSearchFilters["size"] } : {}),
+      ...(typeof input.minChallenge === "number" ? { minChallenge: input.minChallenge } : {}),
+      ...(typeof input.maxChallenge === "number" ? { maxChallenge: input.maxChallenge } : {}),
+      ...(typeof input.minHitPoints === "number" ? { minHitPoints: input.minHitPoints } : {}),
+      ...(input.includeSwarms === false ? { includeSwarms: false } : {}),
+      // Name searches keep the catalog's relevance order, so the exact match is never cut by the alphabet.
+      ...(sort === "name" ? (query ? {} : { order: "name" }) : { sortBy: sort, descending: input.order !== "asc", ...(input.topPerChallenge === true ? { perChallenge: 3, limit: 200 } : {}) }),
+    };
+    const found = await expanded.search(filters);
+    if (!found.ok) throw new Error(found.error.message);
+    let total = found.value.total;
+    if (filters.perChallenge) {
+      const { perChallenge: _perChallenge, ...every } = filters;
+      const all = await expanded.search({ ...every, limit: 1 });
+      if (all.ok) total = all.value.total;
+    }
+    const detailed = input.detail === true && total <= 3;
+    const entries = await Promise.all(found.value.entries.map(async (entry) => {
+      const block = detailed ? await expanded!.getById(entry.id) : undefined;
+      return expandedCreature(entry, block?.ok ? block.value : undefined);
+    }));
+    return { entries, total, notice: "" };
+  }
   async function invoke(uid: string, scope: ChatScope, name: string, input: Record<string, unknown>): Promise<ChatToolResult> {
     await role(uid, scope);
     if (!tools(scope).some((item) => item.function.name === name)) throw new Error("Ferramenta não permitida para o contexto compartilhado.");
@@ -227,8 +265,13 @@ export function createGameChatAgent(d: Dependencies): ChatAgent {
         catch { notice = "\nO elenco da campanha não pôde ser lido agora; avise que a resposta considera só o livro."; }
       }
       if (scope.rules) { await d.loadCatalog(); visible.push(...bookCreatures(d.compendium, d.pack.manifest)); }
+      let omitted = 0;
+      if (scope.rules && d.expandedCatalog) {
+        try { const found = await expandedCreatures(input); visible.push(...found.entries); omitted = found.total - found.entries.length; notice += found.notice; }
+        catch { notice += "\nO catálogo ampliado não pôde ser lido agora; avise que a resposta não o considera."; }
+      }
       session(uid);
-      const listing = searchCreatures(visible, input);
+      const listing = searchCreatures(visible, input, { expanded: omitted });
       const campaignSources = listing.campaign.slice(0, 8).map((entry) => source("campaign", entry.name, `Elenco da campanha · ${master ? "registro do mestre" : "revelado a você"}`, `PV ${entry.hitPoints ?? "não informado"} · CA ${entry.armorClass ?? "não informada"}`, "/journey/creatures", entry.updatedAt));
       return { content: listing.content + notice, sources: [...(listing.names.length ? [source("rule", listing.title, listing.locator, listing.names.join("\n").slice(0, 3500), "/compendium/creature")] : []), ...campaignSources] };
     }

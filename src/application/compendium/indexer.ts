@@ -1,7 +1,7 @@
 import type { RulePack } from "@domain/contracts/definitions/rulepack";
 import type { EntityId, EntityType, RulesetRef } from "@domain/contracts/ids";
 import type { SourceRef } from "@domain/contracts/primitives";
-import type { CreatureStatBlock } from "@domain/creatures";
+import { isSafeCreatureImageSource, type CreatureStatBlock, type CreatureType } from "@domain/creatures";
 
 import { findCanonicalDescription } from "@data/correto/integracao";
 import { normalizeSearchText } from "./search";
@@ -120,15 +120,47 @@ export function mergeCreatureBookEntries(items: readonly CompendiumCatalogItem[]
   });
 }
 
+/** Primeira palavra da linha de tipo impressa no livro ("Dragão miúdo, neutro e bom"); "corruptor" é a tradução antiga de ínfero. */
+const PRINTED_CREATURE_TYPES: Readonly<Record<string, CreatureType>> = {
+  aberracao: "aberration", besta: "beast", celestial: "celestial", constructo: "construct", dragao: "dragon", elemental: "elemental", fada: "fey",
+  infero: "fiend", corruptor: "fiend", gigante: "giant", humanoide: "humanoid", monstruosidade: "monstrosity", limo: "ooze", planta: "plant", "morto-vivo": "undead",
+};
+
+/** Criaturas do Apêndice D que ficaram só como texto: o tipo vem da linha logo após o nome no bloco impresso. */
+function printedCreatureType(text: unknown): CreatureType | undefined {
+  if (typeof text !== "string") return undefined;
+  for (const line of text.split(/\n+/).slice(0, 3)) {
+    const found = PRINTED_CREATURE_TYPES[normalizeSearchText(line).split(/[\s,(]/)[0] ?? ""];
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** ND impresso no bloco de texto ("Nível de Desafio 1/4 (50 XP)"). */
+function printedChallenge(text: unknown): number | undefined {
+  if (typeof text !== "string") return undefined;
+  const match = /N[íi]vel de Desafio\s+(\d+)(?:\/(\d+))?/i.exec(text);
+  return match ? Number(match[1]) / Number(match[2] ?? 1) : undefined;
+}
+
 export function createIndexEntry(item: CompendiumCatalogItem): CompendiumIndexEntry {
   const definition = item.definition;
   const definitionId = "id" in definition ? definition.id : definition.templateId;
   const tags = "tags" in definition ? definition.tags : [];
   const searchableDefinitionText = collectText(definition).join(" ");
   const searchText = normalizeSearchText([item.summary, item.aliases?.join(" "), item.category, item.entityType, searchableDefinitionText].filter(Boolean).join(" "));
+  const creature = "kind" in definition && definition.kind === "book-creature" ? (definition as CompendiumBookCreatureDefinition).statBlock : undefined;
+  const printedText = !creature && item.category === "creature" && "text" in definition ? definition.text : undefined;
+  const printedType = printedCreatureType(printedText);
+  const challenge = creature?.challengeRating ? creature.challengeRating.numerator / creature.challengeRating.denominator : printedChallenge(printedText);
+  const creatureFields = {
+    ...(creature ? { creatureType: creature.creatureType, ...(isSafeCreatureImageSource(creature.image?.src) ? { imageSrc: creature.image.src } : {}) } : printedType ? { creatureType: printedType } : {}),
+    ...(challenge !== undefined && Number.isFinite(challenge) ? { challenge } : {}),
+  };
   if (item.kind === "static") {
     if (!item.category) throw new Error("Entrada estática do compêndio precisa de categoria.");
     return {
+      ...creatureFields,
       key: `${item.ruleset.id}@${item.ruleset.version}:static:${item.category}:${String(definitionId)}`,
       ref: { kind: "static", rulesetId: item.ruleset.id, entityId: String(definitionId), category: item.category },
       ruleset: item.ruleset,

@@ -77,6 +77,7 @@ import type { CampaignLogPort } from "@application/ports/campaign-log";
 import { AppRouter } from "./router";
 import { createChatService } from "@application/chat/service";
 import { createGameChatAgent } from "@application/chat/game-agent";
+import { createExpandedCreatureCatalogClient } from "@infrastructure/creatures/expanded-catalog-client";
 import { createFirestoreChatRepository } from "@infrastructure/cloud/firebase/chat-repository";
 import { createGeminiClient } from "@infrastructure/ai/gemini-client";
 
@@ -764,6 +765,7 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
       services, repository: chatRepository, characters: characterRepository, campaigns: campaignRepository,
       dice: diceHistoryRepository, compendium: compendiumService, loadCatalog: loadCompendiumCatalog,
       session, creatures: creatureService, pack: activePack, ruleContext: STATIC_RULE_CONTEXT,
+      expandedCatalog: () => { const listed = wildShape.listCatalog({}); return createExpandedCreatureCatalogClient({ existing: listed.ok ? listed.value : [] }); },
       ids: idGenerator, clock, currentUid: () => auth?.currentSession()?.uid,
     })) : undefined;
     const registry = createFeatureRegistry({

@@ -22,7 +22,11 @@ describe("loadPhbPtBrLocal2017", () => {
       expect(result.value.conditions.size).toBe(15);
       expect(result.value.progression.table).toHaveLength(20);
       expect(result.value.creatures?.size).toBe(95);
+      expect([...(result.value.creatures?.values() ?? [])].filter((creature) => creature.image !== undefined)).toHaveLength(94);
       expect(result.value.creatures?.get(asEntityId("appendix-a-lobo"))?.name).toBe("LOBO");
+      expect(result.value.creatures?.get(asEntityId("appendix-a-lobo"))?.image?.src).toBe("https://www.dnd5eapi.co/api/images/monsters/wolf.png");
+      expect(result.value.creatures?.get(asEntityId("appendix-a-lobo"))?.armorClass).toBe(13);
+      expect(result.value.creatures?.get(asEntityId("appendix-a-enxame-de-piranhas"))?.image).toBeUndefined();
       expect(isOk(resolveRace(result.value, ref("dwarf")))).toBe(true);
       expect(isOk(resolveClass(result.value, ref("barbarian")))).toBe(true);
       expect(isOk(resolveEquipment(result.value, ref("dagger")))).toBe(true);

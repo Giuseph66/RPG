@@ -1,0 +1,22 @@
+[
+  {
+    "name": "Wolf",
+    "source": "XGE",
+    "images": [
+      {
+        "type": "image",
+        "href": { "type": "external", "url": "https://cdn.example.test/Wolf.webp" }
+      }
+    ]
+  },
+  {
+    "name": "Wolf",
+    "source": "MM",
+    "images": [
+      {
+        "type": "image",
+        "href": { "type": "internal", "path": "bestiary/MM/Wolf.webp" }
+      }
+    ]
+  }
+]

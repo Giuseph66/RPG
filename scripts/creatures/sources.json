@@ -1,0 +1,24 @@
+{
+  "sources": [
+    {
+      "id": "srd-5-2-1",
+      "name": "D&D System Reference Document v5.2.1",
+      "path": "${RPG_CREATURE_STAGING}/srd-5.2.1/data/monsters.json",
+      "reportPath": "adkinn/srd-5.2.1:data/monsters.json",
+      "adapter": "open5e",
+      "url": "https://github.com/adkinn/srd-5.2.1",
+      "license": "CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/",
+      "licenseStatus": "verified",
+      "restrictions": ["attribution"],
+      "redistributable": true
+    }
+  ],
+  "imageIndexPath": "scripts/creature-images/index.json",
+  "existing": {
+    "paths": [
+      "src/data/creatures/catalog.ts",
+      "src/data/correto/creatures.ts"
+    ],
+    "aliasesPath": "scripts/creature-aliases/aliases.json"
+  }
+}

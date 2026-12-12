@@ -104,6 +104,18 @@ export interface CreatureAdditionalInfo {
   readonly notes?: string;
 }
 
+/** Referência opcional a asset local ou imagem HTTPS externa, sem mídia embutida no catálogo. */
+export interface CreatureImageReference {
+  /** Caminho relativo/same-origin ou URL HTTPS para um asset raster. */
+  readonly src: string;
+  /** Texto alternativo específico da fonte; a UI usa o nome como fallback. */
+  readonly alt?: string;
+  readonly origin: "bundled" | "local-asset" | "remote";
+  readonly sourceId?: string;
+  readonly attribution?: string;
+  readonly license?: string;
+}
+
 /** Estatísticas integrais para bestas, NPCs, monstros e outros tipos de criatura. */
 export interface CreatureStatBlock {
   readonly id: EntityId;
@@ -143,6 +155,7 @@ export interface CreatureStatBlock {
   readonly regionalEffects?: readonly CreatureTrait[];
   readonly additionalInfo?: CreatureAdditionalInfo;
   readonly scaling?: CreatureScaling;
+  readonly image?: CreatureImageReference;
   readonly sourceRefs: readonly SourceRef[];
   /** Campos textuais complementares para preservar layout/nota específica da fonte. */
   readonly sourceText?: Readonly<Record<string, string>>;
@@ -182,6 +195,26 @@ function finiteInteger(value: unknown, minimum = Number.MIN_SAFE_INTEGER): value
 
 function isTextArray(value: unknown): value is readonly string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+/** Aceita assets locais e HTTPS externo; protocolos arbitrários e URLs com credenciais são rejeitados. */
+export function isSafeCreatureImageSource(value: unknown): value is string {
+  if (typeof value !== "string" || value.length === 0 || value.length > 2048) return false;
+  if (/^(?:\/(?:assets|src\/assets)\/|\.\.?\/(?:assets|src\/assets)\/)/.test(value)) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password && url.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export function isCreatureImageReference(value: unknown): value is CreatureImageReference {
+  if (!record(value) || !isSafeCreatureImageSource(value.src) || (value.origin !== "bundled" && value.origin !== "local-asset" && value.origin !== "remote")) return false;
+  for (const key of ["alt", "sourceId", "attribution", "license"] as const) {
+    if (value[key] !== undefined && (typeof value[key] !== "string" || value[key].length > 512)) return false;
+  }
+  return true;
 }
 
 function isCreatureTrait(value: unknown): value is CreatureTrait {
@@ -249,6 +282,7 @@ export function isCreatureStatBlock(value: unknown): value is CreatureStatBlock 
   }
   if (value.additionalInfo !== undefined && (!record(value.additionalInfo) || Object.values(value.additionalInfo).some((item) => typeof item !== "string"))) return false;
   if (value.sourceText !== undefined && (!record(value.sourceText) || Object.values(value.sourceText).some((item) => typeof item !== "string"))) return false;
+  if (value.image !== undefined && !isCreatureImageReference(value.image)) return false;
   if (value.scaling !== undefined) {
     const scaling = value.scaling;
     if (!record(scaling) || (scaling.proficiencyBonus !== undefined && (!record(scaling.proficiencyBonus) ||

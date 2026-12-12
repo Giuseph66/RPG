@@ -1,0 +1,22 @@
+{
+  "monster": [
+    {
+      "name": "Kuo-toa",
+      "source": "MM",
+      "size": ["M"],
+      "type": "humanoid",
+      "ac": [13],
+      "hp": {"average": 18, "formula": "4d8"},
+      "speed": {"walk": 30},
+      "str": 13,
+      "dex": 10,
+      "con": 11,
+      "int": 10,
+      "wis": 10,
+      "cha": 9,
+      "cr": "1/4",
+      "trait": [{"name": "Sticky", "entries": ["the kuo-toa"]}],
+      "action": [{"name": "Spear", "entries": ["the kuo-toa attacks."]}]
+    }
+  ]
+}

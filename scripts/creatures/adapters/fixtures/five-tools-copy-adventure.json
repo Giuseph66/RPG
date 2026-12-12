@@ -1,0 +1,20 @@
+{
+  "monster": [
+    {
+      "name": "Ougalop",
+      "source": "OotA",
+      "_copy": {
+        "name": "Kuo-Toa",
+        "source": "MM",
+        "_mod": {
+          "*": {"mode": "replaceTxt", "replace": "the kuo-toa", "with": "Ougalop", "flags": "i"}
+        }
+      }
+    },
+    {
+      "name": "Nested Ougalop",
+      "source": "OotA",
+      "_copy": {"name": "Ougalop", "source": "OotA"}
+    }
+  ]
+}

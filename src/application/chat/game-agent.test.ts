@@ -92,3 +92,36 @@ describe("criaturas da campanha no Oráculo", () => {
     expect(outsider.calls).toEqual([]);
   });
 });
+
+describe("catálogo ampliado no Oráculo", () => {
+  function expandedAgent() {
+    const asked: Record<string, unknown>[] = [];
+    const beast = { id: "b", name: "Behemot", creatureType: "beast", size: "gargantuan", challengeRating: { numerator: 30, denominator: 1 }, hitPoints: 820, armorClass: 19, sourceId: "s", source: "expanded" };
+    const test = createGameChatAgent({
+      currentUid: () => "u", pack: { manifest }, loadCatalog: async () => {}, compendium: { search: () => ({ entries: [] }) },
+      expandedCatalog: () => ({
+        search: async (filters: Record<string, unknown>) => { asked.push(filters); return { ok: true, value: { entries: [beast], total: filters.perChallenge ? 1 : 2231 } }; },
+        getById: async () => ({ ok: false }),
+      }),
+    } as unknown as Parameters<typeof createGameChatAgent>[0]);
+    const search = (input: Record<string, unknown>) => test.invoke("u", { ...DEFAULT_CHAT_SCOPE, sheet: false, campaign: false }, "search_creatures", input);
+    return { asked, search };
+  }
+
+  it("pede os melhores ao catálogo e informa o total real", async () => {
+    const { asked, search } = expandedAgent();
+    const result = await search({ type: "beast", sortBy: "hitPoints", topPerChallenge: true });
+    expect(asked[0]).toMatchObject({ source: "expanded", creatureType: "beast", sortBy: "hitPoints", descending: true, perChallenge: 3 });
+    expect(result.content).toContain("Behemot");
+    expect(result.content).toContain("de 2231 criaturas");
+  });
+
+  it("busca por nome usa a relevância e origin book não abre o catálogo", async () => {
+    const { asked, search } = expandedAgent();
+    await search({ origin: "book" });
+    expect(asked).toEqual([]);
+    await search({ query: "lobo" });
+    expect(asked[0]).toMatchObject({ query: "lobo" });
+    expect(asked[0]).not.toHaveProperty("order");
+  });
+});

@@ -18,6 +18,17 @@ const swarm: CreatureStatBlock = {
 };
 
 describe("CreatureCatalog", () => {
+  it("mostra imagem HTTPS nos resultados e no detalhe", async () => {
+    const withImage: CreatureStatBlock = { ...beast, image: { src: "https://raw.githubusercontent.com/CapsE/FreeTokens/main/images/Wolf.png", origin: "remote", alt: "Lobo em um bosque" } };
+    const rendered = await mount(<CreatureCatalog creatures={[withImage]} showSightings={false} />);
+    const cardImage = rendered.container.querySelector('[aria-haspopup="dialog"] img');
+    expect(cardImage?.getAttribute("alt")).toBe("Lobo em um bosque");
+    expect(cardImage?.getAttribute("loading")).toBe("lazy");
+    await fireEvent(rendered.container.querySelector('[aria-haspopup="dialog"]')!, new MouseEvent("click", { bubbles: true }));
+    expect(rendered.container.querySelector('[role="dialog"] img')?.getAttribute("src")).toBe("https://raw.githubusercontent.com/CapsE/FreeTokens/main/images/Wolf.png");
+    await rendered.unmount();
+  });
+
   it("marca como vista só após ação deliberada, sem transformar a linha do catálogo em avistamento", async () => {
     const onMarkSeen = vi.fn().mockResolvedValue({ ok: true, value: {} });
     const { container, unmount } = await mount(<CreatureCatalog creatures={[beast]} characterName="Personagem de teste" onMarkSeen={onMarkSeen} />);
@@ -113,6 +124,34 @@ describe("CreatureCatalog", () => {
     expect(mounted.container.textContent).not.toContain("Dragão de teste");
     await fireEvent([...mounted.container.querySelectorAll("button")].find((button) => button.textContent === "Limpar filtros")!, new MouseEvent("click", { bubbles: true }));
     expect(mounted.container.textContent).toContain("Lobo de teste");
+    await mounted.unmount();
+  });
+
+  it("renderiza volume grande em páginas, mantém o carregar mais acessível e reseta ao buscar", async () => {
+    const manyCreatures = Array.from({ length: 12_000 }, (_, index) => ({
+      ...beast,
+      id: `creature-${index}` as CreatureStatBlock["id"],
+      name: index < 6_000 ? `Lobo ${index}` : `Dragão ${index}`,
+    }));
+    const mounted = await mount(<CreatureCatalog creatures={manyCreatures} showSightings={false} />);
+    expect(mounted.container.querySelectorAll('[aria-haspopup="dialog"]')).toHaveLength(48);
+    const more = () => [...mounted.container.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Mostrar mais"));
+    expect(more()?.getAttribute("aria-controls")).toBe("creature-results");
+    expect(mounted.container.querySelector('[aria-live="polite"]')?.textContent).toContain("Mostrando 48 de 12.000");
+
+    await fireEvent(more()!, new MouseEvent("click", { bubbles: true }));
+    expect(mounted.container.querySelectorAll('[aria-haspopup="dialog"]')).toHaveLength(96);
+
+    const type = mounted.container.querySelector('[aria-label="Tipo de criatura"]') as HTMLSelectElement;
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(type, "beast");
+    await fireEvent(type, new Event("change", { bubbles: true }));
+    expect(mounted.container.querySelectorAll('[aria-haspopup="dialog"]')).toHaveLength(48);
+
+    const search = mounted.container.querySelector('input:not([type="number"])') as HTMLInputElement;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(search, "Dragão");
+    await fireEvent(search, new Event("input", { bubbles: true }));
+    expect(mounted.container.querySelectorAll('[aria-haspopup="dialog"]')).toHaveLength(48);
+    expect(more()?.textContent).toContain("5.952");
     await mounted.unmount();
   });
 });

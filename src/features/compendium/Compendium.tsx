@@ -1,14 +1,20 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import { AppModal, Badge, IconButton, InlineStatus, Input } from "@components/ui";
 import { BookOpen, BookmarkSimple, Books, Brain, CaretDown, CircleNotch, X, Crosshair, FirstAidKit, MagnifyingGlass, PawPrint, Shield, Sparkle, Sword, UsersThree } from "@phosphor-icons/react";
-import type { CompendiumCategory, CompendiumFilters, CompendiumBookCreatureDefinition, CompendiumBookRuleDefinition, CompendiumBookSpellDefinition, CompendiumDetail } from "@application/compendium";
+import type { CompendiumCategory, CompendiumFilters, CompendiumBookCreatureDefinition, CompendiumBookRuleDefinition, CompendiumBookSpellDefinition, CompendiumDetail, CompendiumIndexEntry } from "@application/compendium";
+import type { CreatureIndexEntry } from "@application/creatures";
+import { CREATURE_TYPES, type CreatureType } from "@domain/creatures";
 import { StatBlock } from "@components/creatures/StatBlock";
 import type { EquipmentDefinition } from "@domain/contracts/definitions/equipment";
 import type { SpellDefinition } from "@domain/contracts/definitions/spell";
 
 import type { CompendiumDetailProps, CompendiumProps } from "./types";
+import { CREATURE_TYPE_LABELS } from "./creature-labels";
+import { CreatureThumb, ExpandedCreatureDetailModal, ExpandedCreatureGroup } from "./ExpandedCreatureResults";
+import { ResultGroup } from "./ResultGroup";
+import { FilterSelect } from "./FilterSelect";
 import styles from "./compendium.module.css";
 
 const DEFAULT_FILTERS = { query: "" } as const;
@@ -151,6 +157,9 @@ function ActiveFilters({ filters, categories, onClear }: { readonly filters: Com
   const query = filters.query.trim();
   const chips: readonly { readonly key: string; readonly label: string; readonly value: string; readonly clear: () => void }[] = [
     ...(categoryLabel ? [{ key: "category", label: "Categoria", value: categoryLabel, clear: () => onClear({ category: undefined }) }] : []),
+    // Um chip por valor: dá para tirar um tipo ou um ND sem desfazer os outros.
+    ...(filters.creatureTypes ?? []).map((type) => ({ key: `type-${type}`, label: "Tipo", value: CREATURE_TYPE_LABELS[type], clear: () => onClear({ creatureTypes: filters.creatureTypes?.filter((item) => item !== type) }) })),
+    ...(filters.challenges ?? []).map((challenge) => ({ key: `nd-${challenge}`, label: "ND", value: challengeLabel(challenge), clear: () => onClear({ challenges: filters.challenges?.filter((item) => item !== challenge) }) })),
     ...(query ? [{ key: "query", label: "Busca", value: `“${query}”`, clear: () => onClear({ query: "" }) }] : []),
     ...(filters.favoriteOnly ? [{ key: "favorites", label: "Filtro", value: "Somente favoritos", clear: () => onClear({ favoriteOnly: false }) }] : []),
   ];
@@ -158,7 +167,43 @@ function ActiveFilters({ filters, categories, onClear }: { readonly filters: Com
   return <div className={styles.activeFilters} aria-label="Filtros ativos">{chips.map((chip) => <span className={styles.filterChip} key={chip.key}><small>{chip.label}</small><strong>{chip.value}</strong><button type="button" aria-label={`Limpar ${chip.label.toLocaleLowerCase("pt-BR")}`} onClick={chip.clear}><X size={13} weight="bold" aria-hidden="true" /></button></span>)}</div>;
 }
 
-export function Compendium({ entries, filters = DEFAULT_FILTERS, categories = [], totalEntries, selected, favorites = [], status = "idle", error, offline = true, onFiltersChange, onSelect, onToggleFavorite, onLoadCategory, className }: CompendiumProps) {
+const TYPE_OPTIONS = CREATURE_TYPES.map((type) => ({ value: type, label: CREATURE_TYPE_LABELS[type] }));
+/** ND como impresso no livro; o valor é o número (1/4 = 0.25). */
+const CHALLENGE_VALUES: readonly (readonly [number, string])[] = [[0, "0"], [0.125, "1/8"], [0.25, "1/4"], [0.5, "1/2"], ...Array.from({ length: 30 }, (_, index) => [index + 1, String(index + 1)] as const)];
+const CHALLENGE_OPTIONS = CHALLENGE_VALUES.map(([value, label]) => ({ value: String(value), label: `ND ${label}` }));
+const challengeLabel = (value: number) => CHALLENGE_VALUES.find(([candidate]) => candidate === value)?.[1] ?? String(value);
+const byTitle = (left: CompendiumIndexEntry, right: CompendiumIndexEntry) => left.title.localeCompare(right.title, "pt-BR", { sensitivity: "base" });
+
+/** Uma linha de resultado do índice; criaturas do livro mostram a arte como miniatura. */
+function ResultRow({ entry, active, favorite, onOpen }: { readonly entry: CompendiumIndexEntry; readonly active: boolean; readonly favorite: boolean; readonly onOpen: () => void }) {
+  return <li><button type="button" className={active ? styles.activeResult : undefined} aria-current={active ? "true" : undefined} aria-haspopup="dialog" onClick={onOpen}>{entry.category === "creature" ? <CreatureThumb src={entry.imageSrc} /> : <span className={styles.resultGlyph} aria-hidden="true">{categoryIcon(entry.category)}</span>}<span className={styles.resultText}><strong data-shout={isShouted(entry.title) ? "" : undefined}>{entry.title}</strong><small>{entry.category === "creature" ? entry.summary ?? categoryName(entry.category) : `${categoryName(entry.category)}${entry.summary ? ` · ${entry.summary}` : ""}`}</small></span>{favorite ? <BookmarkSimple size={17} weight="fill" aria-label="Favorito" /> : null}</button></li>;
+}
+
+type GroupKey = "rules" | "book" | "expanded";
+const COLLAPSED_GROUPS_KEY = "rpg.compendium.collapsed-groups";
+
+/**
+ * Grupos recolhidos ficam lembrados neste aparelho, menos "Ampliadas": são dezenas de milhares de fichas,
+ * então ela começa sempre recolhida e só é desenhada quando alguém abre.
+ */
+function useCollapsedGroups(): readonly [Readonly<Partial<Record<GroupKey, boolean>>>, (key: GroupKey) => void, () => void] {
+  const [collapsed, setCollapsed] = useState<Readonly<Partial<Record<GroupKey, boolean>>>>(() => {
+    try { const saved = JSON.parse(window.localStorage.getItem(COLLAPSED_GROUPS_KEY) ?? "{}") as unknown; return { ...(saved && typeof saved === "object" ? saved as Partial<Record<GroupKey, boolean>> : {}), expanded: true }; } catch { return { expanded: true }; }
+  });
+  const toggle = (key: GroupKey) => setCollapsed((current) => {
+    const next = { ...current, [key]: !current[key] };
+    try { window.localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify({ rules: next.rules, book: next.book })); } catch { /* armazenamento indisponível: vale só nesta visita */ }
+    return next;
+  });
+  const collapseExpanded = useCallback(() => setCollapsed((current) => (current.expanded ? current : { ...current, expanded: true })), []);
+  return [collapsed, toggle, collapseExpanded];
+}
+
+export function Compendium({ entries, filters = DEFAULT_FILTERS, categories = [], totalEntries, selected, favorites = [], status = "idle", error, offline = true, onFiltersChange, onSelect, onToggleFavorite, onLoadCategory, expandedCreatures, className }: CompendiumProps) {
+  const [expandedEntry, setExpandedEntry] = useState<CreatureIndexEntry>();
+  const [collapsedGroups, toggleGroup, collapseExpanded] = useCollapsedGroups();
+  // Saiu de Criaturas: na próxima entrada, Ampliadas volta recolhida.
+  useEffect(() => { if (filters.category !== "creature") collapseExpanded(); }, [filters.category, collapseExpanded]);
   const [selectedEntry, setSelectedEntry] = useState<CompendiumDetail | undefined>(undefined);
   const [detailOpen, setDetailOpen] = useState(Boolean(selected));
   const [categoriesExpanded, setCategoriesExpanded] = useState(true);
@@ -168,7 +213,24 @@ export function Compendium({ entries, filters = DEFAULT_FILTERS, categories = []
   const orphanFavorites = favorites.filter((favorite) => !favorite.exists);
   const activeDetail = selected ?? selectedEntry;
   const hasActiveFilter = Boolean(filters.query.trim() || filters.category || filters.favoriteOnly);
-  const updateFilter = (patch: Partial<typeof filters>) => onFiltersChange?.({ ...filters, ...patch, query: patch.query ?? filters.query });
+  const creatureCategory = filters.category === "creature";
+  // O tipo de criatura só existe dentro de Criaturas: ao sair da categoria ele é descartado, nunca filtra escondido.
+  const updateFilter = (patch: Partial<typeof filters>) => {
+    const { creatureTypes, challenges, ...next } = { ...filters, ...patch, query: patch.query ?? filters.query };
+    const inCreatures = next.category === "creature";
+    onFiltersChange?.({ ...next, ...(inCreatures && creatureTypes?.length ? { creatureTypes } : {}), ...(inCreatures && challenges?.length ? { challenges } : {}) });
+  };
+  const openEntry = (entry: CompendiumIndexEntry) => { onSelect?.(entry); setSelectedEntry(entry as CompendiumDetail); setDetailOpen(true); };
+  const ruleEntries = entries.filter((entry) => entry.category !== "creature");
+  // Criaturas sempre em ordem alfabética (a relevância da busca só decide a ordem dos grupos).
+  const bookCreatures = entries.filter((entry) => entry.category === "creature").sort(byTitle);
+  // Grupos só quando ajudam: Criaturas sempre separa livro e ampliadas; numa busca geral, regras e criaturas ficam em blocos próprios.
+  const grouped = creatureCategory || (ruleEntries.length > 0 && bookCreatures.length > 0);
+  const showExpanded = Boolean(expandedCreatures && creatureCategory && !filters.favoriteOnly);
+  // A ordem dos grupos segue o melhor resultado: buscar "lobo" mostra primeiro a criatura, não "Globo de Luz".
+  const creaturesFirst = entries[0]?.category === "creature";
+  const renderRows = (list: readonly CompendiumIndexEntry[], label: string) => <ul aria-label={label}>{list.map((entry) => <ResultRow key={entry.key} entry={entry} active={activeDetail?.key === entry.key} favorite={favoriteKeys.has(entry.key)} onOpen={() => openEntry(entry)} />)}</ul>;
+  const rulesGroup = <ResultGroup titleId="compendium-rules-group" title="Regras" count={ruleEntries.length.toLocaleString("pt-BR")} collapsed={Boolean(collapsedGroups.rules)} onToggle={() => toggleGroup("rules")}>{renderRows(ruleEntries, "Regras encontradas")}</ResultGroup>;
   useEffect(() => { setQueryInput(filters.query); }, [filters.query]);
   useEffect(() => {
     const trimmedQuery = queryInput.trim();
@@ -194,9 +256,22 @@ export function Compendium({ entries, filters = DEFAULT_FILTERS, categories = []
     {status === "error" ? <InlineStatus tone="error" assertive>{error ?? "Não foi possível carregar o compêndio local."}</InlineStatus> : null}
     {!offline ? <InlineStatus tone="warning">Conhecimento offline indisponível.</InlineStatus> : null}
     <section className={styles.categories} aria-labelledby="compendium-categories-title"><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>Índice do grimório</p><h2 id="compendium-categories-title">Categorias</h2></div><button type="button" className={styles.categoryToggle} aria-expanded={categoriesExpanded} aria-controls="compendium-category-grid" aria-label={categoriesExpanded ? "Recolher categorias" : "Expandir categorias"} onClick={() => setCategoriesExpanded((expanded) => !expanded)}><span>{categories.length} seções{totalEntries ? ` · ${totalEntries.toLocaleString("pt-BR")} regras` : ""}</span><CaretDown size={17} aria-hidden="true" /></button></div>{categoriesExpanded ? (categories.length === 0 ? <p className={styles.muted}>Categorias indisponíveis.</p> : <ul id="compendium-category-grid">{categories.map((category) => { const isSelected = filters.category === category.id; return <li key={category.id}><button type="button" className={isSelected ? styles.activeCategory : undefined} aria-pressed={isSelected} disabled={category.status === "pending" && !onLoadCategory} onClick={() => category.status === "pending" ? onLoadCategory?.(category.id) : updateFilter({ category: isSelected ? undefined : category.id })}><span className={styles.categoryGlyph}>{categoryIcon(category.id)}</span><span className={styles.categoryLabel}><strong>{category.label}</strong>{category.status === "pending" ? <small className={styles.pendingHint}>Pendente</small> : <small className={styles.categoryHint}>{isSelected ? "Selecionada · toque para limpar" : "Explorar seção"}</small>}</span><span className={styles.categoryArrow} aria-hidden="true">›</span></button></li>; })}</ul>) : null}</section>
-    {!hasActiveFilter && categoriesExpanded ? <section className={styles.instruction} aria-label="Como consultar"><BookOpen size={22} weight="duotone" aria-hidden="true" /><span>Escolha uma categoria ou busque por nome, categoria ou tag.</span></section> : hasActiveFilter ? <section className={styles.results} aria-labelledby="compendium-results-title"><div className={styles.resultsHeading}><div><p className={styles.eyebrow}>Correspondências locais</p><h2 id="compendium-results-title">Resultados</h2></div><span aria-live="polite">{entries.length} encontrado(s)</span></div>
-      <ActiveFilters filters={filters} categories={categories} onClear={updateFilter} />{entries.length === 0 ? <p className={styles.empty}><Books size={28} weight="duotone" aria-hidden="true" /><span>Nenhum resultado para estes filtros.</span></p> : <ul>{entries.map((entry) => <li key={entry.key}><button type="button" className={activeDetail?.key === entry.key ? styles.activeResult : undefined} aria-current={activeDetail?.key === entry.key ? "true" : undefined} aria-haspopup="dialog" onClick={() => { onSelect?.(entry); setSelectedEntry(entry as CompendiumDetail); setDetailOpen(true); }}><span className={styles.resultGlyph} aria-hidden="true">{categoryIcon(entry.category)}</span><span className={styles.resultText}><strong data-shout={isShouted(entry.title) ? "" : undefined}>{entry.title}</strong><small>{categoryName(entry.category)}{entry.summary ? ` · ${entry.summary}` : ""}</small></span>{favoriteKeys.has(entry.key) ? <BookmarkSimple size={17} weight="fill" aria-label="Favorito" /> : null}</button></li>)}</ul>}</section> : null}
+    {!hasActiveFilter && categoriesExpanded ? <section className={styles.instruction} aria-label="Como consultar"><BookOpen size={22} weight="duotone" aria-hidden="true" /><span>Escolha uma categoria ou busque por nome, categoria ou tag.</span></section> : hasActiveFilter ? <section className={styles.results} aria-labelledby="compendium-results-title"><div className={styles.resultsHeading}><div><p className={styles.eyebrow}>Correspondências locais</p><h2 id="compendium-results-title">Resultados</h2></div><span aria-live="polite">{creatureCategory ? `${entries.length} no livro` : `${entries.length} encontrado(s)`}</span></div>
+      {creatureCategory ? <div className={styles.creatureFilters} role="group" aria-label="Filtros de criaturas">
+        <FilterSelect label="Tipo de criatura" allLabel="Todos os tipos" countLabel={(count) => `${count} tipos`} values={filters.creatureTypes ?? []} options={TYPE_OPTIONS} onChange={(values) => updateFilter({ creatureTypes: values as readonly CreatureType[] })} />
+        <FilterSelect label="Nível de desafio" allLabel="Qualquer ND" countLabel={(count) => `${count} níveis`} values={(filters.challenges ?? []).map(String)} options={CHALLENGE_OPTIONS} onChange={(values) => updateFilter({ challenges: values.map(Number) })} />
+      </div> : null}
+      <ActiveFilters filters={filters} categories={categories} onClear={updateFilter} />
+      {!grouped ? (entries.length === 0 ? <p className={styles.empty}><Books size={28} weight="duotone" aria-hidden="true" /><span>Nenhum resultado para estes filtros.</span></p> : renderRows(entries, "Resultados")) : <>
+        {ruleEntries.length > 0 && !creaturesFirst ? rulesGroup : null}
+        <ResultGroup titleId="compendium-book-creatures" title={creatureCategory ? "Do livro" : "Criaturas do livro"} count={bookCreatures.length.toLocaleString("pt-BR")} collapsed={Boolean(collapsedGroups.book)} onToggle={() => toggleGroup("book")}>{bookCreatures.length ? renderRows(bookCreatures, "Criaturas do livro") : <p className={styles.groupEmpty}>Nenhuma criatura do livro para estes filtros.</p>}</ResultGroup>
+        {ruleEntries.length > 0 && creaturesFirst ? rulesGroup : null}
+        {showExpanded && expandedCreatures ? <ExpandedCreatureGroup catalog={expandedCreatures} query={filters.query.trim()} creatureTypes={filters.creatureTypes} challenges={filters.challenges} onOpen={setExpandedEntry} collapsed={collapsedGroups.expanded !== false} onToggle={() => toggleGroup("expanded")} /> : null}
+      </>}
+      {expandedCreatures && !filters.category && filters.query.trim() ? <button type="button" className={styles.loadMore} onClick={() => updateFilter({ category: "creature" })}>Procurar “{filters.query.trim()}” também nas criaturas ampliadas</button> : null}
+    </section> : null}
     {orphanFavorites.length > 0 ? <section className={styles.orphansPanel} aria-labelledby="orphan-favorites-title"><h2 id="orphan-favorites-title">Favoritos órfãos</h2><p className={styles.muted}>Alguns favoritos não existem no pack atual.</p><ul className={styles.orphans}>{orphanFavorites.map((favorite) => <li key={favorite.key}>{favorite.ref.kind === "static" ? favorite.ref.category : favorite.ref.entityType} · {favorite.ref.entityId}</li>)}</ul></section> : null}
+    {expandedEntry && expandedCreatures ? <ExpandedCreatureDetailModal catalog={expandedCreatures} entry={expandedEntry} onClose={() => setExpandedEntry(undefined)} /> : null}
     {activeDetail ? <AppModal open={detailOpen} title={activeDetail.category === "creature" ? "Criatura" : "Regra"} titleClassName={styles.modalTitle} onClose={() => setDetailOpen(false)} dismissOnBackdrop closeClassName={styles.detailClose} headerActions={onToggleFavorite ? <IconButton className={styles.favoriteIcon} label={favoriteKeys.has(activeDetail.key) ? "Remover favorito" : "Favoritar"} icon={<BookmarkSimple size={19} weight={favoriteKeys.has(activeDetail.key) ? "fill" : "regular"} />} variant="ghost" aria-pressed={favoriteKeys.has(activeDetail.key)} onClick={() => onToggleFavorite(activeDetail)} /> : undefined} className={styles.detailModal}><CompendiumDetailPanel detail={activeDetail} /></AppModal> : null}
     </div>
   </section>;

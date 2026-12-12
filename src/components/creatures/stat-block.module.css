@@ -13,7 +13,13 @@
 }
 /* Modo embutido: sem cartão, borda nem sombra, para não criar um modal dentro do modal. */
 .block.embedded { padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
-.header { display: flex; align-items: flex-start; justify-content: space-between; gap: .65rem; padding-bottom: .55rem; border-bottom: 1px solid color-mix(in srgb, var(--color-secondary) 65%, transparent); }
+.creatureImage { display: grid; gap: .25rem; width: min(100%, 24rem); margin: 0 auto; overflow: hidden; border: 1px solid var(--color-border-soft); border-radius: var(--radius-control); background: rgba(0, 0, 0, .24); }
+.creatureImage img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.creatureImage figcaption { padding: .25rem .45rem; color: var(--color-text-muted); font-size: .7rem; text-align: center; }
+.creatureImageRetry { justify-self: start; padding: .25rem .45rem; color: var(--color-text-muted); background: transparent; border: 1px solid var(--color-border-soft); border-radius: var(--radius-control); font: inherit; font-size: .75rem; cursor: pointer; }
+.creatureImageRetry:hover,.creatureImageRetry:focus-visible { color: var(--color-text); border-color: var(--color-secondary); outline: 2px solid color-mix(in srgb, var(--color-secondary) 28%, transparent); outline-offset: 1px; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding-bottom: .55rem; border-bottom: 1px solid color-mix(in srgb, var(--color-secondary) 65%, transparent); }
+.identity { flex: 1; min-width: 0; }
 .name { margin: 0; color: #f2d9a7; font-family: var(--typography-display-font-family); font-size: clamp(1.15rem, 4vw, 1.55rem); line-height: 1.15; }
 .typeLine { margin: .2rem 0 0; color: var(--color-text-muted); font-size: .9rem; font-style: italic; }
 .badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .3rem; }
@@ -48,7 +54,43 @@
 .source { display: flex; flex-wrap: wrap; gap: .25rem .5rem; padding-top: .35rem; color: var(--color-text-muted); border-top: 1px solid var(--color-border-soft); font-size: .78rem; }
 .source strong { color: #e3bd82; }
 @media (max-width: 420px) {
-  .header { flex-direction: column; }
   .badges { justify-content: flex-start; }
   .info div { grid-template-columns: 1fr; gap: .05rem; }
+}
+
+/* Retrato ao lado do nome: pequeno no bloco, o toque abre a arte inteira. */
+.avatar { position: relative; flex: 0 0 auto; width: 3.75rem; height: 3.75rem; padding: 0; overflow: visible; color: var(--color-secondary); background: rgba(0, 0, 0, .35); border: 1px solid color-mix(in srgb, var(--color-secondary) 60%, transparent); border-radius: 50%; box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-secondary) 12%, transparent); cursor: zoom-in; transition: border-color var(--motion-feedback, 120ms) var(--motion-easing, ease), box-shadow var(--motion-feedback, 120ms) var(--motion-easing, ease); }
+.avatar img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; border-radius: 50%; }
+.avatar:hover, .avatar:focus-visible { border-color: var(--color-secondary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-secondary) 30%, transparent); outline: none; }
+.avatar:focus-visible { box-shadow: 0 0 0 3px var(--color-focus); }
+.avatarZoom { position: absolute; right: -.15rem; bottom: -.15rem; display: grid; place-items: center; width: 1.35rem; height: 1.35rem; color: #1a1410; background: var(--color-secondary); border: 2px solid rgb(20, 17, 14); border-radius: 50%; }
+.avatarRetry { display: grid; place-items: center; cursor: pointer; border-style: dashed; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Imagem em tela cheia: fundo escuro, arte inteira (contain), legenda curta; funciona igual no celular e no desktop. */
+.lightbox { position: fixed; inset: 0; z-index: calc(var(--z-overlay, 1000) + 20); display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; padding: max(3.5rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); background: rgba(6, 5, 4, .96); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); overscroll-behavior: contain; animation: lightbox-in var(--motion-transition, 200ms) var(--motion-easing, ease); }
+.lightbox:focus { outline: none; }
+.lightboxFigure { display: grid; justify-items: center; align-content: center; gap: .6rem; width: 100%; height: 100%; min-height: 0; margin: 0; }
+.lightboxFigure img { display: block; max-width: min(100%, 64rem); max-height: calc(100dvh - 9rem); width: auto; height: auto; object-fit: contain; border-radius: var(--radius-control); box-shadow: 0 18px 60px rgba(0, 0, 0, .6); }
+.lightboxFigure figcaption { display: grid; justify-items: center; gap: .15rem; text-align: center; }
+.lightboxFigure h2 { margin: 0; color: #f2d9a7; font-family: var(--typography-display-font-family); font-size: 1.05rem; }
+.lightboxFigure figcaption span { color: var(--color-text-muted); font-size: .74rem; }
+.lightboxClose { position: absolute; top: max(.6rem, env(safe-area-inset-top)); right: max(.6rem, env(safe-area-inset-right)); display: grid; place-items: center; width: var(--size-touch-target, 2.75rem); height: var(--size-touch-target, 2.75rem); color: var(--color-text); background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .16); border-radius: 50%; cursor: pointer; }
+.lightboxClose:hover, .lightboxClose:focus-visible { background: rgba(255, 255, 255, .16); outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@keyframes lightbox-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .lightbox { animation: none; } .avatar { transition: none; } }
+.imageCredit { margin: 0; color: var(--color-text-muted); font-size: .72rem; }
+.avatarPlaceholder { position: absolute; inset: 0; margin: auto; color: color-mix(in srgb, var(--color-secondary) 70%, transparent); }
+.avatar img { position: relative; transition: opacity var(--motion-transition, 200ms) var(--motion-easing, ease); }
+.avatar[data-loading] img { opacity: 0; }
+.avatar[data-loading] .avatarPlaceholder { animation: avatar-wait 1.4s ease-in-out infinite; }
+@keyframes avatar-wait { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .avatar[data-loading] .avatarPlaceholder { animation: none; } }
+
+/* Celular: retrato e nome lado a lado; os selos (ND, PB) descem para baixo do nome. */
+@media (max-width: 420px) {
+  .header { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .7rem; row-gap: .35rem; align-items: center; }
+  .header > .badges { grid-column: 2; }
+  .header > .identity:first-child, .header > .identity:first-child ~ .badges { grid-column: 1 / -1; }
+  .avatar { width: 3.25rem; height: 3.25rem; grid-row: span 2; align-self: start; }
 }

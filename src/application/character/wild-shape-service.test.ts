@@ -10,7 +10,7 @@ import { minimalCharacter } from "@domain/contracts/fixtures";
 import { appError, err, ok } from "@domain/contracts/errors";
 import { asAccountId, asCommandId, asEntityId, asIsoTimestamp, asUuid } from "@domain/contracts/ids";
 import { asRevision } from "@domain/contracts/versioning";
-import { type CreatureRecord } from "@domain/campaign/creatures";
+import { type CreatureRecord, type CreatureSighting } from "@domain/campaign/creatures";
 import { type CreatureStatBlock } from "@domain/creatures";
 
 import { createWildShapeApplicationService } from "./wild-shape-service";
@@ -94,6 +94,7 @@ describe("WildShapeApplicationService campaign forms", () => {
     const record = recordFor(initial);
     const creatureService = {
       listCreatures: async () => ok([record]),
+      listSightings: async () => ok([]),
     } as unknown as CreatureService;
     const repository = characterRepository(initial);
     let id = 0;
@@ -137,6 +138,177 @@ describe("WildShapeApplicationService campaign forms", () => {
     expect(reloaded.transformation?.formSnapshot?.id).toBe(customBeast.id);
     expect(reloaded.transformation?.originalSnapshot?.id).toBe(initial.id);
     expect(wildShape.effective(reloaded).hp).toEqual(reloaded.transformation?.formHp);
+    characterService.dispose();
+  });
+
+  it("não expõe nem registra como vista uma criatura de campanha sem revelação", async () => {
+    const loaded = loadPhbPtBrLocal2017();
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    const initial = characterWithCampaign(loaded.value.manifest.id);
+    const record = { ...recordFor(initial), reveals: [] };
+    const creatureService = { listCreatures: async () => ok([record]), listSightings: async () => ok([]) } as unknown as CreatureService;
+    const repository = characterRepository(initial);
+    let id = 0;
+    const idGenerator: IdGenerator = {
+      uuid: () => asUuid(`dddddddd-dddd-4ddd-8ddd-${String(++id).padStart(12, "0")}`),
+      commandId: () => asCommandId(`wild-shape-hidden-${++id}`),
+    };
+    const characterService = createCharacterApplicationService({
+      repository,
+      debounceMs: 0,
+      commandDependencies: { clock: { now: () => asIsoTimestamp("2026-11-11T10:00:00.000Z") }, idGenerator },
+    });
+    await characterService.select(initial.id);
+    const wildShape = createWildShapeApplicationService({ characterService, creatureService, baseRulePack: loaded.value, idGenerator, currentAccountId: () => accountId });
+
+    const catalog = await wildShape.listCampaignCatalog(initial.id);
+    expect(catalog.ok && catalog.value.some((entry) => entry.id === customBeast.id)).toBe(false);
+    const seen = await wildShape.markSeen({ characterId: initial.id, expectedRevision: initial.revision, beastRef: { rulesetId: initial.rulesetRef.id, entityId: customBeast.id } });
+    expect(seen.ok && seen.value.result.status).toBe("rejected");
+    characterService.dispose();
+  });
+
+  it("usa a conta visualizadora, não o dono da ficha, para buscar a projeção privada", async () => {
+    const loaded = loadPhbPtBrLocal2017();
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    const initial = characterWithCampaign(loaded.value.manifest.id);
+    const viewer = asAccountId("player-other-viewer");
+    const record = {
+      ...recordFor(initial),
+      statBlock: undefined,
+      reveals: [{ accountId, fields: ["statBlock"] as const }],
+    };
+    const sighting: CreatureSighting = {
+      id: `${record.id}__${viewer}`,
+      campaignId: record.campaignId,
+      creatureId: record.id,
+      accountId: viewer,
+      schemaVersion: 1,
+      revision: asRevision(1),
+      kind: "animal",
+      revealed: { statBlock: customBeast },
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt,
+    };
+    let requestedAccountId: string | undefined;
+    const creatureService = {
+      listCreatures: async () => ok([record]),
+      listSightings: async (_campaignId: typeof record.campaignId, requested?: typeof viewer) => {
+        requestedAccountId = requested;
+        return requested === viewer ? ok([sighting]) : ok([]);
+      },
+    } as unknown as CreatureService;
+    const repository = characterRepository(initial);
+    const idGenerator: IdGenerator = {
+      uuid: () => asUuid("ffffffff-ffff-4fff-8fff-000000000001"),
+      commandId: () => asCommandId("wild-shape-viewer-account"),
+    };
+    const characterService = createCharacterApplicationService({
+      repository,
+      debounceMs: 0,
+      commandDependencies: { clock: { now: () => asIsoTimestamp("2026-11-11T10:00:00.000Z") }, idGenerator },
+    });
+    await characterService.select(initial.id);
+    const wildShape = createWildShapeApplicationService({ characterService, creatureService, baseRulePack: loaded.value, idGenerator, currentAccountId: () => viewer });
+
+    const catalog = await wildShape.listCampaignCatalog(initial.id);
+    expect(requestedAccountId).toBe(viewer);
+    expect(catalog.ok && catalog.value.map((entry) => entry.id)).toContain(customBeast.id);
+    characterService.dispose();
+  });
+
+  it("usa a projeção privada revelada para transformar a besta e recarrega o estado", async () => {
+    const loaded = loadPhbPtBrLocal2017();
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    const initial = characterWithCampaign(loaded.value.manifest.id);
+    const record = { ...recordFor(initial), reveals: [{ accountId: asAccountId("master-wolf-owner"), fields: ["statBlock"] as const }] };
+    const sighting: CreatureSighting = {
+      id: `${record.id}__${accountId}`,
+      campaignId: record.campaignId,
+      creatureId: record.id,
+      accountId,
+      schemaVersion: 1,
+      revision: asRevision(1),
+      kind: "animal",
+      revealed: { statBlock: customBeast },
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt,
+    };
+    const creatureService = {
+      listCreatures: async () => ok([record]),
+      listSightings: async (_campaignId: typeof record.campaignId, requestedAccountId?: typeof accountId) => requestedAccountId === accountId ? ok([sighting]) : ok([]),
+    } as unknown as CreatureService;
+    const repository = characterRepository(initial);
+    let id = 0;
+    const idGenerator: IdGenerator = {
+      uuid: () => asUuid(`eeeeeeee-eeee-4eee-8eee-${String(++id).padStart(12, "0")}`),
+      commandId: () => asCommandId(`wild-shape-projection-${++id}`),
+    };
+    const characterService = createCharacterApplicationService({
+      repository,
+      debounceMs: 0,
+      commandDependencies: { clock: { now: () => asIsoTimestamp("2026-11-11T10:00:00.000Z") }, idGenerator },
+    });
+    await characterService.select(initial.id);
+    const wildShape = createWildShapeApplicationService({ characterService, creatureService, baseRulePack: loaded.value, idGenerator, currentAccountId: () => accountId });
+
+    const catalog = await wildShape.listCampaignCatalog(initial.id);
+    expect(catalog.ok && catalog.value.map((entry) => entry.id)).toContain(customBeast.id);
+    const beastRef = { rulesetId: initial.rulesetRef.id, entityId: customBeast.id };
+    const seen = await wildShape.markSeen({ characterId: initial.id, expectedRevision: initial.revision, beastRef });
+    expect(seen.ok && seen.value.result.status).toBe("success");
+    await characterService.hydrate(initial.id);
+    const afterSeen = characterService.store.getSnapshot().value!;
+    const entered = await wildShape.enter({ characterId: initial.id, expectedRevision: afterSeen.revision, beastRef, equipmentDisposition: "worn", availableActions: ["action", "bonus-action"] });
+    expect(entered.ok && entered.value.result.status).toBe("success");
+    await characterService.hydrate(initial.id);
+    const reloaded = characterService.store.getSnapshot().value!;
+    expect(reloaded.transformation?.formSnapshot?.id).toBe(customBeast.id);
+    expect(wildShape.effective(reloaded).hp).toEqual(reloaded.transformation?.formHp);
+    characterService.dispose();
+  });
+
+  it("não trata o mesmo bloco como conflito quando a sincronização só reordena suas chaves", async () => {
+    const loaded = loadPhbPtBrLocal2017();
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    const published = [...(loaded.value.creatures ?? new Map()).values()].find((entry) => entry.creatureType === "beast" && entry.challengeRating !== null && entry.scaling === undefined);
+    expect(published).toBeDefined();
+    if (!published) return;
+    const reordered = Object.fromEntries(Object.entries(published).reverse()) as unknown as CreatureStatBlock;
+    expect(JSON.stringify(reordered)).not.toBe(JSON.stringify(published));
+    const initial = {
+      ...characterWithCampaign(loaded.value.manifest.id),
+      beastSightings: [{ beastRef: { rulesetId: loaded.value.manifest.id, entityId: published.id } }],
+    };
+    const record = {
+      ...recordFor(initial),
+      statBlock: reordered,
+      reveals: [{ accountId, fields: ["statBlock"] as const }],
+    };
+    const creatureService = {
+      listCreatures: async () => ok([record]),
+      listSightings: async () => ok([]),
+    } as unknown as CreatureService;
+    const repository = characterRepository(initial);
+    const idGenerator: IdGenerator = {
+      uuid: () => asUuid("ffffffff-ffff-4fff-8fff-000000000002"),
+      commandId: () => asCommandId("wild-shape-canonical-json"),
+    };
+    const characterService = createCharacterApplicationService({
+      repository,
+      debounceMs: 0,
+      commandDependencies: { clock: { now: () => asIsoTimestamp("2026-11-11T10:00:00.000Z") }, idGenerator },
+    });
+    await characterService.select(initial.id);
+    const wildShape = createWildShapeApplicationService({ characterService, creatureService, baseRulePack: loaded.value, idGenerator, currentAccountId: () => accountId });
+
+    const catalog = await wildShape.listEligibleBeasts(initial.id);
+    expect(catalog.ok).toBe(true);
+    expect(catalog.ok && catalog.value.some((entry) => entry.beast.id === published.id)).toBe(true);
     characterService.dispose();
   });
 });

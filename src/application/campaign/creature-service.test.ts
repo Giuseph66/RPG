@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { isCreatureProposal, setRevealField, setRevealPresence, type CreatureContent } from "@domain/campaign/creatures";
-import { appError, err, ok } from "@domain/contracts/errors";
+import { appError, err, ok, type AppError, type Result } from "@domain/contracts/errors";
 import { asAccountId, asCommandId, asIsoTimestamp, asUuid, type Uuid } from "@domain/contracts/ids";
 import { asRevision } from "@domain/contracts/versioning";
 import { type JourneyVisibilityKind, type JourneyVisibilityRepository } from "@application/ports/journey-visibility-repository";
-import { type UnitOfWork } from "@application/ports/unit-of-work";
+import { type TransactionContext, type UnitOfWork } from "@application/ports/unit-of-work";
 import { type NewSyncOperation, type SyncOutboxService } from "@application/sync";
 import { type CreatureStatBlock } from "@domain/creatures";
 
@@ -44,13 +44,12 @@ function memoryRepository(): JourneyVisibilityRepository & { readonly stores: Re
   };
 }
 
-function setup() {
+function setup({ serialize = false }: { readonly serialize?: boolean } = {}) {
   const repository = memoryRepository();
   const queued: NewSyncOperation[] = [];
   let failProposalEnqueue = false;
   const outbox: SyncOutboxService = { async enqueue(operation) { if (failProposalEnqueue && operation.aggregateType === "proposal") return err(appError.storageUnavailable("outbox proposal indisponível")); queued.push(operation); return ok(operation as never); } };
-  const unitOfWork: UnitOfWork = {
-    async run(operation) {
+  const execute = async <T>(operation: (context: TransactionContext) => Promise<Result<T, AppError>>): Promise<Result<T, AppError>> => {
       const before = Object.fromEntries(Object.entries(repository.stores).map(([kind, store]) => [kind, new Map(store)])) as typeof repository.stores;
       const queuedLength = queued.length;
       const result = await operation({ kind: "rpg-transaction" });
@@ -62,6 +61,14 @@ function setup() {
         queued.splice(queuedLength);
       }
       return result;
+  };
+  let tail = Promise.resolve();
+  const unitOfWork: UnitOfWork = {
+    run(operation) {
+      if (!serialize) return execute(operation);
+      const next = tail.then(() => execute(operation));
+      tail = next.then(() => undefined, () => undefined);
+      return next;
     },
   };
   let sequence = 0;
@@ -84,6 +91,19 @@ describe("CreatureService", () => {
     expect(repository.stores.sighting.size).toBe(0);
     expect(queued.map((item) => item.aggregateType)).toEqual(["creature"]);
     expect(queued[0]!.scope).toEqual({ campaignId });
+  });
+
+  it("rejeita a segunda adoção concorrente pelo nome ou ID do bloco", async () => {
+    const { service, repository } = setup({ serialize: true });
+    const adopted: CreatureContent = { ...content, kind: "animal", name: proposalBlock.name, statBlock: proposalBlock };
+    const [first, second] = await Promise.all([
+      service.create(campaignId, adopted),
+      service.create(campaignId, adopted),
+    ]);
+    expect([first.ok, second.ok].sort()).toEqual([false, true]);
+    expect(repository.stores.creature.size).toBe(1);
+    const failure = first.ok ? second : first;
+    expect(failure).toMatchObject({ ok: false, error: { code: "validation-error", field: "statBlock" } });
   });
 
   it("gera uma projeção por jogador com apenas os campos revelados", async () => {
@@ -175,6 +195,23 @@ describe("CreatureService", () => {
     expect(approved.value.creature.reveals).toEqual([{ accountId: tester, fields: ["name", "kind", "statBlock"] }]);
     expect(repository.stores.sighting.size).toBe(1);
     expect([...repository.stores.sighting.values()][0]).toMatchObject({ accountId: tester, revealed: { name: proposalBlock.name, statBlock: proposalBlock } });
+  });
+
+  it("rejeita aprovação cujo bloco já foi adotado por outra proposta", async () => {
+    const { service, repository } = setup();
+    const first = await service.submitProposal({ campaignId, proposedBy: tester, statBlock: proposalBlock, suggestionReasons: ["Primeira sugestão."] });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    const approved = await service.reviewProposal({ campaignId, proposalId: first.value.id, expectedRevision: first.value.revision, reviewedBy: ana, reviewerRole: "owner", decision: "approve" });
+    expect(approved.ok).toBe(true);
+
+    const second = await service.submitProposal({ campaignId, proposedBy: ana, statBlock: { ...proposalBlock, name: "Outro nome para o mesmo bloco" }, suggestionReasons: ["Segunda sugestão duplicada."] });
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    const duplicate = await service.reviewProposal({ campaignId, proposalId: second.value.id, expectedRevision: second.value.revision, reviewedBy: ana, reviewerRole: "owner", decision: "approve" });
+    expect(duplicate).toMatchObject({ ok: false, error: { code: "validation-error", field: "reviewedStatBlock" } });
+    expect(repository.stores.creature.size).toBe(1);
+    expect((repository.stores.proposal.get(second.value.id) as unknown as { readonly status?: string } | undefined)?.status).toBe("pending");
   });
 
   it("reverte criatura, revelação e outbox se a aprovação não conseguir enfileirar a proposal", async () => {

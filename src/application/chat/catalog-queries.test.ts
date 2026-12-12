@@ -4,7 +4,7 @@ import { createLazyCompendiumLoader } from "@app/lazy-compendium";
 import { catalogItemsFromCreatureStatBlocks, createCompendiumService } from "@application/compendium";
 import { appendixACreatures } from "@data/creatures";
 import { asPackVersion, asRulesetId } from "@domain/contracts/ids";
-import { bookCreatures, masterCreatures, plainNumber, playerCreatures, searchCreatures as search, searchSpells } from "./catalog-queries";
+import { bookCreatures, expandedCreature, masterCreatures, plainNumber, playerCreatures, searchCreatures as search, searchSpells } from "./catalog-queries";
 
 const ruleset = { id: asRulesetId("phb-ptbr-local-2017"), version: asPackVersion("1.0.0") };
 const compendium = createCompendiumService();
@@ -76,5 +76,14 @@ describe("consultas do Oráculo ao catálogo", () => {
     expect(JSON.parse(search(seen, { minHitPoints: 1, sortBy: "name" }).content).criaturas).toHaveLength(1);
     expect(JSON.parse(search(seen, { type: "beast", sortBy: "name" }).content).criaturas).toHaveLength(1);
     expect(JSON.stringify(JSON.parse(search(seen, { detail: true, origin: "campaign" }).content))).not.toMatch(/999|segredo|notas/i);
+  });
+
+  it("junta o catálogo ampliado, comparando por ND e contando o que ficou de fora", () => {
+    const imported = expandedCreature({ id: "behemot", name: "Behemot", creatureType: "beast", size: "gargantuan", challengeRating: { numerator: 30, denominator: 1 }, hitPoints: 820, armorClass: 19, sourceId: "homebrew-x", source: "expanded" });
+    const result = search([...bookCreatures(compendium, ruleset), imported], { type: "beast", limit: 2 }, { expanded: 100 });
+    expect(JSON.parse(result.content).criaturas[0]).toMatchObject({ nome: "Behemot", origem: "ampliado", nd: "30", pv: 820, fonte: "Catálogo ampliado · homebrew-x" });
+    expect(result.names[0]).toContain("Behemot: ND 30");
+    const total = JSON.parse(search(bookCreatures(compendium, ruleset), { type: "beast" }).content).observacao.match(/^(\d+) de/)![1];
+    expect(JSON.parse(result.content).observacao).toMatch(new RegExp(`^${Number(total) + 101} de`));
   });
 });

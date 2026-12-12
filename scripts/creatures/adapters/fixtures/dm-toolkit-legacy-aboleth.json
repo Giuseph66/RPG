@@ -1,0 +1,29 @@
+{
+  "data": {
+    "slug": "aboleth",
+    "name": "Aboleth",
+    "publisher": "Wizards of the Coast",
+    "book": "Free Basic Rules (2014)",
+    "source": "5th Edition SRD",
+    "properties": {
+      "AC": "17 (Natural Armor)",
+      "HP": "135 (18d10+36)",
+      "CHA": 18, "CON": 15, "DEX": 9, "INT": 18, "STR": 21, "WIS": 15,
+      "Size": "Large", "Type": "aberration", "Speed": "10 ft., swim 40 ft.",
+      "Token": "https://media.example.test/aboleth.png",
+      "Senses": "Darkvision 120 Ft.",
+      "Skills": "History +12, Perception +10",
+      "Source": "5th Edition SRD",
+      "data-XP": "5,900",
+      "Alignment": "Lawful Evil",
+      "Languages": "Deep Speech, Telepathy 120 Ft.",
+      "data-Traits": "[{\"Name\":\"Amphibious\",\"Desc\":\"The aboleth can breathe air and water.\"}]",
+      "data-Actions": "[{\"Name\":\"Tentacle\",\"Hit Bonus\":\"9\",\"Reach\":\"10 ft.\",\"Damage\":\"2d6 + 5\",\"Damage Type\":\"bludgeoning\",\"Desc\":\"The aboleth makes a tentacle attack.\"}]",
+      "Saving Throws": "Con +6, Int +8, Wis +6",
+      "Challenge Rating": 10,
+      "Passive Perception": 20,
+      "data-LANum": 3,
+      "data-Legendary Actions": "[{\"Name\":\"Detect\",\"Desc\":\"The aboleth makes a Wisdom (Perception) check.\"}]"
+    }
+  }
+}

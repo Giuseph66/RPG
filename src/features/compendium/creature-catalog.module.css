@@ -12,6 +12,8 @@
 .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--spacing-sm); margin:0; padding:0; list-style:none; }
 .card { display:grid; align-content:start; justify-items:start; gap:.4rem; width:100%; min-height:8.4rem; padding:var(--spacing-md); color:var(--color-text); text-align:left; background:linear-gradient(145deg,color-mix(in srgb,var(--color-secondary) 6%,var(--color-surface)),var(--color-background)); border:1px solid var(--color-border-soft); border-radius:var(--radius-control); cursor:pointer; }
 .card:hover,.card:focus-visible { border-color:var(--color-secondary); outline:none; box-shadow:0 0 0 2px color-mix(in srgb,var(--color-secondary) 22%,transparent); }
+.cardImage { width:100%; margin-bottom:.15rem; }
+.cardImage img { aspect-ratio: 16 / 9; }
 .card strong { font:700 1.05rem var(--typography-heading-font-family); }
 .cardMeta { display:flex; flex-wrap:wrap; gap:.25rem; color:var(--color-secondary); font-size:.7rem; }
 .cardMeta span { padding:.08rem .35rem; border:1px solid var(--color-border-soft); border-radius:var(--radius-pill); }
@@ -20,6 +22,7 @@
 .seen { color:var(--color-xp); }
 .empty { display:grid; justify-items:center; gap:.3rem; padding:var(--spacing-xl) var(--spacing-md); color:var(--color-secondary); text-align:center; border:1px dashed var(--color-border-soft); border-radius:var(--radius-control); }
 .empty span { color:var(--color-text-muted); font-size:.84rem; }
+.pagination { display:flex; align-items:center; justify-content:center; gap:var(--spacing-sm); flex-wrap:wrap; color:var(--color-text-muted); font-size:.82rem; }
 .detail { display:grid; gap:var(--spacing-md); max-height:min(75vh,52rem); overflow-y:auto; }
 .actions { display:flex; justify-content:flex-end; position:sticky; bottom:0; padding-top:var(--spacing-sm); background:linear-gradient(transparent,var(--color-surface) 30%); }
 @media(max-width:900px) { .controls { grid-template-columns:repeat(2,minmax(0,1fr)); } .search { grid-column:span 2; } .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }

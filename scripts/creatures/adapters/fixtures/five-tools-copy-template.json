@@ -1,0 +1,38 @@
+{
+  "monsterTemplate": [
+    {
+      "name": "Mountain Dwarf",
+      "source": "PHB",
+      "apply": {
+        "_root": {
+          "size": ["M"],
+          "type": {"type": "humanoid", "tags": [{"tag": "dwarf", "prefix": "Mountain", "prefixHidden": true}]},
+          "speed": {"walk": 25}
+        },
+        "_mod": {
+          "_": {"mode": "addSenses", "senses": {"type": "darkvision", "range": 60}},
+          "resist": {"mode": "appendIfNotExistsArr", "items": "poison"},
+          "languages": {"mode": "appendIfNotExistsArr", "items": "Dwarvish"},
+          "trait": {"mode": "appendArr", "items": {"name": "Dwarven Resilience", "entries": ["<$title_short_name$> has advantage on saving throws against poison."]}}
+        }
+      }
+    },
+    {
+      "name": "Reduced Threat",
+      "source": "TftYP",
+      "apply": {
+        "_mod": {
+          "_": [
+            {"mode": "maxSize", "max": "L"},
+            {"mode": "scalarMultXp", "scalar": 0.5, "floor": true}
+          ],
+          "hp": [
+            {"mode": "scalarMultProp", "prop": "average", "scalar": 0.5, "floor": true},
+            {"mode": "prefixSuffixStringProp", "prop": "formula", "prefix": "floor((", "suffix": ") ÷ 2)"}
+          ],
+          "trait": {"mode": "prependArr", "items": {"name": "Reduced Threat", "entries": ["A reduced-threat monster takes a −2 penalty."]}}
+        }
+      }
+    }
+  ]
+}

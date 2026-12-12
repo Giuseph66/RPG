@@ -1,6 +1,9 @@
-import type { ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { ArrowClockwise, MagnifyingGlassPlus, PawPrint, X } from "@phosphor-icons/react";
+import { useModalBehavior } from "@components/ui/feedback/internal/useModalBehavior";
 import type { Ability, DamageType, Skill } from "@domain/contracts/primitives";
-import type { CreatureAction, CreatureStatBlock, CreatureTrait } from "@domain/creatures";
+import { isSafeCreatureImageSource, type CreatureAction, type CreatureStatBlock, type CreatureTrait } from "@domain/creatures";
 import styles from "./stat-block.module.css";
 
 const ABILITY_LABELS: Readonly<Record<Ability, string>> = { str: "FOR", dex: "DES", con: "CON", int: "INT", wis: "SAB", cha: "CAR" };
@@ -82,6 +85,94 @@ export interface StatBlockProps {
   readonly embedded?: boolean;
 }
 
+export interface CreatureImageProps {
+  readonly creature: CreatureStatBlock;
+  readonly className?: string;
+  readonly loading?: "eager" | "lazy";
+  /** Permite nova tentativa somente em detalhes, onde não há botão interativo pai. */
+  readonly allowRetry?: boolean;
+}
+
+function safeImageSource(creature: CreatureStatBlock): string | undefined {
+  return creature.image && isSafeCreatureImageSource(creature.image.src) ? creature.image.src : undefined;
+}
+function imageAlt(creature: CreatureStatBlock): string {
+  return creature.image?.alt?.trim() || `Ilustração de ${creature.name}`;
+}
+
+/** Nova tentativa quando a conexão volta; `retry` também serve ao botão manual. */
+function useImageRetry(enabled: boolean) {
+  const [failed, setFailed] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
+  useEffect(() => {
+    if (!enabled || !failed || typeof window === "undefined") return undefined;
+    const retryWhenOnline = () => { setFailed(false); setRetryKey((value) => value + 1); };
+    window.addEventListener("online", retryWhenOnline);
+    return () => window.removeEventListener("online", retryWhenOnline);
+  }, [enabled, failed]);
+  return { failed, retryKey, fail: () => setFailed(true), loaded: () => setFailed(false), retry: () => { setFailed(false); setRetryKey((value) => value + 1); } };
+}
+
+/** Renderiza arte local/HTTPS segura; ausência ou falha não reserva espaço. Usada nos cartões de catálogo. */
+export function CreatureImage({ creature, className, loading = "lazy", allowRetry = false }: CreatureImageProps) {
+  const source = safeImageSource(creature);
+  const image = useImageRetry(allowRetry);
+  if (!source) return null;
+  const classes = [styles.creatureImage, className ?? ""].filter(Boolean).join(" ");
+  if (image.failed) return allowRetry ? <button type="button" className={styles.creatureImageRetry} onClick={image.retry}>Tentar carregar imagem novamente</button> : null;
+  return <figure className={classes}>
+    <img key={`${source}-${image.retryKey}`} src={source} alt={imageAlt(creature)} loading={loading} decoding="async" referrerPolicy="no-referrer" onError={image.fail} onLoad={image.loaded} />
+    {creature.image?.attribution ? <figcaption>{creature.image.attribution}</figcaption> : null}
+  </figure>;
+}
+
+/**
+ * Imagem em tela cheia, por cima de qualquer modal (portal no body). Fundo escuro, arte inteira (sem corte),
+ * Esc, o X ou um toque fora da imagem fecham só ela; o foco volta ao avatar.
+ */
+function CreatureLightbox({ creature, source, onClose }: { readonly creature: CreatureStatBlock; readonly source: string; readonly onClose: () => void }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  useModalBehavior(containerRef, { open: true, onClose, initialFocusRef: closeRef });
+  return createPortal(<div ref={containerRef} className={styles.lightbox} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <button ref={closeRef} type="button" className={styles.lightboxClose} aria-label="Fechar" onClick={onClose}><X size={22} weight="bold" aria-hidden="true" /></button>
+    <figure className={styles.lightboxFigure} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <img src={source} alt={imageAlt(creature)} decoding="async" referrerPolicy="no-referrer" />
+      <figcaption><h2 id={titleId}>{creature.name}</h2>{creature.image?.attribution ? <span>{creature.image.attribution}</span> : null}</figcaption>
+    </figure>
+  </div>, document.body);
+}
+
+/** Retrato redondo ao lado do nome; o toque abre a imagem inteira. Sem arte, não ocupa espaço. */
+function CreatureAvatar({ creature }: { readonly creature: CreatureStatBlock }) {
+  const source = safeImageSource(creature);
+  const image = useImageRetry(true);
+  const [viewing, setViewing] = useState(false);
+  // Guarda qual imagem terminou de carregar, em vez de "zerar" num efeito: com a arte em cache o `load`
+  // dispara antes do efeito, e o reset deixava o retrato preso no selo de espera.
+  const imageKey = `${source}-${image.retryKey}`;
+  const [loadedKey, setLoadedKey] = useState<string>();
+  const ready = loadedKey === imageKey;
+  const avatarRef = useRef<HTMLButtonElement>(null);
+  const checkCached = (node: HTMLImageElement | null) => { if (node?.complete && node.naturalWidth > 0 && loadedKey !== imageKey) setLoadedKey(imageKey); };
+  // O lightbox desmonta ao fechar; o fundo só deixa de ser inerte depois, então o foco volta ao retrato na tarefa seguinte.
+  const closeViewer = () => { setViewing(false); window.setTimeout(() => avatarRef.current?.focus(), 0); };
+  if (!source) return null;
+  if (image.failed) return <button type="button" className={[styles.avatar, styles.avatarRetry].join(" ")} onClick={image.retry} title="Tentar carregar imagem novamente">
+    <ArrowClockwise size={18} weight="bold" aria-hidden="true" /><span className={styles.srOnly}>Tentar carregar imagem novamente</span>
+  </button>;
+  return <>
+    <button ref={avatarRef} type="button" className={styles.avatar} data-loading={!ready || undefined} onClick={() => setViewing(true)} aria-label={`Ver imagem inteira de ${creature.name}`} title="Ver imagem">
+      {/* Artes remotas chegam a ~2 MB: até carregar, o retrato mostra um selo em vez de um círculo vazio. */}
+      <PawPrint className={styles.avatarPlaceholder} size={22} weight="duotone" aria-hidden="true" />
+      <img ref={checkCached} key={imageKey} src={source} alt={imageAlt(creature)} width={64} height={64} loading="eager" decoding="async" referrerPolicy="no-referrer" onError={image.fail} onLoad={() => { image.loaded(); setLoadedKey(imageKey); }} />
+      <span className={styles.avatarZoom} aria-hidden="true"><MagnifyingGlassPlus size={13} weight="bold" /></span>
+    </button>
+    {viewing && typeof document !== "undefined" ? <CreatureLightbox creature={creature} source={source} onClose={closeViewer} /> : null}
+  </>;
+}
+
 /** Apresenta o bloco publicado por inteiro; não recalcula nem descarta campos da fonte. */
 export function StatBlock({ creature, headingLevel = 2, className, hitPointsOverride, hiddenSpeeds = [], embedded = false }: StatBlockProps) {
   const Heading = `h${headingLevel}` as "h2" | "h3";
@@ -96,7 +187,7 @@ export function StatBlock({ creature, headingLevel = 2, className, hitPointsOver
   const typeLine = [creature.alignment, SIZE_LABELS[creature.size], TYPE_LABELS[creature.creatureType], ...tags].filter(Boolean).join(" · ");
 
   return <article className={[styles.block, embedded ? styles.embedded : "", className ?? ""].filter(Boolean).join(" ")} aria-label={`Bloco estatístico: ${creature.name}`}>
-    <header className={styles.header}><div><Heading className={styles.name}>{creature.name}</Heading><p className={styles.typeLine}>{typeLine}</p></div><div className={styles.badges}><span>ND {fraction(creature.challengeRating)}</span>{creature.proficiencyBonus !== undefined ? <span>PB {signed(creature.proficiencyBonus)}</span> : null}</div></header>
+    <header className={styles.header}><CreatureAvatar creature={creature} /><div className={styles.identity}><Heading className={styles.name}>{creature.name}</Heading><p className={styles.typeLine}>{typeLine}</p></div><div className={styles.badges}><span>ND {fraction(creature.challengeRating)}</span>{creature.proficiencyBonus !== undefined ? <span>PB {signed(creature.proficiencyBonus)}</span> : null}</div></header>
     <dl className={styles.summary}>
       <div><dt>CA</dt><dd>{creature.armorClass}{creature.armorClassNote ? ` (${creature.armorClassNote})` : ""}</dd></div>
       <div><dt>PV</dt><dd>{hitPointsOverride ? `${hitPointsOverride.current}/${hitPointsOverride.maximum}` : creature.hitPoints.average}{creature.hitPoints.hitDice ? ` (${creature.hitPoints.hitDice})` : ""}</dd></div>
@@ -127,6 +218,7 @@ export function StatBlock({ creature, headingLevel = 2, className, hitPointsOver
     {creature.regionalEffects?.length ? <Section title="Efeitos regionais"><TraitList items={creature.regionalEffects} /></Section> : null}
     {creature.additionalInfo && Object.values(creature.additionalInfo).some(Boolean) ? <Section title="Informações adicionais"><dl className={styles.info}>{(["habitat", "organization", "treasure", "equipment", "notes"] as const).flatMap((key) => creature.additionalInfo?.[key] ? [<div key={key}><dt>{{ habitat: "Habitat", organization: "Organização", treasure: "Tesouro", equipment: "Equipamento", notes: "Notas" }[key]}</dt><dd>{creature.additionalInfo[key]}</dd></div>] : [])}</dl></Section> : null}
     {creature.sourceText && Object.keys(creature.sourceText).length ? <Section title="Texto da fonte"><dl className={styles.info}>{Object.entries(creature.sourceText).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></Section> : null}
+    {safeImageSource(creature) && creature.image?.attribution ? <p className={styles.imageCredit}>Imagem: {creature.image.attribution}</p> : null}
     {creature.sourceRefs.length ? <footer className={styles.source}><strong>Fonte</strong> {creature.sourceRefs.map((source, index) => <span key={`${source.sourceId}-${source.chapter}-${index}`}>{[source.chapter, source.section, source.printedPage ? `p. ${source.printedPage}` : undefined].filter(Boolean).join(" · ")}</span>)}</footer> : null}
   </article>;
 }

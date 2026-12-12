@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { isBeastDefinition, type CreatureStatBlock } from "@domain/creatures";
 import type { BeastSightingState } from "@domain/contracts/character";
 import type { AppError, Result } from "@domain/contracts/errors";
 import { AppModal, Button, InlineStatus, Input } from "@components/ui";
-import { StatBlock } from "@components/creatures/StatBlock";
+import { CreatureImage, StatBlock } from "@components/creatures/StatBlock";
 import styles from "./creature-catalog.module.css";
 
 type Filter = "all" | "beasts" | "seen";
@@ -11,6 +11,7 @@ type CreatureTypeFilter = "all" | CreatureStatBlock["creatureType"];
 type CreatureSizeFilter = "all" | CreatureStatBlock["size"];
 const TYPE_LABELS: Readonly<Record<string, string>> = { aberration: "Aberração", beast: "Besta", celestial: "Celestial", construct: "Constructo", dragon: "Dragão", elemental: "Elemental", fey: "Fada", fiend: "Ínfero", giant: "Gigante", humanoid: "Humanoide", monstrosity: "Monstruosidade", ooze: "Limo", plant: "Planta", undead: "Morto-vivo" };
 const SIZE_LABELS = { tiny: "Miúda", small: "Pequena", medium: "Média", large: "Grande", huge: "Enorme", gargantuan: "Imensa" } as const;
+const PAGE_SIZE = 48;
 
 function normalizeSearch(value: string): string {
   return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR");
@@ -49,18 +50,23 @@ export function CreatureCatalog({ creatures, sightings = [], characterName, load
   const [maxArmorClass, setMaxArmorClass] = useState("");
   const [selectedId, setSelectedId] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [message, setMessage] = useState<{ readonly tone: "success" | "error"; readonly text: string }>();
   const seen = useMemo(() => new Set(sightings.map((sighting) => String(sighting.beastRef.entityId))), [sightings]);
   const catalogCreatures = useMemo(() => beastsOnly ? creatures.filter((creature) => creature.creatureType === "beast") : creatures, [beastsOnly, creatures]);
-  const visible = useMemo(() => catalogCreatures.filter((creature) => {
+  const searchIndex = useMemo(() => catalogCreatures.map((creature) => ({ creature, text: normalizeSearch(`${creature.name} ${TYPE_LABELS[creature.creatureType] ?? creature.creatureType} ${SIZE_LABELS[creature.size]} ${(creature.tags ?? []).join(" ")} ${JSON.stringify(creature)}`) })), [catalogCreatures]);
+  const visible = useMemo(() => searchIndex.filter(({ creature, text }) => {
     if (!beastsOnly && filter === "beasts" && creature.creatureType !== "beast") return false;
     if (filter === "seen" && !seen.has(String(creature.id))) return false;
     if (type !== "all" && creature.creatureType !== type) return false;
     if (size !== "all" && creature.size !== size) return false;
     if (!matchesRange(creature.hitPoints.average, minHitPoints, maxHitPoints) || !matchesRange(creature.armorClass, minArmorClass, maxArmorClass)) return false;
     const normalized = normalizeSearch(query.trim());
-    return !normalized || normalizeSearch(`${creature.name} ${TYPE_LABELS[creature.creatureType] ?? creature.creatureType} ${SIZE_LABELS[creature.size]} ${(creature.tags ?? []).join(" ")} ${JSON.stringify(creature)}`).includes(normalized);
-  }), [beastsOnly, catalogCreatures, filter, maxArmorClass, maxHitPoints, minArmorClass, minHitPoints, query, seen, size, type]);
+    return !normalized || text.includes(normalized);
+  }).map(({ creature }) => creature), [beastsOnly, filter, maxArmorClass, maxHitPoints, minArmorClass, minHitPoints, query, searchIndex, seen, size, type]);
+  const pagedVisible = useMemo(() => visible.slice(0, pageSize), [pageSize, visible]);
+  const filterSignature = `${beastsOnly}|${filter}|${type}|${size}|${minHitPoints}|${maxHitPoints}|${minArmorClass}|${maxArmorClass}|${query}`;
+  useEffect(() => { setPageSize(PAGE_SIZE); }, [filterSignature]);
   const selected = catalogCreatures.find((creature) => String(creature.id) === selectedId);
   const selectedSeen = selected ? seen.has(String(selected.id)) : false;
   const selectedIsBeast = selected ? isBeastDefinition(selected) : false;
@@ -91,11 +97,12 @@ export function CreatureCatalog({ creatures, sightings = [], characterName, load
     </div>
     {loading && catalogCreatures.length === 0 ? <p className={styles.empty} role="status">Carregando catálogo…</p> : visible.length === 0
       ? <div className={styles.empty}><strong>{catalogCreatures.length === 0 ? (beastsOnly ? "Nenhuma besta disponível" : "Nenhuma criatura disponível") : "Nenhuma correspondência"}</strong><span>{catalogCreatures.length === 0 ? "As fontes opcionais aparecem depois que o mestre as habilitar." : "Ajuste a busca ou o filtro."}</span></div>
-      : <ul className={styles.grid}>{visible.map((creature) => <li key={String(creature.id)}><button type="button" className={styles.card} aria-haspopup="dialog" onClick={() => { setSelectedId(String(creature.id)); setMessage(undefined); }}>
+      : <><ul id="creature-results" className={styles.grid}>{pagedVisible.map((creature) => <li key={String(creature.id)}><button type="button" className={styles.card} aria-haspopup="dialog" onClick={() => { setSelectedId(String(creature.id)); setMessage(undefined); }}>
+        <CreatureImage creature={creature} className={styles.cardImage} />
         <span className={styles.cardMeta}><span>{TYPE_LABELS[creature.creatureType] ?? creature.creatureType}</span><span>{SIZE_LABELS[creature.size]}</span>{creature.isSwarm || (creature.tags ?? []).includes("swarm") ? <span>Enxame</span> : null}</span>
         <strong>{creature.name}</strong><span className={styles.cardStats}>{challengeLabel(creature)} · CA {creature.armorClass} · PV {creature.hitPoints.average}</span>
         {showSightings ? seen.has(String(creature.id)) ? <span className={styles.seen}>Vista por {characterName ?? "esta ficha"}</span> : <span className={styles.notSeen}>Ainda não registrada como vista</span> : null}
-      </button></li>)}</ul>}
+      </button></li>)}</ul>{pagedVisible.length < visible.length ? <div className={styles.pagination} aria-live="polite"><span>Mostrando {pagedVisible.length.toLocaleString("pt-BR")} de {visible.length.toLocaleString("pt-BR")} resultados.</span><Button type="button" size="sm" variant="secondary" aria-controls="creature-results" onClick={() => setPageSize((current) => Math.min(current + PAGE_SIZE, visible.length))}>Mostrar mais ({(visible.length - pagedVisible.length).toLocaleString("pt-BR")})</Button></div> : null}</>}
     <AppModal open={selected !== undefined} title="Criatura" onClose={() => { if (!busy) setSelectedId(undefined); }} className={styles.dialog}>
       {selected ? <div className={styles.detail}><StatBlock creature={selected} embedded />
         {showSightings ? <div className={styles.actions}>{selectedIsBeast ? <Button type="button" variant={selectedSeen ? "secondary" : "primary"} disabled={!onMarkSeen || selectedSeen || busy} busy={busy} onClick={() => void markSeen()}>{selectedSeen ? "Já marcada como vista" : "Marcar como vista"}</Button> : <p>Somente bestas podem ser registradas para Forma Selvagem.</p>}</div> : null}

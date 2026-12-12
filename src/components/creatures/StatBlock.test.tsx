@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CreatureStatBlock } from "@domain/creatures";
-import { mount } from "@components/ui/testUtils";
+import { click, fireEvent, mount } from "@components/ui/testUtils";
 import { asCentimeters } from "@domain/contracts/primitives";
 import { StatBlock } from "./StatBlock";
 
@@ -26,6 +26,40 @@ const syntheticBeast: CreatureStatBlock = {
 };
 
 describe("StatBlock", () => {
+  it("renderiza imagem HTTPS, não reserva placeholder e permite recuperação após falha", async () => {
+    const withImage = { ...syntheticBeast, image: { src: "https://raw.githubusercontent.com/CapsE/FreeTokens/main/images/Wolf.png", origin: "remote" as const, alt: "Lobo em um bosque", attribution: "CapsE / FreeTokens" } };
+    const rendered = await mount(<StatBlock creature={withImage} />);
+    const image = rendered.container.querySelector("img");
+    expect(image?.getAttribute("src")).toBe("https://raw.githubusercontent.com/CapsE/FreeTokens/main/images/Wolf.png");
+    expect(image?.getAttribute("alt")).toBe("Lobo em um bosque");
+    expect(image?.getAttribute("loading")).toBe("eager");
+    expect(image?.getAttribute("referrerpolicy")).toBe("no-referrer");
+    expect(rendered.container.textContent).toContain("CapsE / FreeTokens");
+    await fireEvent(image!, new Event("error"));
+    expect(rendered.container.querySelector("img")).toBeNull();
+    expect(rendered.container.querySelector('[data-testid="creature-image-fallback"]')).toBeNull();
+    expect(rendered.container.textContent).toContain("Tentar carregar imagem novamente");
+
+    await fireEvent(rendered.container.querySelector("button")!, new MouseEvent("click", { bubbles: true }));
+    const manuallyRetriedImage = rendered.container.querySelector("img");
+    expect(manuallyRetriedImage?.getAttribute("src")).toBe("https://raw.githubusercontent.com/CapsE/FreeTokens/main/images/Wolf.png");
+    await fireEvent(manuallyRetriedImage!, new Event("error"));
+    expect(rendered.container.querySelector("img")).toBeNull();
+
+    await fireEvent(window, new Event("online"));
+    const retriedImage = rendered.container.querySelector("img");
+    expect(retriedImage?.getAttribute("src")).toBe("https://raw.githubusercontent.com/CapsE/FreeTokens/main/images/Wolf.png");
+    await fireEvent(retriedImage!, new Event("load"));
+    expect(rendered.container.textContent).not.toContain("Tentar carregar imagem novamente");
+    await rendered.unmount();
+
+    const withoutImage = await mount(<StatBlock creature={syntheticBeast} />);
+    expect(withoutImage.container.querySelector("img")).toBeNull();
+    expect(withoutImage.container.querySelector("button")).toBeNull();
+    expect(withoutImage.container.querySelector('[data-testid="creature-image-fallback"]')).toBeNull();
+    await withoutImage.unmount();
+  });
+
   it("renderiza o bloco suplementar sem perder campos e sinaliza movimento indisponível", async () => {
     const { container, unmount } = await mount(<StatBlock creature={syntheticBeast} hitPointsOverride={{ current: 8, maximum: 11 }} hiddenSpeeds={["flyCm", "swimCm"]} />);
     const text = container.textContent ?? "";
@@ -48,4 +82,47 @@ describe("StatBlock", () => {
     expect(text).toContain("voo e natação indisponíveis nesta forma");
     await unmount();
   });
+
+  it("abre a arte inteira por cima do bloco e fecha só ela", async () => {
+    const withImage = { ...syntheticBeast, image: { src: "https://images.example/wolf.png", origin: "remote" as const, attribution: "Fonte de teste" } };
+    const rendered = await mount(<StatBlock creature={withImage} embedded />);
+    const expand = rendered.container.querySelector<HTMLButtonElement>(`button[aria-label="Ver imagem inteira de ${syntheticBeast.name}"]`);
+    expect(expand).not.toBeNull();
+    await click(expand!);
+    const viewer = document.body.querySelector("[role='dialog']");
+    expect(viewer?.querySelector("h2")?.textContent).toBe(syntheticBeast.name);
+    expect(viewer?.querySelector("img")?.getAttribute("src")).toBe("https://images.example/wolf.png");
+    await click(viewer!.querySelector<HTMLButtonElement>("button[aria-label='Fechar']")!);
+    expect(document.body.querySelector("[role='dialog']")).toBeNull();
+    expect(rendered.container.querySelector("article")).not.toBeNull();
+    await rendered.unmount();
+  });
+
+  it("mostra o retrato que já estava em cache, sem esperar um evento de carga que não vem", async () => {
+    const complete = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "complete");
+    const naturalWidth = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "naturalWidth");
+    Object.defineProperty(HTMLImageElement.prototype, "complete", { configurable: true, get: () => true });
+    Object.defineProperty(HTMLImageElement.prototype, "naturalWidth", { configurable: true, get: () => 512 });
+    try {
+      const withImage = { ...syntheticBeast, image: { src: "https://images.example/cached.png", origin: "remote" as const } };
+      const rendered = await mount(<StatBlock creature={withImage} embedded />);
+      const avatar = rendered.container.querySelector(`button[aria-label="Ver imagem inteira de ${syntheticBeast.name}"]`);
+      expect(avatar?.hasAttribute("data-loading")).toBe(false);
+      await rendered.unmount();
+    } finally {
+      if (complete) Object.defineProperty(HTMLImageElement.prototype, "complete", complete); else delete (HTMLImageElement.prototype as { complete?: boolean }).complete;
+      if (naturalWidth) Object.defineProperty(HTMLImageElement.prototype, "naturalWidth", naturalWidth); else delete (HTMLImageElement.prototype as { naturalWidth?: number }).naturalWidth;
+    }
+  });
+
+  it("tira o selo de espera quando a arte termina de carregar", async () => {
+    const withImage = { ...syntheticBeast, image: { src: "https://images.example/slow.png", origin: "remote" as const } };
+    const rendered = await mount(<StatBlock creature={withImage} embedded />);
+    const avatar = rendered.container.querySelector(`button[aria-label="Ver imagem inteira de ${syntheticBeast.name}"]`)!;
+    expect(avatar.hasAttribute("data-loading")).toBe(true);
+    await fireEvent(avatar.querySelector("img")!, new Event("load"));
+    expect(avatar.hasAttribute("data-loading")).toBe(false);
+    await rendered.unmount();
+  });
 });
+
