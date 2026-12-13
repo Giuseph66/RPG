@@ -7,6 +7,8 @@ export {
   normalizeCreatureSearchText,
 } from "./expanded-catalog";
 export { localizeAlignment, localizeCreature, localizeText } from "./localize-creature";
+export { CREATURE_TRANSLATIONS_BASE, chunkBaseName, loadCreatureTranslations, translationKey, translationShardUrl } from "./translation-store";
+export type { CreatureTranslation, CreatureTranslations } from "./translation-store";
 export type {
   CreatureCatalogCache,
   CreatureCatalogError,

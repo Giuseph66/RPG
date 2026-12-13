@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CreatureStatBlock } from "@domain/creatures";
 import { asCentimeters } from "@domain/contracts/primitives";
-import { localizeAlignment, localizeCreature, localizeText } from "./localize-creature";
+import { localizeAlignment, localizeCreature, localizeSpellLine, localizeText, stripTags } from "./localize-creature";
 
 const creature: CreatureStatBlock = {
   id: "x" as CreatureStatBlock["id"], name: "Aalpamac", creatureType: "monstrosity", size: "huge", alignment: "C E", armorClass: 16,
@@ -52,6 +52,36 @@ describe("tradução das fichas importadas", () => {
     expect(localizeText(text)).toBe(text);
     expect(localizeText("The aboleth makes three tentacle attacks.")).toBe("A criatura faz três ataques de Tentáculo.");
     expect(localizeCreature({ ...creature, languages: ["Deep Speech, telepathy 120 ft."] }).languages).toEqual(["Dialeto Subterrâneo", "telepatia 36 m"]);
+  });
+
+  it("limpa marcações das fontes e traduz as listas de magias com os nomes do Livro do Jogador", () => {
+    expect(stripTags("deals {@damage 2d6} fire and {@condition poisoned}, see {@sup {@cite Casting|X|A}}")).toBe("deals 2d6 fire and poisoned, see");
+    expect(localizeSpellLine("{@spell detect magic}")).toBe("Detectar Magia");
+    expect(localizeSpellLine("{@spell plane shift} (self only)")).toBe("Viagem Planar (somente em si mesma)");
+    expect(localizeSpellLine("{@spell fire bolt} ({@damage 2d10})")).toBe("Raio de Fogo (2d10)");
+    expect(localizeSpellLine("{@spell Bigby's Hand|PHB|Arcane Hand} (level 9 version)")).toBe("Mão de Bigby (versão de nível 9)");
+    expect(localizeSpellLine("{@spell crush psyche|Psions Primer} (+2 psi)")).toBe("crush psyche (+2 psi)");
+    expect(localizeSpellLine("{@spell cure wounds} (cast at 5th level)")).toBe("Curar Ferimentos (conjurada no 5º nível)");
+    expect(localizeSpellLine("{@spell mage armor} (included in AC)")).toBe("Armadura Arcana (já incluída na CA)");
+    expect(localizeCreature({ ...creature, languages: ["Common plus five other languages", "Elvish plus one other language"] }).languages).toEqual(["Comum e mais cinco idiomas", "Élfico e mais um idioma"]);
+  });
+
+  it("traduz etiquetas, tipo de armadura, texto da fonte, sentidos e recarga", () => {
+    const result = localizeCreature({
+      ...creature, tags: ["demon", "shapechanger", "Demon", "Brute"], armorClassNote: "natural armor, shield",
+      sourceText: { source: "ConfC", category: "Monsters", legendaryActions: "[]", damageResistances: "from nonmagical attacks" },
+      senses: [{ kind: "darkvision", description: ". (penetrates magical darkness)" }, { kind: "blindsight", description: "{@condition blinded||blind} beyond this radius" }],
+      actions: [{ id: "d", name: "Fire Breath", description: "x", recharge: "Recharge 5-6", usage: "per day 3" }],
+      spellcasting: { description: "x", spells: ["{@spell dispel magic}", "{@spell mage hand}"] },
+    });
+    expect(result.tags).toEqual(["demônio", "metamorfo", "Brute"]);
+    expect(result.armorClassNote).toBe("armadura natural, escudo");
+    expect(result.sourceText).toEqual({ "Resistências a dano": "de ataques não mágicos" });
+    expect(result.senses?.map((sense) => sense.description)).toEqual(["penetra escuridão mágica", "cego além desse raio"]);
+    expect(result.actions?.[0]).toMatchObject({ recharge: "Recarga 5–6", usage: "3/dia" });
+    expect(result.spellcasting?.spells).toEqual(["Dissipar Magia", "Mãos Mágicas"]);
+    expect(localizeCreature({ ...creature, sourceText: { source: "MM" } }).sourceText).toBeUndefined();
+    expect(localizeCreature({ ...creature, sourceText: { conditionImmunities: "(with {@spell Mind Blank|XPHB})" } }).sourceText).toEqual({ "Imunidades a condições": "(com Limpar a Mente)" });
   });
 });
 

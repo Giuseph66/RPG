@@ -1,10 +1,9 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { AppModal, InlineStatus } from "@components/ui";
 import { PawPrint } from "@phosphor-icons/react";
-import { StatBlock } from "@components/creatures/StatBlock";
 import { isSafeCreatureImageSource, type CreatureStatBlock, type CreatureType } from "@domain/creatures";
 import type { CreatureCatalogError, CreatureIndexEntry, CreatureReferenceDetail, ExpandedCreatureCatalog } from "@application/creatures";
-import { localizeCreature } from "@application/creatures/localize-creature";
+import { TranslatedStatBlock } from "./TranslatedStatBlock";
 import { challengeLabel, CREATURE_SIZE_LABELS, CREATURE_TYPE_LABELS, creatureSourceLabel } from "./creature-labels";
 import { ResultGroup } from "./ResultGroup";
 import styles from "./compendium.module.css";
@@ -39,12 +38,14 @@ const isReference = (entry: CreatureIndexEntry) => (entry.status ?? "ready") !==
  * Criaturas importadas de outras fontes, na mesma grade dos resultados do livro. Só as entradas
  * "expanded" entram aqui: as do livro já aparecem no grupo acima e não se repetem.
  */
-export function ExpandedCreatureGroup({ catalog, query, creatureTypes, challenges, onOpen, collapsed = false, onToggle = () => {} }: {
+export function ExpandedCreatureGroup({ catalog, query, creatureTypes, challenges, includeReferences = false, onOpen, collapsed = false, onToggle = () => {} }: {
   readonly catalog: ExpandedCreatureCatalog;
   readonly query: string;
   readonly creatureTypes?: readonly CreatureType[];
   /** NDs exatos (1/4 = 0.25). */
   readonly challenges?: readonly number[];
+  /** Referências (só nome e descrição, sem ficha de combate) ficam de fora, a menos que peçam. */
+  readonly includeReferences?: boolean;
   readonly onOpen: (entry: CreatureIndexEntry) => void;
   readonly collapsed?: boolean;
   readonly onToggle?: () => void;
@@ -58,7 +59,7 @@ export function ExpandedCreatureGroup({ catalog, query, creatureTypes, challenge
   const load = (offset: number) => {
     const id = ++request.current;
     setState((current) => ({ ...current, status: "loading", ...(offset === 0 ? { entries: [], total: 0, hasMore: false } : {}) }));
-    void Promise.resolve().then(() => catalog.search({ query, ...(creatureTypes?.length ? { creatureTypes } : {}), ...(challenges?.length ? { challenges } : {}), source: "expanded", order: "name", offset, limit: PAGE_SIZE })).then((result) => {
+    void Promise.resolve().then(() => catalog.search({ query, ...(creatureTypes?.length ? { creatureTypes } : {}), ...(challenges?.length ? { challenges } : {}), source: "expanded", order: "name", includeReferences, offset, limit: PAGE_SIZE })).then((result) => {
       if (id !== request.current) return;
       if (!result.ok) { setState((current) => ({ ...current, status: "error", error: result.error.message })); return; }
       setState((current) => ({ status: "ready", entries: offset === 0 ? result.value.entries : [...current.entries, ...result.value.entries], total: result.value.total, hasMore: result.value.hasMore }));
@@ -69,11 +70,11 @@ export function ExpandedCreatureGroup({ catalog, query, creatureTypes, challenge
 
   // Chave em texto: o pai recria os arrays a cada render, e a busca só deve repetir quando o conteúdo muda.
   const filterKey = `${(creatureTypes ?? []).join(",")}|${(challenges ?? []).join(",")}`;
-  useEffect(() => { load(0); }, [catalog, query, filterKey]);
+  useEffect(() => { load(0); }, [catalog, query, filterKey, includeReferences]);
 
   const firstLoad = state.status === "loading" && state.entries.length === 0;
   return <ResultGroup titleId="compendium-expanded-title" title="Ampliadas" count={<span aria-live="polite">{firstLoad ? "Buscando…" : state.total.toLocaleString("pt-BR")}</span>} collapsed={collapsed} onToggle={onToggle}
-    note={<p className={styles.groupNote}>Importadas de outras fontes (SRD, 5etools, homebrew). Confira com o mestre antes de usar na mesa.</p>}>
+    note={<p className={styles.groupNote}>Importadas de outras fontes (SRD, 5etools, homebrew); {includeReferences ? "referências, sem ficha de combate, no fim da lista" : "só fichas completas"}. Confira com o mestre antes de usar na mesa.</p>}>
     {state.status === "error" ? <InlineStatus tone="error" assertive>{state.error ?? "Não foi possível buscar as criaturas ampliadas."}</InlineStatus> : null}
     {firstLoad ? <p className={styles.muted} role="status">Carregando criaturas ampliadas…</p> : null}
     {state.status !== "loading" && state.status !== "error" && state.entries.length === 0 ? <p className={styles.groupEmpty}>Nenhuma criatura ampliada para estes filtros.</p> : null}
@@ -130,10 +131,7 @@ export function ExpandedCreatureDetailModal({ catalog, entry, onClose }: { reado
     <article className={styles.detail}>
       {detail.status === "loading" ? <p className={styles.muted} role="status">Carregando {entry.name}…</p> : null}
       {detail.status === "error" ? <InlineStatus tone="error" assertive>{detail.error.message}</InlineStatus> : null}
-      {detail.status === "ready" ? <>
-        <StatBlock creature={entry.source === "expanded" ? localizeCreature(detail.creature) : detail.creature} headingLevel={2} embedded />
-        {entry.source === "expanded" ? <p className={styles.groupNote}>Traduzido no aparelho: termos, medidas e frases padrão. Textos próprios da fonte continuam em inglês.</p> : null}
-      </> : null}
+      {detail.status === "ready" ? <TranslatedStatBlock creature={detail.creature} {...(entry.chunk ? { chunk: entry.chunk } : {})} translate={entry.source === "expanded"} headingLevel={2} /> : null}
       {detail.status === "reference" ? <ExpandedReference detail={detail.reference} entry={entry} /> : null}
       <p className={styles.detailMeta}>Fonte · {creatureSourceLabel(entry.sourceId)}{entry.sourceEntryId && entry.sourceEntryId !== entry.name ? ` · ${entry.sourceEntryId}` : ""}</p>
     </article>

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { AppShell, type AppShellProps } from "@components/layout/AppShell";
 import { Button, InlineStatus } from "@components/ui";
@@ -419,6 +419,17 @@ function RuleLookupBoundary({ registry, children }: { readonly registry: Feature
   const lookup = useMemo(() => createRuleLookup(registry.compendium.service), [registry.compendium.service, catalogLoaded]);
   const RuleProvider = LazyRuleLookupProvider;
   return <RuleProvider lookup={lookup}>{children}</RuleProvider>;
+}
+
+/** O Oráculo abre regras e fichas de criaturas em janelas sobre a conversa; o catálogo ampliado só carrega na primeira consulta. */
+function ChatRoute({ registry, ...props }: { readonly registry?: FeatureRegistry } & ComponentProps<typeof LazyChatScreen>): ReactNode {
+  const compendium = registry?.compendium.service, wildShape = registry?.creatures?.wildShape;
+  const lookup = useMemo(() => {
+    if (!compendium) return undefined;
+    let catalog: ExpandedCreatureCatalogService | undefined;
+    return { rules: compendium, ...(wildShape ? { creatures: () => (catalog ??= createExpandedCreatureCatalogClient({ existing: (() => { const listed = wildShape.listCatalog({}); return listed.ok ? listed.value : []; })() })) } : {}) };
+  }, [compendium, wildShape]);
+  return <LazyChatScreen {...props} {...(lookup ? { lookup } : {})} />;
 }
 
 function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerId, isCampaignMaster, activeCampaignId }: { readonly registry: FeatureRegistry; readonly character: AppRouterProps["character"]; readonly pack?: RulePack; readonly id: string; readonly navigate: (to: string) => void; readonly viewerId?: AccountId; readonly isCampaignMaster: boolean; readonly activeCampaignId?: Uuid }) {
@@ -1691,7 +1702,7 @@ export function AppRouter({ renderRoute, registry, character, campaign, actionCa
   const cloudHydrationPending = Boolean(accountSession && !syncHydration && (syncState === "pending" || syncState === "synced"));
   const awaitingCharacterRole = navigation.match.kind === "character" && !navigation.match.params.id && !navigation.match.params.mode && (!roleReady || cloudHydrationPending);
   const accountCharacterId = accountSession ? shellProps.settingsStore?.settings?.activeCharacterIdsByAccount?.[accountSession.uid] : undefined;
-  const outlet = renderRoute?.(navigation.match) ?? (registry ? awaitingCharacterRole ? <section aria-live="polite" aria-busy="true"><h1>Carregando personagens</h1><InlineStatus tone="info">Confirmando seu papel na campanha.</InlineStatus></section> : renderRegistryRoute(navigation.match, registry, character, campaign, actionCapabilities, pack, createDraft, onCharacterCreated, syncState, syncMessage, syncHydration, onRefreshSync, Boolean(accountSession), accountCharacterId, actorId, actionsDice, isCampaignMaster, isAccountMaster, navigation.navigate, navigation.replace, campaignRole) : undefined) ?? (navigation.match.kind === "account" ? <LazyAccountPanel availability={{ available: false }} /> : navigation.match.kind === "settings" ? <SettingsRoute registry={registry} store={shellProps.settingsStore} character={character} navigate={navigation.navigate} /> : navigation.match.kind === "chat" ? <LazyChatScreen key={accountSession?.uid ?? "guest"} service={registry?.chat} uid={accountSession?.uid} context={[character?.value?.name ? `Personagem: ${character.value.name}` : "", campaign?.value?.name ? `Campanha: ${campaign.value.name}` : ""].filter(Boolean).join(". ")} onOpenSettings={() => navigation.navigate("/settings")} onOpenAccount={() => navigation.navigate("/account")} /> : undefined);
+  const outlet = renderRoute?.(navigation.match) ?? (registry ? awaitingCharacterRole ? <section aria-live="polite" aria-busy="true"><h1>Carregando personagens</h1><InlineStatus tone="info">Confirmando seu papel na campanha.</InlineStatus></section> : renderRegistryRoute(navigation.match, registry, character, campaign, actionCapabilities, pack, createDraft, onCharacterCreated, syncState, syncMessage, syncHydration, onRefreshSync, Boolean(accountSession), accountCharacterId, actorId, actionsDice, isCampaignMaster, isAccountMaster, navigation.navigate, navigation.replace, campaignRole) : undefined) ?? (navigation.match.kind === "account" ? <LazyAccountPanel availability={{ available: false }} /> : navigation.match.kind === "settings" ? <SettingsRoute registry={registry} store={shellProps.settingsStore} character={character} navigate={navigation.navigate} /> : navigation.match.kind === "chat" ? <ChatRoute registry={registry} key={accountSession?.uid ?? "guest"} service={registry?.chat} uid={accountSession?.uid} context={[character?.value?.name ? `Personagem: ${character.value.name}` : "", campaign?.value?.name ? `Campanha: ${campaign.value.name}` : ""].filter(Boolean).join(". ")} onOpenSettings={() => navigation.navigate("/settings")} onOpenAccount={() => navigation.navigate("/account")} /> : undefined);
 
   return (
     <AppShell

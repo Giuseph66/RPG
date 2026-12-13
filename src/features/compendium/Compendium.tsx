@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import { AppModal, Badge, IconButton, InlineStatus, Input } from "@components/ui";
-import { BookOpen, BookmarkSimple, Books, Brain, CaretDown, CircleNotch, X, Crosshair, FirstAidKit, MagnifyingGlass, PawPrint, Shield, Sparkle, Sword, UsersThree } from "@phosphor-icons/react";
+import { BookOpen, BookmarkSimple, Books, Brain, CaretDown, CircleNotch, Eye, EyeSlash, X, Crosshair, FirstAidKit, MagnifyingGlass, PawPrint, Shield, Sparkle, Sword, UsersThree } from "@phosphor-icons/react";
 import type { CompendiumCategory, CompendiumFilters, CompendiumBookCreatureDefinition, CompendiumBookRuleDefinition, CompendiumBookSpellDefinition, CompendiumDetail, CompendiumIndexEntry } from "@application/compendium";
 import type { CreatureIndexEntry } from "@application/creatures";
 import { CREATURE_TYPES, type CreatureType } from "@domain/creatures";
@@ -201,6 +201,7 @@ function useCollapsedGroups(): readonly [Readonly<Partial<Record<GroupKey, boole
 
 export function Compendium({ entries, filters = DEFAULT_FILTERS, categories = [], totalEntries, selected, favorites = [], status = "idle", error, offline = true, onFiltersChange, onSelect, onToggleFavorite, onLoadCategory, expandedCreatures, className }: CompendiumProps) {
   const [expandedEntry, setExpandedEntry] = useState<CreatureIndexEntry>();
+  const [showReferences, setShowReferences] = useState(false);
   const [collapsedGroups, toggleGroup, collapseExpanded] = useCollapsedGroups();
   // Saiu de Criaturas: na próxima entrada, Ampliadas volta recolhida.
   useEffect(() => { if (filters.category !== "creature") collapseExpanded(); }, [filters.category, collapseExpanded]);
@@ -266,11 +267,12 @@ export function Compendium({ entries, filters = DEFAULT_FILTERS, categories = []
         {ruleEntries.length > 0 && !creaturesFirst ? rulesGroup : null}
         <ResultGroup titleId="compendium-book-creatures" title={creatureCategory ? "Do livro" : "Criaturas do livro"} count={bookCreatures.length.toLocaleString("pt-BR")} collapsed={Boolean(collapsedGroups.book)} onToggle={() => toggleGroup("book")}>{bookCreatures.length ? renderRows(bookCreatures, "Criaturas do livro") : <p className={styles.groupEmpty}>Nenhuma criatura do livro para estes filtros.</p>}</ResultGroup>
         {ruleEntries.length > 0 && creaturesFirst ? rulesGroup : null}
-        {showExpanded && expandedCreatures ? <ExpandedCreatureGroup catalog={expandedCreatures} query={filters.query.trim()} creatureTypes={filters.creatureTypes} challenges={filters.challenges} onOpen={setExpandedEntry} collapsed={collapsedGroups.expanded !== false} onToggle={() => toggleGroup("expanded")} /> : null}
+        {showExpanded && expandedCreatures ? <ExpandedCreatureGroup catalog={expandedCreatures} query={filters.query.trim()} creatureTypes={filters.creatureTypes} challenges={filters.challenges} includeReferences={showReferences} onOpen={setExpandedEntry} collapsed={collapsedGroups.expanded !== false} onToggle={() => toggleGroup("expanded")} /> : null}
       </>}
       {expandedCreatures && !filters.category && filters.query.trim() ? <button type="button" className={styles.loadMore} onClick={() => updateFilter({ category: "creature" })}>Procurar “{filters.query.trim()}” também nas criaturas ampliadas</button> : null}
     </section> : null}
     {orphanFavorites.length > 0 ? <section className={styles.orphansPanel} aria-labelledby="orphan-favorites-title"><h2 id="orphan-favorites-title">Favoritos órfãos</h2><p className={styles.muted}>Alguns favoritos não existem no pack atual.</p><ul className={styles.orphans}>{orphanFavorites.map((favorite) => <li key={favorite.key}>{favorite.ref.kind === "static" ? favorite.ref.category : favorite.ref.entityType} · {favorite.ref.entityId}</li>)}</ul></section> : null}
+    {showExpanded ? <button type="button" className={styles.referencesToggle} aria-pressed={showReferences} aria-label={showReferences ? "Ocultar referências" : "Exibir referências"} title={showReferences ? "Ocultar referências (criaturas sem ficha completa)" : "Exibir referências (criaturas sem ficha completa)"} onClick={() => setShowReferences((value) => !value)}>{showReferences ? <Eye size={17} aria-hidden="true" /> : <EyeSlash size={17} aria-hidden="true" />}</button> : null}
     {expandedEntry && expandedCreatures ? <ExpandedCreatureDetailModal catalog={expandedCreatures} entry={expandedEntry} onClose={() => setExpandedEntry(undefined)} /> : null}
     {activeDetail ? <AppModal open={detailOpen} title={activeDetail.category === "creature" ? "Criatura" : "Regra"} titleClassName={styles.modalTitle} onClose={() => setDetailOpen(false)} dismissOnBackdrop closeClassName={styles.detailClose} headerActions={onToggleFavorite ? <IconButton className={styles.favoriteIcon} label={favoriteKeys.has(activeDetail.key) ? "Remover favorito" : "Favoritar"} icon={<BookmarkSimple size={19} weight={favoriteKeys.has(activeDetail.key) ? "fill" : "regular"} />} variant="ghost" aria-pressed={favoriteKeys.has(activeDetail.key)} onClick={() => onToggleFavorite(activeDetail)} /> : undefined} className={styles.detailModal}><CompendiumDetailPanel detail={activeDetail} /></AppModal> : null}
     </div>

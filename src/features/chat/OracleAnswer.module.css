@@ -82,3 +82,11 @@
 .sourceDetails:hover { color: var(--color-text); }
 .sourceContent { overflow-wrap: anywhere; }
 .sourceContent p { white-space: pre-wrap; }
+
+/* Name of a creature the Oracle listed: opens its sheet without leaving the chat. */
+.creatureLink { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: inherit; text-align: inherit; text-decoration: underline dotted var(--color-secondary); text-underline-offset: .2em; cursor: pointer; }
+.creatureLink:hover { color: var(--color-secondary); text-decoration-style: solid; }
+.creatureLink:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 2px; }
+/* Shown under a selected text: search the rules for it. */
+.searchSelection { position: fixed; z-index: 30; display: inline-flex; align-items: center; gap: .4rem; min-height: 2.5rem; padding: 0 .9rem; transform: translateX(-50%); border: 1px solid var(--color-secondary); border-radius: 999px; background: var(--color-surface); color: var(--color-secondary); box-shadow: 0 6px 18px rgb(0 0 0 / .45); font: inherit; font-size: .85rem; white-space: nowrap; cursor: pointer; }
+.searchSelection:hover { color: var(--color-text); }

@@ -1,5 +1,7 @@
 import type { CreatureAction, CreatureStatBlock, CreatureTrait } from "@domain/creatures";
 import { asCentimeters, type Centimeters } from "@domain/contracts/primitives";
+import { translationKey, type CreatureTranslations } from "./translation-store";
+import { spellNamePt } from "./spell-names-pt";
 
 /**
  * Tradução local (sem serviço externo) das fichas importadas, que vêm em inglês. Cobre o que é padronizado:
@@ -71,6 +73,8 @@ function localizeLanguage(value: string): string {
   const key = value.trim().toLowerCase();
   const phrase = LANGUAGE_PHRASES[key] ?? LANGUAGES[key];
   if (phrase) return phrase;
+  const plus = /^(.+?) plus (one|two|three|four|five|six|\d+) other languages?$/i.exec(value.trim());
+  if (plus) { const count = NUMBERS[plus[2]!.toLowerCase()] ?? plus[2]; return `${localizeLanguage(plus[1]!)} e mais ${count} ${count === "um" ? "idioma" : "idiomas"}`; }
   const telepathy = /^telepathy (\d+) ft\.?$/.exec(key);
   if (telepathy) return `telepatia ${bookMeters(telepathy[1]!)} m`;
   const understands = /^understands (.+?) but (?:can't|cannot) speak(?: (?:it|them))?$/i.exec(value.trim());
@@ -238,21 +242,117 @@ export function localizeText(text: string): string {
   return translated.every(Boolean) ? translated.join(" ") : text;
 }
 
-const localizeTrait = <T extends CreatureTrait>(item: T): T => ({ ...item, name: localizeName(item.name), description: localizeText(item.description) });
-function localizeAction(item: CreatureAction): CreatureAction {
+
+/** Marcações das fontes (`{@damage 2d6}`, `{@spell fireball|PHB}`) viram texto simples; o 1º argumento é o que aparece. */
+export function stripTags(text: string): string {
+  let result = text.replace(/\{@sup [^{}]*(?:\{[^{}]*\}[^{}]*)*\}/g, "");
+  for (let pass = 0; pass < 3; pass += 1) result = result.replace(/\{@\w+ ([^{}|]*)(?:\|[^{}]*)?\}/g, "$1");
+  return result.replace(/\s+([,.;])/g, "$1").trim();
+}
+
+const SPELL_NOTES: readonly (readonly [RegExp, string])[] = [
+  [/\(included in AC\)/i, "(já incluída na CA)"], [/\(cast before combat\)/i, "(conjurada antes do combate)"], [/\(self only\)/i, "(somente em si mesma)"], [/\(as an action\)/i, "(como ação)"], [/\(the hand is invisible\)/i, "(a mão é invisível)"],
+  [/\(snakes only\)/i, "(somente cobras)"], [/\(as an? (\d+)(?:st|nd|rd|th)-level spell\)/i, "(como magia de $1º nível)"],
+  [/\(cast at (\d+)(?:st|nd|rd|th) level\)/i, "(conjurada no $1º nível)"], [/\(level (\d+) version\)/i, "(versão de nível $1)"],
+  [/\((\d+)(?:st|nd|rd|th) level\)/i, "($1º nível)"], [/\bat will\b/gi, "à vontade"], [/(\d+)\/day( each)?/gi, "$1/dia$2"],
+];
+
+/** "{@spell detect magic} (self only)" → "Detectar Magia (somente em si mesma)". Magia fora do Livro do Jogador fica com o nome original. */
+export function localizeSpellLine(line: string): string {
+  let result = line.replace(/\{@spell ([^{}|]*)(?:\|[^{}|]*)?(?:\|([^{}]*))?\}/g, (_match, name: string, display?: string) => spellNamePt(name) ?? (display?.trim() || name.trim()));
+  result = stripTags(result);
+  for (const [pattern, replacement] of SPELL_NOTES) result = result.replace(pattern, replacement);
+  return result.replace(/ each\b/i, " cada");
+}
+
+const TAGS: Readonly<Record<string, string>> = {
+  human: "humano", "any race": "qualquer raça", any: "qualquer", demon: "demônio", shapechanger: "metamorfo", devil: "diabo", goblinoid: "goblinoide",
+  elf: "elfo", dwarf: "anão", wizard: "mago", cleric: "clérigo", sorcerer: "feiticeiro", warlock: "bruxo", titan: "titã", titanspawn: "cria de titã",
+  lizardfolk: "povo-lagarto", dinosaur: "dinossauro", "half-elf": "meio-elfo", "half-orc": "meio-orc", gnome: "gnomo", dragonborn: "draconato",
+  chromatic: "cromático", metallic: "metálico", gem: "gema", flying: "voador", aquatic: "aquático", ancient: "ancião", theropod: "terópode",
+};
+const localizeTag = (tag: string) => TAGS[tag.trim().toLowerCase()] ?? tag;
+
+const ARMOR: Readonly<Record<string, string>> = {
+  "natural armor": "armadura natural", natural: "natural", "studded leather": "couro batido", "studded leather armor": "armadura de couro batido",
+  "leather armor": "armadura de couro", leather: "couro", "chain shirt": "camisão de malha", breastplate: "peitoral", "hide armor": "armadura de peles",
+  plate: "armadura de placas", "plate armor": "armadura de placas", "scale mail": "brunea", "chain mail": "cota de malha", "half plate": "meia-armadura",
+  "half plate armor": "meia-armadura", "splint armor": "cota de talas", splint: "cota de talas", "ring mail": "cota de anéis", "padded armor": "armadura acolchoada",
+  shield: "escudo", "mage armor": "armadura arcana", "patchwork armor": "armadura de retalhos",
+};
+const localizeArmorNote = (note: string) => note.split(/\s*,\s*/).map((part) => ARMOR[part.trim().toLowerCase()] ?? part).join(", ");
+
+const SOURCE_NOISE = new Set(["source", "category", "normalsightrange", "page", "reprintedas", "tokencredit"]);
+const SOURCE_KEYS: Readonly<Record<string, string>> = { damageresistances: "Resistências a dano", damageimmunities: "Imunidades a dano", damagevulnerabilities: "Vulnerabilidades a dano", conditionimmunities: "Imunidades a condições" };
+const SOURCE_VALUES: Readonly<Record<string, string>> = {
+  "from nonmagical attacks": "de ataques não mágicos", "from nonmagical weapons": "de armas não mágicas",
+  "from nonmagical attacks that aren't silvered": "de ataques não mágicos que não sejam de prata", "from nonmagical weapons that aren't silvered": "de armas não mágicas que não sejam de prata",
+  "from nonmagical attacks that aren't adamantine": "de ataques não mágicos que não sejam de adamantina", "from nonmagical weapons that aren't adamantine": "de armas não mágicas que não sejam de adamantina",
+  "from nonmagical, non-silvered weapons": "de armas não mágicas e não de prata",
+};
+/** "Texto da fonte" é resíduo da importação: códigos de livro e listas vazias saem, o que é regra de jogo ganha rótulo em português. */
+function localizeSourceText(source: Readonly<Record<string, string>>): Readonly<Record<string, string>> | undefined {
+  const entries = Object.entries(source).flatMap(([key, value]): [string, string][] => {
+    const normalized = key.toLowerCase();
+    const text = String(value).trim();
+    if (SOURCE_NOISE.has(normalized) || !text || /^(\[\]|\{\})$/.test(text)) return [];
+    // "(with {@spell Mind Blank|XPHB})" → "(com Limpar a Mente)"
+    const plain = /\{@/.test(text) ? localizeSpellLine(text).replace(/\(with /i, "(com ") : text;
+    return [[SOURCE_KEYS[normalized] ?? key, SOURCE_VALUES[plain.toLowerCase()] ?? plain]];
+  });
+  return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
+const SENSE_NOTES: readonly (readonly [RegExp, string])[] = [
+  [/penetrates (?:magical )?darkness/i, "penetra escuridão mágica"], [/unimpeded by magical darkness/i, "não atrapalhada por escuridão mágica"],
+  [/including magical darkness/i, "inclusive em escuridão mágica"], [/can't see beyond (?:this|that) radius|blind(?:ed)? beyond/i, "cego além desse raio"],
+  [/\bin water\b/i, "na água"], [/while motionless/i, "enquanto imóvel"],
+];
+function localizeSenseNote(note: string | undefined): string | undefined {
+  const text = stripTags(note ?? "").replace(/^[\s.]+/, "").replace(/^\((.*)\)$/, "$1").trim();
+  if (!text) return undefined;
+  const found = SENSE_NOTES.find(([pattern]) => pattern.test(text));
+  return found ? found[1] : undefined;
+}
+
+const localizeRecharge = (value: string) => value.replace(/^Recharge\b/i, "Recarga").replace(/-/g, "–");
+const USAGE: Readonly<Record<string, string>> = { "recharge on roll": "recarga por rolagem", "recharge after rest": "recarga após descanso", "at will": "à vontade" };
+function localizeUsage(value: string): string {
+  const day = /^(?:per day (\d+)|(\d+)\/day)$/i.exec(value.trim());
+  return day ? `${day[1] ?? day[2]}/dia` : USAGE[value.trim().toLowerCase()] ?? value;
+}
+
+/** Tradução feita à parte (Haiku) vale sobre a local: é a frase inteira, revisada pelo validador. */
+const localizeTrait = <T extends CreatureTrait>(item: T, store?: CreatureTranslations): T => {
+  const known = store?.get(translationKey(item.name, item.description));
+  return known ? { ...item, name: known.name, description: known.text } : { ...item, name: localizeName(stripTags(item.name)), description: localizeText(stripTags(item.description)) };
+};
+/** Textos soltos da ficha (sem nome próprio) ganham um nome fixo na chave da tradução. */
+export const FIXED_TEXT_NAMES = { spellcasting: "Spellcasting", innateSpellcasting: "Innate Spellcasting", legendaryIntro: "Legendary Actions" } as const;
+const localizeCasting = (value: NonNullable<CreatureStatBlock["spellcasting"]>, name: string, store?: CreatureTranslations) => {
+  const known = store?.get(translationKey(name, value.description));
+  const spells = value.spells ? { spells: value.spells.map(localizeSpellLine) } : {};
+  return known ? { ...value, ...spells, description: known.text } : { ...value, ...spells };
+};
+
+function localizeAction(item: CreatureAction, store?: CreatureTranslations): CreatureAction {
   return {
-    ...localizeTrait(item),
+    ...localizeTrait(item, store),
     ...(item.reachCm === undefined ? {} : { reachCm: bookCm(item.reachCm) }),
     ...(item.rangeCm === undefined ? {} : { rangeCm: bookCm(item.rangeCm) }),
+    ...(item.recharge === undefined ? {} : { recharge: localizeRecharge(item.recharge) }),
+    ...(item.usage === undefined ? {} : { usage: localizeUsage(item.usage) }),
   };
 }
 
-export function localizeCreature(creature: CreatureStatBlock): CreatureStatBlock {
-  const { alignment, speeds, ...rest } = creature;
+export function localizeCreature(creature: CreatureStatBlock, store?: CreatureTranslations): CreatureStatBlock {
+  const { alignment, speeds, sourceText, ...rest } = creature;
+  const cleanSourceText = sourceText ? localizeSourceText(sourceText) : undefined;
   const translatedAlignment = localizeAlignment(alignment);
   return {
     ...rest,
     ...(translatedAlignment ? { alignment: translatedAlignment } : {}),
+    ...(cleanSourceText ? { sourceText: cleanSourceText } : {}),
     speeds: {
       ...speeds,
       ...(speeds.walkCm === undefined ? {} : { walkCm: bookCm(speeds.walkCm) }),
@@ -262,15 +362,24 @@ export function localizeCreature(creature: CreatureStatBlock): CreatureStatBlock
       ...(speeds.burrowCm === undefined ? {} : { burrowCm: bookCm(speeds.burrowCm) }),
     },
     ...(creature.senses ? { senses: creature.senses.map((sense) => ({ ...sense, kind: SENSES[sense.kind.toLowerCase()] ?? sense.kind, ...(sense.rangeCm === undefined ? {} : { rangeCm: bookCm(sense.rangeCm) }),
-      ...(sense.description === undefined ? {} : { description: /blind beyond/i.test(sense.description) ? "cego além desse raio" : /^[\s.]*(?:none)?$/i.test(sense.description) ? undefined : sense.description }) })) } : {}),
+      ...(sense.description === undefined ? {} : { description: localizeSenseNote(sense.description) }) })) } : {}),
     // Algumas fontes juntam vários idiomas num texto só ("Deep Speech, telepathy 120 ft.").
     ...(creature.languages ? { languages: creature.languages.flatMap((language) => (LANGUAGE_PHRASES[language.trim().toLowerCase()] || /understands/i.test(language) ? [language] : language.split(/\s*[,;]\s*/))).map(localizeLanguage) } : {}),
     ...(creature.conditionImmunities ? { conditionImmunities: creature.conditionImmunities.map(conditionWord) } : {}),
-    ...(creature.tags ? { tags: creature.tags.map((tag) => SIZES[tag.toLowerCase()] ?? tag) } : {}),
-    ...(creature.traits ? { traits: creature.traits.map(localizeTrait) } : {}),
-    ...(creature.actions ? { actions: creature.actions.map(localizeAction) } : {}),
-    ...(creature.bonusActions ? { bonusActions: creature.bonusActions.map(localizeAction) } : {}),
-    ...(creature.reactions ? { reactions: creature.reactions.map(localizeAction) } : {}),
-    ...(creature.legendaryActions ? { legendaryActions: { ...creature.legendaryActions, actions: creature.legendaryActions.actions.map(localizeTrait) } } : {}),
+    ...(creature.tags ? { tags: [...new Set(creature.tags.map((tag) => SIZES[tag.toLowerCase()] ?? localizeTag(tag)))] } : {}),
+    ...(creature.armorClassNote ? { armorClassNote: localizeArmorNote(creature.armorClassNote) } : {}),
+    ...(creature.traits ? { traits: creature.traits.map((item) => localizeTrait(item, store)) } : {}),
+    ...(creature.actions ? { actions: creature.actions.map((item) => localizeAction(item, store)) } : {}),
+    ...(creature.bonusActions ? { bonusActions: creature.bonusActions.map((item) => localizeAction(item, store)) } : {}),
+    ...(creature.reactions ? { reactions: creature.reactions.map((item) => localizeAction(item, store)) } : {}),
+    ...(creature.spellcasting ? { spellcasting: localizeCasting(creature.spellcasting, FIXED_TEXT_NAMES.spellcasting, store) } : {}),
+    ...(creature.innateSpellcasting ? { innateSpellcasting: localizeCasting(creature.innateSpellcasting, FIXED_TEXT_NAMES.innateSpellcasting, store) } : {}),
+    ...(creature.legendaryActions ? { legendaryActions: {
+      ...creature.legendaryActions,
+      ...(creature.legendaryActions.description ? { description: store?.get(translationKey(FIXED_TEXT_NAMES.legendaryIntro, creature.legendaryActions.description))?.text ?? creature.legendaryActions.description } : {}),
+      actions: creature.legendaryActions.actions.map((item) => localizeTrait(item, store)),
+    } } : {}),
+    ...(creature.lairActions ? { lairActions: creature.lairActions.map((item) => localizeTrait(item, store)) } : {}),
+    ...(creature.regionalEffects ? { regionalEffects: creature.regionalEffects.map((item) => localizeTrait(item, store)) } : {}),
   };
 }

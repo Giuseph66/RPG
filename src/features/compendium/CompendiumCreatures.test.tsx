@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { vi } from "vitest";
+import type { ExpandedCreatureCatalog } from "@application/creatures";
 import { describe, expect, it } from "vitest";
 
 import { catalogItemsFromCreatureStatBlocks, createCompendiumService, type CompendiumCategory, type CompendiumDetail } from "@application/compendium";
@@ -66,4 +68,29 @@ describe("Compendium · categoria Criaturas", () => {
     expect(service.search({ category: "creature", challenges: [0.25, 5] }).entries.map((entry) => entry.title)).toEqual(["Lobo"]);
     expect(service.search({ category: "creature", challenges: [1, 2] }).entries).toEqual([]);
   });
+
+  it("as referências ficam ocultas por padrão e voltam pelo botão discreto do canto", async () => {
+    const search = vi.fn(async () => ({ ok: true as const, value: { entries: [], total: 0, offset: 0, limit: 24, hasMore: false, source: "cache" as const } }));
+    const expanded = { loadIndex: vi.fn(), search, getById: vi.fn(), getReferenceById: vi.fn(), clear: vi.fn(), status: () => ({ source: "cache" as const }) } as unknown as ExpandedCreatureCatalog;
+    const { container, unmount } = await mount(<Compendium entries={service.search({ category: "creature" }).entries} filters={{ query: "", category: "creature" }} categories={categories} expandedCreatures={expanded} />);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(search).toHaveBeenLastCalledWith(expect.objectContaining({ includeReferences: false, source: "expanded", order: "name" }));
+    const toggle = container.querySelector<HTMLButtonElement>("button[aria-label='Exibir referências']")!;
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    await click(toggle);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(search).toHaveBeenLastCalledWith(expect.objectContaining({ includeReferences: true }));
+    expect(container.querySelector("button[aria-label='Ocultar referências']")?.getAttribute("aria-pressed")).toBe("true");
+    // A categoria Ampliadas começa sempre recolhida.
+    expect(container.querySelector("button[aria-expanded]")?.getAttribute("aria-expanded")).toBeDefined();
+    await unmount();
+  });
+
+  it("o botão de referências só existe na categoria Criaturas", async () => {
+    const expanded = { loadIndex: vi.fn(), search: vi.fn(), getById: vi.fn(), getReferenceById: vi.fn(), clear: vi.fn(), status: () => ({ source: "cache" as const }) } as unknown as ExpandedCreatureCatalog;
+    const { container, unmount } = await mount(<Compendium entries={[]} filters={{ query: "", category: "spell" }} categories={categories} expandedCreatures={expanded} />);
+    expect(container.querySelector("button[aria-label$='referências']")).toBeNull();
+    await unmount();
+  });
 });
+

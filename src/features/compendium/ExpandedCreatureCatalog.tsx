@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { InlineStatus } from "@components/ui";
-import { StatBlock } from "@components/creatures/StatBlock";
 import { CREATURE_TYPES, type CreatureStatBlock } from "@domain/creatures";
 import type { CreatureCatalogEntryStatus, CreatureCatalogError, CreatureCatalogSearchResult, CreatureIndexEntry, CreatureReferenceDetail, CreatureSearchFilters, ExpandedCreatureCatalog } from "@application/creatures";
 import { PawPrint } from "@phosphor-icons/react";
 import { creatureSourceLabel } from "./creature-labels";
 import { localizeCreature } from "@application/creatures/localize-creature";
+import { loadCreatureTranslations } from "@application/creatures/translation-store";
+import { TranslatedStatBlock } from "./TranslatedStatBlock";
 import styles from "./expanded-creature-catalog.module.css";
 
 const TYPE_LABELS: Readonly<Record<string, string>> = {
@@ -149,8 +150,8 @@ export function ExpandedCreatureCatalog({ catalog, title = "Criaturas", initialF
     const requestId = adoptionRequest.current + 1;
     adoptionRequest.current = requestId;
     setAdoptionState({ status: "saving" });
-    // A campanha recebe o que o mestre leu: a versão traduzida das importadas.
-    void Promise.resolve().then(() => onAdopt(selected?.source === "existing" ? detail : localizeCreature(detail))).then(
+    // Adota o que o mestre leu: com as traduções à parte, quando existirem.
+    void (selected?.source === "existing" ? Promise.resolve(detail) : loadCreatureTranslations(selected?.chunk).then((store) => localizeCreature(detail, store))).then(onAdopt).then(
       () => {
         if (requestId === adoptionRequest.current) setAdoptionState({ status: "success", message: "Criatura adotada na campanha." });
       },
@@ -201,7 +202,7 @@ export function ExpandedCreatureCatalog({ catalog, title = "Criaturas", initialF
     {selected ? <aside className={styles.detail} aria-label={`Detalhes de ${selected.name}`}>
       {detailState.status === "loading" ? <p className={styles.muted} role="status">Carregando bloco completo…</p> : null}
       {detailState.status === "error" && detailState.error ? <InlineStatus tone="error" assertive>{errorText(detailState.error)}</InlineStatus> : null}
-      {detailState.detail ? <StatBlock creature={selected.source === "existing" ? detailState.detail : localizeCreature(detailState.detail)} embedded /> : null}
+      {detailState.detail ? <TranslatedStatBlock creature={detailState.detail} {...(selected.chunk ? { chunk: selected.chunk } : {})} translate={selected.source !== "existing"} /> : null}
       {referenceState.status === "loading" ? <p className={styles.muted} role="status">Carregando referência…</p> : null}
       {referenceState.status === "error" && referenceState.error ? <InlineStatus tone="error" assertive>{errorText(referenceState.error)}</InlineStatus> : null}
       {referenceState.reference ? <ReferenceDetailView detail={referenceState.reference} /> : null}

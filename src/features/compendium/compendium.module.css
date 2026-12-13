@@ -180,3 +180,18 @@
 .resultThumb[data-loading] img { opacity:0; }
 /* Listas longas (livro e ampliadas): linhas fora da tela não entram no layout/pintura até chegarem perto. */
 .groupBody > ul > li { content-visibility:auto; contain-intrinsic-size:auto 4.25rem; }
+
+/* Rodapé da tradução: aviso e botão pequenos e apagados, no canto direito do fim da ficha. */
+.translationFooter { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.15rem var(--spacing-sm); margin-top:var(--spacing-md); color:var(--color-text-muted); font-size:.7rem; opacity:.7; }
+.translationFooter:hover,.translationFooter:focus-within { opacity:1; }
+.translationToggle { display:inline-flex; align-items:center; gap:.3rem; min-height:2rem; padding:0 .4rem; color:inherit; background:none; border:0; border-radius:var(--radius-control); font:inherit; text-decoration:underline; text-decoration-color:color-mix(in srgb,currentColor 35%,transparent); text-underline-offset:3px; cursor:pointer; }
+.translationToggle:hover,.translationToggle:focus-visible { color:var(--color-text); text-decoration-color:currentColor; outline:none; }
+.translationToggle:focus-visible { box-shadow:0 0 0 2px var(--color-focus); }
+
+/* Botão das referências: singelo e opaco de propósito, no canto inferior direito (no celular, ao lado do d20 da barra). */
+.referencesToggle { position:fixed; z-index:5; right:var(--spacing-md); bottom:calc(var(--size-nav-height) + env(safe-area-inset-bottom) + .6rem); display:grid; place-items:center; width:2.25rem; height:2.25rem; padding:0; color:var(--color-text-muted); background:color-mix(in srgb,var(--color-background) 60%,transparent); border:1px solid color-mix(in srgb,var(--color-border) 40%,transparent); border-radius:50%; opacity:.32; cursor:pointer; transition:opacity var(--motion-transition) var(--motion-easing),color var(--motion-transition) var(--motion-easing); }
+.referencesToggle[aria-pressed="true"] { opacity:.55; color:var(--color-secondary); }
+.referencesToggle:hover,.referencesToggle:focus-visible { opacity:1; color:var(--color-text); outline:none; }
+.referencesToggle:focus-visible { box-shadow:0 0 0 2px var(--color-focus); }
+@media (min-width:901px) { .referencesToggle { bottom:1rem; right:1.25rem; } }
+@media (prefers-reduced-motion:reduce) { .referencesToggle { transition:none; } }

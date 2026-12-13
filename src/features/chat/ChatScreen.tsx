@@ -10,6 +10,7 @@ import { useChatVoice } from "./use-chat-voice";
 import { ChatContextPanel } from "./ChatContextPanel";
 
 import { OracleAnswer } from "./OracleAnswer";
+import { OracleLookupModal, type OracleLookupRequest, type OracleLookupSources } from "./OracleLookupModal";
 import { ChatUsagePanel } from "./ChatUsagePanel";
 import styles from "./ChatScreen.module.css";
 
@@ -22,7 +23,7 @@ const suggestions: readonly string[] = [
   "Sugira uma complicação para a próxima cena",
 ];
 
-export function ChatScreen({ service, uid, onOpenSettings = () => {}, onOpenAccount = () => {} }: { readonly service?: ChatService; readonly uid?: string; readonly context?: string; readonly onOpenSettings?: () => void; readonly onOpenAccount?: () => void }) {
+export function ChatScreen({ service, uid, onOpenSettings = () => {}, onOpenAccount = () => {}, lookup }: { readonly service?: ChatService; readonly uid?: string; readonly context?: string; readonly onOpenSettings?: () => void; readonly onOpenAccount?: () => void; readonly lookup?: OracleLookupSources }) {
   const { conversations, messages, transcript: shown, answering, actions, activeId, draft, setDraft, setNotice, select, send, loading, sending, error, setError, notice, partial, trace, usage, options, scope, setScope, resolveAction, busyAction, manageConversation, exportConversation, cancel } = useChat(service, uid);
   const voice = useChatVoice((text, sendNow) => {
     const content = (draft + " " + text).trim().slice(0, 12000);
@@ -40,6 +41,7 @@ export function ChatScreen({ service, uid, onOpenSettings = () => {}, onOpenAcco
   const [historyFilter, setHistoryFilter] = useState("active");
   const [renameTitle, setRenameTitle] = useState("");
   const [deleteReview, setDeleteReview] = useState(false);
+  const [lookupRequest, setLookupRequest] = useState<OracleLookupRequest>();
   const transcriptRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const activeConversation = conversations.find((conversation) => conversation.id === activeId);
@@ -259,7 +261,7 @@ export function ChatScreen({ service, uid, onOpenSettings = () => {}, onOpenAcco
               )}
             </div>
           ) : shown.map((message) => message.role === "assistant" ? (
-            <OracleAnswer key={message.id} content={message.content} time={formatTime(message.createdAt)} trace={message.trace} actions={actions.filter((action) => action.messageId === message.id)} busy={sending || Boolean(busyAction) || readOnly} onAction={(id, decision) => void resolveAction(id, decision)} spokenRange={voice.reading?.messageId === message.id ? voice.reading : undefined} readingRate={voice.rate} onReadingRateChange={message.id === lastAnswer?.id && typeof window !== "undefined" && window.speechSynthesis ? voice.changeRate : undefined} />
+            <OracleAnswer key={message.id} content={message.content} time={formatTime(message.createdAt)} trace={message.trace} actions={actions.filter((action) => action.messageId === message.id)} busy={sending || Boolean(busyAction) || readOnly} onAction={(id, decision) => void resolveAction(id, decision)} spokenRange={voice.reading?.messageId === message.id ? voice.reading : undefined} onLookup={lookup ? setLookupRequest : undefined} readingRate={voice.rate} onReadingRateChange={message.id === lastAnswer?.id && typeof window !== "undefined" && window.speechSynthesis ? voice.changeRate : undefined} />
           ) : (
             <article key={message.id} className={styles.userMessage} aria-label={`Você, ${formatTime(message.createdAt)}`}>
               <p>{message.content}</p>
@@ -296,6 +298,7 @@ export function ChatScreen({ service, uid, onOpenSettings = () => {}, onOpenAcco
           <p className={styles.composerHint} hidden={voice.listening}>Fontes consultáveis · alterações com confirmação · Enter envia</p>
         </form>
       </div>
+      {lookup && lookupRequest ? <OracleLookupModal request={lookupRequest} sources={lookup} onClose={() => setLookupRequest(undefined)} /> : null}
       {compact
         ? <BottomSheet open={infoOpen} title="Informações da conversa" onClose={() => setInfoOpen(false)} className={styles.infoSurface}>{chatInfo}</BottomSheet>
         : <AppModal open={infoOpen} title="Informações da conversa" onClose={() => setInfoOpen(false)} className={styles.infoSurface}>{chatInfo}</AppModal>}

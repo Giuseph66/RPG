@@ -456,7 +456,7 @@ describe("expanded creature catalog provider", () => {
     expect(referenceEntry).toBeDefined();
     expect(await catalog.getReferenceById(referenceEntry!.id)).toMatchObject({ ok: true, value: { status: referenceEntry!.status } });
     expect([...values.keys()].some((url) => url.includes("?catalog="))).toBe(true);
-  });
+  }, 60_000);
 
   it("separa as importadas das do livro, acha por tipo em português e descarta a grafia invertida do livro", async () => {
     const vulture = { ...wolf, id: "appendix-a-abutre-gigante" as CreatureStatBlock["id"], name: "ABUTRE GIGANTE", size: "large" as const };

@@ -1,0 +1,44 @@
+/* Same skin as the rules windows, so a lookup feels like part of the book and not a foreign dialog. */
+.surface { background: linear-gradient(145deg, color-mix(in srgb, var(--color-surface-warm) 95%, transparent), color-mix(in srgb, var(--color-background) 90%, transparent)); border-color: color-mix(in srgb, var(--color-secondary) 48%, var(--color-border-soft)); }
+.title { font-size: .78rem; }
+.close { color: var(--color-text-muted); background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+.close:hover, .close:focus-visible { color: var(--color-secondary); background: color-mix(in srgb, var(--color-secondary) 10%, transparent) !important; border-color: color-mix(in srgb, var(--color-secondary) 36%, transparent) !important; }
+
+.body { display: grid; gap: var(--spacing-lg); align-content: start; min-width: 0; }
+
+.search { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: var(--spacing-sm); min-height: calc(var(--size-touch-target) + .25rem); padding: 0 .35rem 0 var(--spacing-md); border: 1px solid color-mix(in srgb, var(--color-secondary) 40%, var(--color-border-soft)); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--color-background) 88%, var(--color-surface-elevated)); box-shadow: 0 6px 14px -8px rgb(0 0 0 / .8); transition: border-color var(--motion-transition) var(--motion-easing), box-shadow var(--motion-transition) var(--motion-easing); }
+.search:focus-within { border-color: var(--color-secondary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-focus) 22%, transparent), 0 6px 14px -8px rgb(0 0 0 / .8); }
+.searchIcon { flex: 0 0 auto; color: var(--color-secondary); }
+.search label { flex: 1; min-width: 0; }
+.search input { box-sizing: border-box; width: 100%; min-height: var(--size-touch-target); padding: 0; border: 0; outline: 0; background: transparent; color: var(--color-text); font: inherit; font-size: 1rem; }
+.search input::placeholder { color: var(--color-text-muted); opacity: .8; }
+.search input::-webkit-search-cancel-button { display: none; }
+.clear { display: grid; place-items: center; flex: 0 0 auto; width: 2.25rem; height: 2.25rem; border: 0; border-radius: 50%; background: transparent; color: var(--color-text-muted); cursor: pointer; }
+.clear:hover, .clear:focus-visible { color: var(--color-text); background: color-mix(in srgb, var(--color-secondary) 14%, transparent); outline: none; }
+
+.group { display: grid; gap: var(--spacing-xs); min-width: 0; }
+.group h3 { display: flex; align-items: baseline; justify-content: space-between; gap: var(--spacing-sm); margin: 0; padding-bottom: var(--spacing-xs); border-bottom: 1px solid color-mix(in srgb, var(--color-secondary) 24%, transparent); color: var(--color-secondary); font-family: var(--typography-heading-font-family); font-size: .8rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+.group h3 small { color: var(--color-text-muted); font-size: .76rem; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+
+.results { display: grid; margin: 0; padding: 0; list-style: none; }
+.results li + li { border-top: 1px solid color-mix(in srgb, var(--color-secondary) 16%, transparent); }
+.results li button { display: flex; align-items: center; gap: var(--spacing-md); width: 100%; min-height: var(--size-touch-target); padding: var(--spacing-sm); border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: var(--color-text); font: inherit; text-align: left; cursor: pointer; transition: background var(--motion-transition) var(--motion-easing), border-color var(--motion-transition) var(--motion-easing); }
+.results li button:hover, .results li button:focus-visible { border-color: var(--color-magic); background: color-mix(in srgb, var(--color-magic) 10%, var(--color-surface-elevated)); outline: none; }
+.results li button:active { background: color-mix(in srgb, var(--color-magic) 16%, var(--color-surface-elevated)); }
+.text { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.text strong { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.text small { overflow: hidden; color: var(--color-text-muted); font-size: .76rem; text-overflow: ellipsis; white-space: nowrap; }
+.text small.meta { white-space: normal; }
+.text small.source { color: var(--color-gold-muted); font-size: .72rem; }
+.tag, .badge { flex: 0 0 auto; padding: .15rem .5rem; border: 1px solid color-mix(in srgb, var(--color-secondary) 32%, transparent); border-radius: var(--radius-pill); color: var(--color-text-muted); font-size: .68rem; letter-spacing: .04em; text-transform: uppercase; }
+.badge { border-style: dashed; border-color: var(--color-border-soft); }
+.go { flex: 0 0 auto; color: var(--color-gold-muted); transition: transform var(--motion-transition) var(--motion-easing), color var(--motion-transition) var(--motion-easing); }
+.results li button:hover .go, .results li button:focus-visible .go { color: var(--color-secondary); transform: translateX(2px); }
+
+.more { justify-self: center; min-height: var(--size-touch-target); margin-top: var(--spacing-xs); padding: 0 var(--spacing-lg); border: 1px solid color-mix(in srgb, var(--color-secondary) 40%, var(--color-border-soft)); border-radius: var(--radius-control); background: transparent; color: var(--color-secondary); font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer; }
+.more:hover:not(:disabled), .more:focus-visible { color: var(--color-text); border-color: var(--color-magic); background: color-mix(in srgb, var(--color-magic) 10%, transparent); outline: none; }
+.more:disabled { opacity: .6; cursor: default; }
+
+.state { margin: 0; padding: var(--spacing-lg) var(--spacing-sm); color: var(--color-text-muted); font-size: .9rem; line-height: 1.5; text-align: center; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .results li button, .go, .search { transition: none; } }
