@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const DICE = /\b\d+d\d+\b/gi;
 // "foot" sem fronteira de palavra: as fontes têm "5-footwide" colado.
-const FEET_SRC = /(\d+(?:\/\d+)*)\s*(?:-\s*)?(?:ft\b\.?|feet\b|foot)/gi;
+const FEET_SRC = /(\d+(?:\.\d+)?(?:\/\d+)*)\s*(?:-\s*)?(?:ft\b\.?|feet\b|foot)/gi;
 const MILE_SRC = /(\d+)\s*(?:-\s*)?(?:miles?)\b/gi;
 const INCH_SRC = /(\d+(?:\.\d+)?)\s*(?:-\s*)?(?:inch(?:es)?|in\.)(?![\p{L}])/giu;
 const CM_DST = /(\d+(?:,\d+)?)\s*(?:-\s*)?(?:cm|cent[ií]metros?)(?![\p{L}])/giu;
@@ -27,16 +27,27 @@ const ENGLISH = /(?<![\p{L}'’-])(?:the|is|are|was|be|been|has|have|had|can|can
 const TITLE_NAMES = /\b\p{Lu}[\p{L}'’]*(?:\s+(?:of|the|and|from|to|on|de|da|do)?\s*\p{Lu}[\p{L}'’]*)+/gu;
 export const englishHits = (text) => text.replace(TITLE_NAMES, " ").match(ENGLISH)?.length ?? 0;
 
+const WRITTEN = [["one|once|a single|an?", "1"], ["two|twice|both", "2"], ["three|thrice", "3"], ["four", "4"], ["five", "5"], ["six", "6"], ["seven", "7"], ["eight", "8"], ["nine", "9"], ["ten", "10"], ["half", "2"]].map(([words, value]) => [new RegExp(`\\b(?:${words})\\b`, "i"), value]);
 const fmt = (value) => String(Math.round(value * 100) / 100).replace(".", ",");
 const bag = (list) => list.reduce((map, item) => map.set(item, (map.get(item) ?? 0) + 1), new Map());
 
 /** Todos os números do texto, menos os que viram outra unidade na tradução (pés, milhas, libras). */
+/** Milhar ("3,000" em inglês, "3.000" em português), pés como apóstrofo (60') e "d12" sem o 1. */
+export function normalize(text, side) {
+  let result = text.replace(side === "src" ? /(\d),(?=\d{3}(?!\d))/g : /(\d)\.(?=\d{3}(?!\d))/g, "$1").replace(/(?<![\p{L}\d])d(?=\d+\b)/giu, "1d");
+  if (side === "src") result = result.replace(/(\d+)\s*[’'](?![\p{L}\d])/gu, "$1 ft")
+    // Erros de digitação das fontes: "t0 hit", "5trength".
+    .replace(/\bt0\b/g, "to").replace(/\b5(?=[a-z]{4,})/g, "S")
+    // "2 1/2-foot" é 2,5 pés.
+    .replace(/(\d+) 1\/2(?=[- ]?(?:f|mil))/g, (_match, whole) => `${whole}.5`);
+  return result;
+}
+
 function numbers(text, side) {
   let rest = side === "src" ? text.replace(ORDINAL_EN, " ") : text.replace(ORDINAL_PT, "$1");
   const dice = [...rest.matchAll(DICE)].map((match) => match[0].toLowerCase());
   rest = rest.replace(DICE, " ");
-  // "1+" (pelo menos um) vira palavra; polegadas viram centímetros (1 polegada = 2,5 cm).
-  if (side === "src") rest = rest.replace(/\b\d+\+/g, " ");
+  // Polegadas viram centímetros (1 polegada = 2,5 cm).
   const convertible = side === "src" ? [FEET_SRC, MILE_SRC, LB_SRC, INCH_SRC] : [METERS_DST, KM_DST, KG_DST, CM_DST];
   for (const pattern of convertible) rest = rest.replace(pattern, " ");
   const plain = [...rest.matchAll(/\d+(?:[.,]\d+)?/g)].map((match) => match[0].replace(",", "."));
@@ -63,19 +74,29 @@ export function validateUnit(source, translated) {
   if (!text.trim() || !name.trim()) return { ok: false, issues: ["vazio"] };
   if (text.trim() === source.text.trim()) issues.push("igual-ao-original");
 
-  const sourceNumbers = numbers(source.text, "src"), targetNumbers = numbers(text, "dst");
-  const missing = diff(sourceNumbers, targetNumbers);
+  const original = normalize(source.text, "src"), result = normalize(text, "dst");
+  const sourceNumbers = numbers(original, "src"), targetNumbers = numbers(result, "dst");
+  // Número repetido no original pode aparecer uma vez só; dados (2d6) continuam contados um a um.
+  const present = new Set(targetNumbers);
+  // "1+ ally" vira "pelo menos um aliado": o número de um "N+" pode sumir, mas não é sobra quando fica.
+  const orMore = [...original.matchAll(/\b(\d+)\+/g)].map((match) => match[1]);
+  const missing = diff(sourceNumbers, targetNumbers).filter((value) => value.includes("d") || (!present.has(value) && !orMore.includes(value)));
   // "2nd level" → "2º nível": o número do ordinal português pode aparecer sem ter vindo de um número solto.
-  const ordinals = [...text.matchAll(ORDINAL_PT)].map((match) => match[1]);
-  const extra = diff(targetNumbers, sourceNumbers).filter((value) => !ordinals.includes(value));
+  const ordinals = [...result.matchAll(ORDINAL_PT)].map((match) => match[1]);
+  // Número por extenso no original ("one minute") pode virar algarismo, e um número do original pode se repetir.
+  const known = new Set(sourceNumbers);
+  const words = WRITTEN.flatMap(([pattern, value]) => (pattern.test(original) ? [value] : []));
+  const extra = diff(targetNumbers, sourceNumbers).filter((value) => !ordinals.includes(value) && !words.includes(value) && (value.includes("d") || !known.has(value)));
   if (missing.length) issues.push(`número-faltando:${missing.join(",")}`);
   if (extra.length) issues.push(`número-sobrando:${extra.join(",")}`);
 
-  const want = expectedMeasures(source.text);
-  const found = (pattern) => [...text.matchAll(pattern)].flatMap((match) => match[1].split("/"));
+  const want = expectedMeasures(original);
+  const found = (pattern) => [...result.matchAll(pattern)].flatMap((match) => match[1].split("/"));
   const got = { meters: found(METERS_DST), km: found(KM_DST), kg: found(KG_DST) };
+  // Libra e milha também valem no fator exato (0,45 kg e 1,6 km), além do fator do livro.
+  const near = (kind, value) => got[kind].some((other) => { const a = Number(value.replace(",", ".")), b = Number(other.replace(",", ".")); return a === b || (kind !== "meters" && Math.abs(a - b) <= a * 0.11); });
   for (const kind of ["meters", "km", "kg"]) {
-    const lost = diff(want[kind], got[kind]);
+    const lost = diff(want[kind], got[kind]).filter((value) => !near(kind, value));
     if (lost.length) issues.push(`medida-errada(${kind}):esperava ${lost.join(",")}`);
   }
 
