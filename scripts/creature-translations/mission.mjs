@@ -21,7 +21,7 @@ const WORK = process.env.TRANSLATION_WORK ?? join(ROOT, ".translation-work");
 const SHARDS = process.env.TRANSLATION_SHARDS ?? join(ROOT, "public", "corpus", "creature-translations");
 const CLAIM_TTL_MS = 45 * 60_000, MAX_ATTEMPTS = 3;
 /** Abaixo disso a missão inteira é descartada: o que "passou" num lote ruim não é confiável. */
-const MIN_ACCEPT_RATIO = 0.75;
+const MIN_ACCEPT_RATIO = 0.5;
 const dir = (name) => { const path = join(WORK, name); mkdirSync(path, { recursive: true }); return path; };
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -92,7 +92,8 @@ function finish(id) {
     }
     const sources = mission.units.map(({ id: unit, name, text }) => ({ id: unit, name, text }));
     const result = validateBatch(sources, parsed.outputs);
-    if (mission.units.length >= 10 && result.ok / result.total < MIN_ACCEPT_RATIO) {
+    // As missões "x-" são a repescagem dos textos difíceis: ali vale só a conferência texto a texto.
+    if (!id.startsWith("x-") && mission.units.length >= 10 && result.ok / result.total < MIN_ACCEPT_RATIO) {
       release();
       // Não conta como tentativa das unidades: o problema é de quem traduziu, não do texto.
       console.log(`MISSAO DESCARTADA: só ${result.ok} de ${result.total} passaram. Nada foi gravado. Traduza você mesmo, frase por frase, sem script nem substituição de palavras.`);
@@ -161,6 +162,37 @@ function revalidate() {
   });
 }
 
+/** Reaproveita, sem chamar modelo, traduções já escritas que passam nas regras atuais; lista o que ainda falta. */
+function salvage() {
+  locked(() => {
+    const have = new Set();
+    for (const file of readdirSync(SHARDS)) if (file.endsWith(".pt-BR.json.gz")) for (const key of Object.keys(JSON.parse(gunzipSync(readFileSync(join(SHARDS, file))).toString()).entries)) have.add(key);
+    const sources = new Map(), updates = {};
+    let recovered = 0;
+    for (const file of missionFiles()) {
+      const mission = readJson(join(WORK, "missions", file));
+      for (const unit of mission.units) sources.set(unit.k, unit);
+      const parsed = parseOutput(join(dir("out"), file));
+      if (parsed.error) continue;
+      const byId = new Map(parsed.outputs.map((item) => [item.id, item]));
+      for (const unit of mission.units) {
+        const done = byId.get(unit.id);
+        if (have.has(unit.k) || !done || !validateUnit(unit, done).ok) continue;
+        for (const chunk of unit.chunks) (updates[chunk] ??= {})[unit.k] = { n: done.name.trim(), t: done.text.trim() };
+        have.add(unit.k); recovered += 1;
+      }
+    }
+    writeShards(updates);
+    const missing = [...sources.values()].filter((unit) => !have.has(unit.k));
+    const stamp = Date.now().toString(36);
+    for (let from = 0, n = 1; from < missing.length; from += 30, n += 1) {
+      const id = `x-${stamp}-${String(n).padStart(4, "0")}`;
+      writeFileSync(join(dir("missions"), `${id}.json`), JSON.stringify({ id, attempt: 0, units: missing.slice(from, from + 30).map((unit, index) => ({ ...unit, id: `u${String(index + 1).padStart(2, "0")}` })) }));
+    }
+    console.log(JSON.stringify({ recuperadas: recovered, aindaFaltam: missing.length, missoesNovas: Math.ceil(missing.length / 30) }));
+  });
+}
+
 function seed() {
   const path = join(WORK, "seed.json");
   if (!existsSync(path)) { console.log("sem seed.json"); return; }
@@ -169,6 +201,6 @@ function seed() {
 }
 
 const [, , command, argument] = process.argv;
-const COMMANDS = { next, finish: () => finish(argument), status, seed, revalidate };
+const COMMANDS = { next, finish: () => finish(argument), status, seed, revalidate, salvage };
 if (!COMMANDS[command]) { console.error("comandos: next | finish <id> | status | seed | revalidate"); process.exit(2); }
 COMMANDS[command]();

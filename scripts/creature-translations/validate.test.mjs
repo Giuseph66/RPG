@@ -59,3 +59,23 @@ test("nomes de magias e nomes próprios em inglês continuam valendo", () => {
   assert.deepEqual(ok("The archmage casts Globe of Invulnerability or Cloud of Daggers once per day.", "O arquimago conjura Globe of Invulnerability ou Cloud of Daggers uma vez por dia."), { ok: true, issues: [] });
 });
 
+test("milhar, pés como apóstrofo, d12 sem o 1, número por extenso e repetido não são erro", () => {
+  assert.deepEqual(ok("r 7, range 3,000/9,000 ft. 16 (3d10) Acid damage.", "Ataque à Distância com Arma: +7, distância 900/2.700 m. 16 (3d10) de dano de ácido."), { ok: true, issues: [] });
+  assert.deepEqual(ok("Step into one corpse and emerge within 60' of it.", "Entra em um cadáver e emerge a até 18 m dele, sem mais."), { ok: true, issues: [] });
+  assert.deepEqual(ok("Roll a d12 and consult the chart for one minute.", "Role 1d12 e consulte a tabela por 1 minuto inteiro."), { ok: true, issues: [] });
+  assert.deepEqual(ok("con 24. Each creature must make a 24 Constitution saving throw.", "Cada criatura deve fazer um teste de resistência de Constituição CD 24."), { ok: true, issues: [] });
+});
+
+test("continua pegando número trocado e dado que sumiu", () => {
+  assert.equal(ok("It deals 2d6 plus 2d6 fire damage, DC 15.", "Causa 2d6 de dano de fogo, CD 15.").ok, false);
+  assert.equal(ok("The target takes 21 damage within 30 feet.", "O alvo sofre 12 de dano a até 9 m.").ok, false);
+});
+
+test("'5+', erro de digitação da fonte, fração de pé e fatores exatos de libra e milha", () => {
+  assert.deepEqual(ok("a DC of 5+the damage taken, +20 t0 hit.", "uma CD de 5 + o dano sofrido, +20 para atingir."), { ok: true, issues: [] });
+  assert.deepEqual(ok("It has advantage on 5trength checks.", "Ela tem vantagem em testes de Força."), { ok: true, issues: [] });
+  assert.deepEqual(ok("It leaves a 2 1/2-foot-diameter tunnel behind.", "Deixa um túnel de 0,75 m de diâmetro para trás."), { ok: true, issues: [] });
+  assert.deepEqual(ok("It carries 10 pounds and flies 15 miles easily today.", "Ela carrega 4,5 kg e voa 24 km com facilidade hoje."), { ok: true, issues: [] });
+  assert.equal(ok("It can fly 30 feet.", "Ela pode voar 12 m.").ok, false);
+});
+
