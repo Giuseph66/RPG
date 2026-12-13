@@ -76,8 +76,9 @@ const legacyPortraitMessage = "Há um retrato legado de outra sessão aguardando
 function isRecoverableAccountBootstrap(operation: SyncOperation, ownerUid: string | undefined): boolean {
   if (ownerUid === undefined || operation.aggregateType !== "account" || operation.mutation !== "upsert" ||
     operation.baseRevision !== 0 || typeof operation.payload !== "object" || operation.payload === null || Array.isArray(operation.payload)) return false;
-  const payload = operation.payload as { readonly uid?: unknown; readonly revision?: unknown };
-  return payload.uid === ownerUid && payload.revision === 0;
+  // O snapshot local de `Account` identifica a conta por `id`; `uid` só existe no documento remoto.
+  const payload = operation.payload as { readonly uid?: unknown; readonly id?: unknown; readonly revision?: unknown };
+  return (payload.uid ?? payload.id) === ownerUid && payload.revision === 0;
 }
 
 /**

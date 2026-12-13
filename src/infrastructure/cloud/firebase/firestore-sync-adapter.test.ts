@@ -160,6 +160,25 @@ describe("FirebaseFirestoreSyncAdapter", () => {
     expect(fake.documents.get(path)).toMatchObject({ email: "remota@example.invalid", displayName: "Perfil remoto" });
   });
 
+  it("reconhece bootstrap com o snapshot real de Account (só `id`, sem `uid`)", async () => {
+    const path = "users/player-1";
+    const fake = fakeFirestore({ [path]: {
+      id: "player-1", uid: "player-1", ownerUid: "player-1", email: "remota@example.invalid",
+      displayName: "Perfil remoto", revision: 2, schemaVersion: 1,
+    } });
+    const adapter = new FirebaseFirestoreSyncAdapter({ firestore: {} as never, ownerUid: "player-1", deps: fake.deps as never });
+    const result = await adapter.apply(operation({
+      operationId: asCommandId("account-bootstrap-domain-payload"),
+      aggregateType: "account",
+      aggregateId: "player-1" as never,
+      baseRevision: asRevision(0),
+      payload: { id: "player-1", email: "local@example.invalid", revision: 0, schemaVersion: 1 },
+    }));
+
+    expect(result).toEqual({ ok: true, value: { kind: "acked", remoteRevision: 2 as Revision } });
+    expect(fake.setCalls).toHaveLength(0);
+  });
+
   it("não confirma edição de perfil divergente só porque o UID remoto coincide", async () => {
     const path = "users/player-1";
     const fake = fakeFirestore({ [path]: {

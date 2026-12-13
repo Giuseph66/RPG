@@ -149,7 +149,9 @@ function accountBelongsToOwner(remote: FirestoreData, ownerUid: string): boolean
  */
 function isAccountBootstrapOperation(operation: SyncOperation, ownerUid: string): boolean {
   if (operation.aggregateType !== "account" || operation.mutation !== "upsert" || operation.baseRevision !== 0) return false;
-  return isRecord(operation.payload) && operation.payload.revision === 0 && stringField(operation.payload, "uid") === ownerUid;
+  // O snapshot local de `Account` identifica a conta por `id`; `uid` só existe no documento remoto.
+  return isRecord(operation.payload) && operation.payload.revision === 0 &&
+    (stringField(operation.payload, "uid") ?? stringField(operation.payload, "id")) === ownerUid;
 }
 
 function canRecoverAccountBootstrap(operation: SyncOperation, data: FirestoreData, ownerUid: string): boolean {

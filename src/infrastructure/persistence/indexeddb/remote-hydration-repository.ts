@@ -123,7 +123,7 @@ export class IndexedDbRemoteHydrationRepository implements RemoteHydrationPort {
         // replay can be acknowledged by the adapter after hydration.
         const initialAccountRecovery = operation !== undefined && entry.aggregateType === "account" &&
           operation.mutation === "upsert" && operation.baseRevision === 0 &&
-          record(operation.payload)?.revision === 0 && record(operation.payload)?.uid === input.ownerUid && entry.revision > 0;
+          record(operation.payload)?.revision === 0 && (record(operation.payload)?.uid ?? record(operation.payload)?.id) === input.ownerUid && entry.revision > 0;
         if (operation && !initialAccountRecovery) {
           conflicts.push({ aggregateType: entry.aggregateType, aggregateId: entry.aggregateId, remoteRevision: entry.revision, message: `Pull preservado: há operação local ${operation.operationId} pendente para o agregado.` });
           skipped += 1;

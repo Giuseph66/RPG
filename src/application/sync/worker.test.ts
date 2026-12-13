@@ -263,6 +263,26 @@ describe("SyncWorker", () => {
     expect(store.records.get(conflicted.operationId)?.status).toBe("acked");
   });
 
+  it("retoma o bootstrap preso com o snapshot real de Account (só `id`, sem `uid`)", async () => {
+    const conflicted = {
+      ...makeOperation("account-bootstrap-domain"),
+      aggregateType: "account" as const,
+      aggregateId: "player" as never,
+      payload: { id: "player", email: "qa@example.invalid", revision: 0, schemaVersion: 1 },
+      ownerUid: "player",
+      status: "conflict" as const,
+      conflict: { remoteRevision: asRevision(2), detectedAt: time, message: "perfil remoto já existe" },
+      dedupeKey: "account-bootstrap-domain|account|player|upsert|0",
+    };
+    const store = fakeOutbox([conflicted]);
+    const apply = vi.fn(async () => ok({ kind: "acked" as const, remoteRevision: asRevision(2) }));
+
+    const result = await createSyncWorker({ outbox: store.outbox, adapter: { isAvailable: () => true, apply }, clock, ownerUid: "player" }).run();
+
+    expect(result).toMatchObject({ ok: true, value: { attempted: 1, acked: 1, conflicts: 0 } });
+    expect(store.records.get(conflicted.operationId)?.status).toBe("acked");
+  });
+
   it("não reprocessa como bootstrap a primeira edição de perfil com revisão um", async () => {
     const conflicted = {
       ...makeOperation("account-edit"),
