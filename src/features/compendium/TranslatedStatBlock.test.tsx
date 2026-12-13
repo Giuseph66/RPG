@@ -7,7 +7,7 @@ import { TranslatedStatBlock } from "./TranslatedStatBlock";
 
 const trait = { id: "a", name: "Mucous Cloud", description: "While underwater, the aboleth is surrounded by transformative mucus." };
 const aboleth: CreatureStatBlock = {
-  id: "aboleth" as CreatureStatBlock["id"], name: "Aboleth", creatureType: "aberration", size: "large", alignment: "lawful evil", armorClass: 17, hitPoints: { average: 135 },
+  id: "aboleth" as CreatureStatBlock["id"], name: "Aboleth", creatureType: "aberration", size: "large", alignment: "lawful evil", armorClass: 17, challengeRating: { numerator: 2, denominator: 1 }, hitPoints: { average: 135 },
   speeds: { walkCm: asCentimeters(305) }, abilityScores: { str: 21, dex: 9, con: 15, int: 18, wis: 15, cha: 18 }, sourceRefs: [], traits: [trait],
 };
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));

@@ -4,7 +4,7 @@ import { asCentimeters } from "@domain/contracts/primitives";
 import { localizeAlignment, localizeCreature, localizeSpellLine, localizeText, stripTags } from "./localize-creature";
 
 const creature: CreatureStatBlock = {
-  id: "x" as CreatureStatBlock["id"], name: "Aalpamac", creatureType: "monstrosity", size: "huge", alignment: "C E", armorClass: 16,
+  id: "x" as CreatureStatBlock["id"], name: "Aalpamac", creatureType: "monstrosity", size: "huge", alignment: "C E", armorClass: 16, challengeRating: { numerator: 2, denominator: 1 },
   hitPoints: { average: 136 }, speeds: { walkCm: asCentimeters(305), swimCm: asCentimeters(1219) },
   abilityScores: { str: 21, dex: 10, con: 19, int: 2, wis: 16, cha: 10 }, sourceRefs: [],
   senses: [{ kind: "darkvision", rangeCm: asCentimeters(1829), description: "." }], languages: ["Common", "telepathy 120 ft.", "understands Elvish but can't speak"],
