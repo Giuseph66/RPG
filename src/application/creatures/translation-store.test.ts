@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
 import { chunkBaseName, loadCreatureTranslations, resetCreatureTranslationsForTests, translationKey, translationShardUrl } from "./translation-store";
 import { gzipSync } from "node:zlib";
 import { FIXED_TEXT_NAMES } from "./localize-creature";
@@ -8,7 +7,7 @@ import type { CreatureStatBlock } from "@domain/creatures";
 import { asCentimeters } from "@domain/contracts/primitives";
 
 const block: CreatureStatBlock = {
-  id: "x" as CreatureStatBlock["id"], name: "Aalpamac", creatureType: "monstrosity", size: "huge", armorClass: 16, hitPoints: { average: 136 }, speeds: { walkCm: asCentimeters(300) },
+  id: "x" as CreatureStatBlock["id"], name: "Aalpamac", creatureType: "monstrosity", size: "huge", armorClass: 16, challengeRating: { numerator: 2, denominator: 1 }, hitPoints: { average: 136 }, speeds: { walkCm: asCentimeters(300) },
   abilityScores: { str: 21, dex: 10, con: 19, int: 2, wis: 16, cha: 10 }, sourceRefs: [],
   traits: [{ id: "a", name: "Distance Distortion Aura", description: "The presence of an aalpamac distorts the vision of creatures within 60 feet of it." }],
 };
@@ -17,11 +16,10 @@ describe("traduções à parte", () => {
   afterEach(() => { resetCreatureTranslationsForTests(); vi.unstubAllGlobals(); });
 
   it("a chave do navegador é igual à do script de importação", async () => {
-    const script = await import("../../../scripts/creature-translations/key.mjs") as { translationKey: (name: string, text: string) => string };
+    const script = await import("../../../scripts/creature-translations/key.mjs");
     for (const [name, text] of [["Bite", "Melee Weapon Attack: +5 to hit"], ["Aura de Distorção", "Texto com acentuação — e símbolos ½ ⚔"], ["", ""]] as const) {
       expect(translationKey(name, text)).toBe(script.translationKey(name, text));
     }
-    expect(createRequire).toBeTypeOf("function");
   });
 
   it("cada bloco tem a sua parte: o endereço sai do nome do bloco", () => {
@@ -58,7 +56,7 @@ describe("traduções à parte", () => {
       ...block,
       spellcasting: { description: "The mage is a 5th-level spellcaster." },
       innateSpellcasting: { description: "The mage can cast light at will.", innate: true },
-      legendaryActions: { description: "The mage can take 3 legendary actions.", actions: [] },
+      legendaryActions: { description: "The mage can take 3 legendary actions.", actionsPerTurn: 3, actions: [] },
     };
     const store = new Map([
       [translationKey(FIXED_TEXT_NAMES.spellcasting, "The mage is a 5th-level spellcaster."), { name: "x", text: "O mago é um conjurador de 5º nível." }],
