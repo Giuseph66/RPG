@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="f2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe3a3"/><stop offset="1" stop-color="#c8934a"/></linearGradient><linearGradient id="f3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eec274"/><stop offset="1" stop-color="#a9712f"/></linearGradient><linearGradient id="f4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c8934a"/><stop offset="1" stop-color="#8a5a22"/></linearGradient><linearGradient id="f5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a9712f"/><stop offset="1" stop-color="#6f4419"/></linearGradient><linearGradient id="f6" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9a6728"/><stop offset="1" stop-color="#5c3713"/></linearGradient><linearGradient id="f7" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#80521f"/><stop offset="1" stop-color="#4a2b0e"/></linearGradient><linearGradient id="f8" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a5a22"/><stop offset="1" stop-color="#54320f"/></linearGradient><linearGradient id="f9" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b07a36"/><stop offset="1" stop-color="#6a4118"/></linearGradient><linearGradient id="f10" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5f3a14"/><stop offset="1" stop-color="#3c2309"/></linearGradient>
+<radialGradient id="bg" cx="50%" cy="42%" r="68%"><stop offset="0" stop-color="#3b0d0c"/><stop offset="0.55" stop-color="#170908"/><stop offset="1" stop-color="#070a0b"/></radialGradient>
+<radialGradient id="core" cx="50%" cy="52%" r="62%"><stop offset="0" stop-color="#8d1710"/><stop offset="1" stop-color="#2b0605"/></radialGradient>
+<radialGradient id="iris" cx="50%" cy="50%" r="55%"><stop offset="0" stop-color="#fff0b0"/><stop offset="0.45" stop-color="#f4a623"/><stop offset="1" stop-color="#c23a0c"/></radialGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbe9bd"/><stop offset="1" stop-color="#8a5a22"/></linearGradient>
+<radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#d1330a" stop-opacity="0.55"/><stop offset="1" stop-color="#d1330a" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="512" height="512" rx="0" fill="url(#bg)"/>
+<circle cx="256" cy="256" r="238" fill="url(#glow)"/>
+<polygon points="256.0,70.0 417.1,163.0 417.1,349.0 256.0,442.0 94.9,349.0 94.9,163.0" fill="#3a2410" stroke="#3a2410" stroke-width="20.5" stroke-linejoin="round"/>
+<polygon points="94.9,163.0 256.0,70.0 256.0,144.4" fill="url(#f2)" stroke="#2a1807" stroke-width="4.1" stroke-linejoin="round"/>
+<polygon points="256.0,70.0 417.1,163.0 256.0,144.4" fill="url(#f3)" stroke="#2a1807" stroke-width="4.1" stroke-linejoin="round"/>
+<polygon points="94.9,163.0 256.0,144.4 159.4,311.8" fill="url(#f4)" stroke="#2a1807" stroke-width="4.1" stroke-linejoin="round"/>
+<polygon points="256.0,144.4 417.1,163.0 352.6,311.8" fill="url(#f5)" stroke="#2a1807" stroke-width="4.1" stroke-linejoin="round"/>
+<polygon points="94.9,163.0 159.4,311.8 94.9,349.0" fill="url(#f6)" stroke="#2a1807" stroke-width="4.1" stroke-linejoin="round"/>
+<polygon points="417.1,163.0 417.1,349.0 352.6,311.8" fill="url(#f7)" stroke="#2a1807" stroke-width="4.1" stroke-linejoin="round"/>
+<polygon points="94.9,349.0 159.4,311.8 256.0,442.0" fill="url(#f8)" stroke="#2a1807" stroke-width="4.1" stroke-linejoin="round"/>
+<polygon points="159.4,311.8 352.6,311.8 256.0,442.0" fill="url(#f9)" stroke="#2a1807" stroke-width="4.1" stroke-linejoin="round"/>
+<polygon points="352.6,311.8 417.1,349.0 256.0,442.0" fill="url(#f10)" stroke="#2a1807" stroke-width="4.1" stroke-linejoin="round"/>
+<polygon points="256.0,144.4 352.6,311.8 159.4,311.8" fill="url(#core)" stroke="#f3d89a" stroke-width="6.3" stroke-linejoin="round"/>
+<polygon points="256.0,70.0 417.1,163.0 417.1,349.0 256.0,442.0 94.9,349.0 94.9,163.0" fill="none" stroke="url(#rim)" stroke-width="7.4" stroke-linejoin="round"/>
+<path d="M193.7,262.5 C224.8,218.6 287.2,218.6 318.3,262.5 C287.2,306.5 224.8,306.5 193.7,262.5Z" fill="url(#iris)" stroke="#f7e2ac" stroke-width="5.2" stroke-linejoin="round"/>
+<path d="M256,230.9 C268.5,249.5 268.5,275.5 256,294.1 C243.5,275.5 243.5,249.5 256,230.9Z" fill="#120503"/>
+<circle cx="239.2" cy="250.1" r="5.2" fill="#fff6d8"/>
+</svg>
