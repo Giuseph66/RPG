@@ -17,7 +17,7 @@ import { parseBackupJson, serializeBackup } from "@application/transfer";
 import type { RecoveryRecordView } from "@application/transfer/types";
 import type { DataManagementIntent } from "@features/data-management";
 import type { RulePack } from "@domain/contracts/definitions/rulepack";
-import type { Revision } from "@domain/contracts/versioning";
+import { asRevision, type Revision } from "@domain/contracts/versioning";
 import type { StoreStatus } from "@application/state";
 import type { Command } from "@domain/contracts/rules";
 import { readTurnActionBudget, spendTurnActionAfterSuccess } from "@features/actions";
@@ -1554,6 +1554,7 @@ export function useAppNavigation(initialPath?: string): AppNavigation {
 function SettingsRoute({ registry, store, character, navigate }: { readonly registry?: FeatureRegistry; readonly store: AppRouterProps["settingsStore"]; readonly character: AppRouterProps["character"]; readonly navigate: (to: string) => void }) {
   const [characters, setCharacters] = useState<readonly SettingsCharacterOption[]>([]);
   const [drafts, setDrafts] = useState<readonly SettingsDraftOption[]>([]);
+  const [listVersion, setListVersion] = useState(0);
   const list = registry?.character.list;
   const listDrafts = registry?.character.listDrafts;
   const sessionUid = registry?.account.auth?.currentSession()?.uid;
@@ -1583,9 +1584,33 @@ function SettingsRoute({ registry, store, character, navigate }: { readonly regi
       })));
     });
     return () => { active = false; };
-  }, [list, resolveName, sessionUid]);
+  }, [list, resolveName, sessionUid, listVersion]);
   const Panel = LazySettingsPanel;
-  return <Panel chatSettings={<LazyChatSettingsPanel key={sessionUid ?? "guest"} service={registry?.chat} uid={sessionUid} onOpenAccount={() => navigate("/account")} />} store={store} characters={characters} activeCharacterId={character?.value?.id ? String(character.value.id) : undefined} onSelectCharacter={registry ? (id) => { void registry.character.service.select(asUuid(id)); } : undefined} onCreateCharacter={() => navigate("/character/create")} drafts={drafts} onResumeDraft={(id) => navigate(`/character/create/${id}`)} onOpenDataManagement={() => navigate("/data")} />;
+  return <Panel chatSettings={<LazyChatSettingsPanel key={sessionUid ?? "guest"} service={registry?.chat} uid={sessionUid} onOpenAccount={() => navigate("/account")} />} store={store} characters={characters} activeCharacterId={character?.value?.id ? String(character.value.id) : undefined} onSelectCharacter={registry ? (id) => { void registry.character.service.select(asUuid(id)); } : undefined} onCreateCharacter={() => navigate("/character/create")} drafts={drafts} onResumeDraft={(id) => navigate(`/character/create/${id}`)} onOpenDataManagement={() => navigate("/data")} onDeleteCharacter={registry ? async (id) => {
+    // A lista já traz só as fichas deste aparelho; a checagem de dono repete a regra da exclusão.
+    const loaded = await registry.character.service.get(asUuid(id));
+    if (!loaded.ok) return loaded;
+    if (loaded.value.ownerUid && sessionUid && String(loaded.value.ownerUid) !== String(sessionUid)) return err(appError.validation("owner", "Esta ficha pertence a outro jogador; só ele pode excluí-la."));
+    const deleted = await registry.character.service.deleteCharacter(asUuid(id), loaded.value.revision);
+    if (!deleted.ok) return deleted;
+    setCharacters((current) => current.filter((item) => item.id !== id));
+    // Ficha ativa apagada: sem seleção, em vez de apontar para um id que não existe mais.
+    if (String(registry.character.service.store.selectedId) === id) void registry.character.service.select(undefined);
+    return deleted;
+  } : undefined} onDuplicateCharacter={registry ? async (id) => {
+    const loaded = await registry.character.service.get(asUuid(id));
+    if (!loaded.ok) return loaded;
+    if (loaded.value.ownerUid && sessionUid && String(loaded.value.ownerUid) !== String(sessionUid)) return err(appError.validation("owner", "Esta ficha pertence a outro jogador; só ele pode duplicá-la."));
+    // Cópia completa: atributos, PV, inventário, escolhas, histórico e retrato (o asset é compartilhado e
+    // só some quando nenhuma ficha o usa). Sem campanha: o vínculo é da original, não da cópia.
+    const { campaignId: _campaignId, ...source } = loaded.value;
+    const now = asIsoTimestamp(new Date().toISOString());
+    const copy: Character = { ...source, id: asUuid(crypto.randomUUID()), name: `${source.name || "Personagem"} (cópia)`, createdAt: now, updatedAt: now };
+    const saved = await registry.character.service.saveCharacter(copy, asRevision(0));
+    if (!saved.ok) return saved;
+    setListVersion((version) => version + 1);
+    return ok(undefined);
+  } : undefined} />;
 }
 
 /** Conexão com o Firebase para o selo do cabeçalho; sem conta conectada não há o que indicar. */

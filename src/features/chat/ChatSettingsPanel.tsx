@@ -128,7 +128,7 @@ export function ChatSettingsPanel({ service, uid, onOpenAccount }: { readonly se
     <header className={styles.header}>
       <p className={styles.eyebrow}>Oráculo</p>
       <h2 id="oracle-settings-title">Inteligência artificial</h2>
-      <p>O Oráculo responde usando chaves de acesso do Google Gemini cadastradas pela mesa, em rodízio. Ele anota o que cada chave já gastou em cada modelo e vai direto para a que ainda tem cota. Se ninguém tiver chave, adicione a sua (o plano gratuito serve). As chaves antigas do Groq não são mais usadas.</p>
+      <p>O Oráculo responde usando chaves de acesso do Google Gemini cadastradas pela mesa, em rodízio. Ele anota o que cada chave já gastou em cada modelo e vai direto para a que ainda tem cota. Se ninguém tiver chave, adicione a sua (o plano gratuito serve).</p>
     </header>
   );
 

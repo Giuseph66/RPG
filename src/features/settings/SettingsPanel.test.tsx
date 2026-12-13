@@ -58,3 +58,45 @@ describe("SettingsPanel — personagem ativo", () => {
     await unmount();
   });
 });
+
+describe("SettingsPanel — excluir e duplicar fichas", () => {
+  it("pede confirmação antes de excluir e só chama o callback ao confirmar", async () => {
+    const onDelete = vi.fn(async () => ({ ok: true as const, value: undefined }));
+    const { container, unmount } = await mount(<SettingsPanel characters={characters} activeCharacterId="a" onSelectCharacter={vi.fn()} onDeleteCharacter={onDelete} />);
+    await click(container.querySelector('button[aria-haspopup="listbox"]') as HTMLElement);
+    await click(container.querySelector('button[aria-label="Excluir Aric"]') as HTMLElement);
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("Esta ação apaga a ficha");
+    await click([...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Excluir ficha") as HTMLElement);
+    expect(onDelete).toHaveBeenCalledWith("b");
+    await unmount();
+  });
+
+  it("mantém a confirmação aberta e mostra o erro quando a exclusão falha", async () => {
+    const onDelete = vi.fn(async () => ({ ok: false as const, error: { message: "Ficha em uso." } as never }));
+    const { container, unmount } = await mount(<SettingsPanel characters={characters} activeCharacterId="a" onSelectCharacter={vi.fn()} onDeleteCharacter={onDelete} />);
+    await click(container.querySelector('button[aria-haspopup="listbox"]') as HTMLElement);
+    await click(container.querySelector('button[aria-label="Excluir broom"]') as HTMLElement);
+    await click([...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Excluir ficha") as HTMLElement);
+    expect(document.body.textContent).toContain("Ficha em uso.");
+    await unmount();
+  });
+
+  it("duplica a ficha pelo botão da linha e avisa o resultado", async () => {
+    const onDuplicate = vi.fn(async () => ({ ok: true as const, value: undefined }));
+    const { container, unmount } = await mount(<SettingsPanel characters={characters} activeCharacterId="a" onSelectCharacter={vi.fn()} onDuplicateCharacter={onDuplicate} />);
+    await click(container.querySelector('button[aria-haspopup="listbox"]') as HTMLElement);
+    await click(container.querySelector('button[aria-label="Duplicar Aric"]') as HTMLElement);
+    expect(onDuplicate).toHaveBeenCalledWith("b");
+    expect(container.querySelector('[role="status"]')?.textContent).toContain("Aric");
+    await unmount();
+  });
+
+  it("não mostra os botões de excluir e duplicar sem os callbacks", async () => {
+    const { container, unmount } = await mount(<SettingsPanel characters={characters} activeCharacterId="a" onSelectCharacter={vi.fn()} />);
+    await click(container.querySelector('button[aria-haspopup="listbox"]') as HTMLElement);
+    expect(container.querySelector('button[aria-label^="Excluir"]')).toBeNull();
+    expect(container.querySelector('button[aria-label^="Duplicar"]')).toBeNull();
+    await unmount();
+  });
+});

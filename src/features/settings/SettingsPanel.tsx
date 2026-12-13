@@ -1,6 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Button, Input } from "@components/ui";
+import { Copy, Trash } from "@phosphor-icons/react";
+import { Button, ConfirmModal, Input } from "@components/ui";
+import type { Result } from "@domain/contracts/errors";
 import type { AppSettings, DiceColorHex } from "@application/ports/settings-repository";
 import type { SettingsStore } from "@application/settings";
 import { Dice3D, type Dice3DHandle } from "@features/dice3d";
@@ -36,6 +38,10 @@ export interface SettingsPanelProps {
   readonly onResumeDraft?: (id: string) => void;
   /** Abre a área de backup e recuperação dos dados locais. */
   readonly onOpenDataManagement?: () => void;
+  /** Apaga a ficha escolhida (após confirmação); o botão de excluir só aparece com este callback. */
+  readonly onDeleteCharacter?: (id: string) => Promise<Result<void>>;
+  /** Duplica a ficha inteira (cópia nova, sem vínculo com campanha); o botão só aparece com este callback. */
+  readonly onDuplicateCharacter?: (id: string) => Promise<Result<void>>;
 }
 
 const DICE_COLORS = { face: "#14100d", edge: "#D0AB72", shadow: "#090706" } as const;
@@ -45,7 +51,7 @@ const FALLBACK: AppSettings = { theme: "system", reducedMotion: undefined, diceF
  * Dropdown do personagem ativo: botão com a ficha atual; aberto, lista as fichas (quatro
  * visíveis, o resto rola) e, fixa no fim, a opção de criar um novo personagem.
  */
-function CharacterDropdown({ characters, activeCharacterId, onSelect, onCreate, drafts = [], onResumeDraft }: { readonly characters: readonly SettingsCharacterOption[]; readonly activeCharacterId?: string; readonly onSelect: (id: string) => void; readonly onCreate?: () => void; readonly drafts?: readonly SettingsDraftOption[]; readonly onResumeDraft?: (id: string) => void }) {
+function CharacterDropdown({ characters, activeCharacterId, onSelect, onCreate, drafts = [], onResumeDraft, onDelete, onDuplicate }: { readonly characters: readonly SettingsCharacterOption[]; readonly activeCharacterId?: string; readonly onSelect: (id: string) => void; readonly onCreate?: () => void; readonly drafts?: readonly SettingsDraftOption[]; readonly onResumeDraft?: (id: string) => void; readonly onDelete?: (option: SettingsCharacterOption) => void; readonly onDuplicate?: (option: SettingsCharacterOption) => void }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const active = characters.find((option) => option.id === activeCharacterId);
@@ -78,12 +84,14 @@ function CharacterDropdown({ characters, activeCharacterId, onSelect, onCreate, 
             {characters.map((option) => {
               const selected = option.id === activeCharacterId;
               return (
-                <li key={option.id} role="option" aria-selected={selected}>
+                <li key={option.id} role="option" aria-selected={selected} className={styles.characterRow}>
                   <button type="button" className={[styles.characterOption, selected ? styles.characterOptionActive : ""].join(" ")} onClick={() => { onSelect(option.id); setOpen(false); }}>
                     <span className={styles.characterMark} aria-hidden="true" />
                     <span className={styles.characterCopy}><strong>{option.name}</strong>{option.detail ? <small>{option.detail}</small> : null}</span>
                     {selected ? <span className={styles.characterBadge}>Ativo</span> : null}
                   </button>
+                  {onDuplicate ? <button type="button" className={styles.rowAction} aria-label={`Duplicar ${option.name}`} title="Duplicar ficha" onClick={() => { setOpen(false); onDuplicate(option); }}><Copy size={18} aria-hidden="true" /></button> : null}
+                  {onDelete ? <button type="button" className={styles.deleteOption} aria-label={`Excluir ${option.name}`} title="Excluir ficha" onClick={() => { setOpen(false); onDelete(option); }}><Trash size={18} aria-hidden="true" /></button> : null}
                 </li>
               );
             })}
@@ -112,9 +120,32 @@ function CharacterDropdown({ characters, activeCharacterId, onSelect, onCreate, 
 }
 
 /** Settings stay a utility surface; persistence is optional until composition injects it. */
-export function SettingsPanel({ store, characters = [], activeCharacterId, onSelectCharacter, onCreateCharacter, drafts = [], onResumeDraft, onOpenDataManagement, chatSettings }: SettingsPanelProps) {
+export function SettingsPanel({ store, characters = [], activeCharacterId, onSelectCharacter, onCreateCharacter, drafts = [], onResumeDraft, onOpenDataManagement, onDeleteCharacter, onDuplicateCharacter, chatSettings }: SettingsPanelProps) {
   const [settings, setSettings] = useState<AppSettings>(store?.getSnapshot().value ?? FALLBACK);
+  const [pendingDelete, setPendingDelete] = useState<SettingsCharacterOption | undefined>();
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | undefined>();
+  const [notice, setNotice] = useState<{ readonly tone: "success" | "error"; readonly text: string } | undefined>();
   const previewRef = useRef<Dice3DHandle>(null);
+
+  async function confirmDelete() {
+    const target = pendingDelete;
+    if (!target || !onDeleteCharacter) return;
+    setDeleteBusy(true);
+    const result = await onDeleteCharacter(target.id);
+    setDeleteBusy(false);
+    if (result.ok) setPendingDelete(undefined);
+    else setDeleteError(result.error.message);
+  }
+
+  async function duplicate(option: SettingsCharacterOption) {
+    if (!onDuplicateCharacter) return;
+    setNotice(undefined);
+    const result = await onDuplicateCharacter(option.id);
+    setNotice(result.ok
+      ? { tone: "success", text: `“${option.name}” foi duplicada com todos os atributos, inventário e escolhas.` }
+      : { tone: "error", text: `Não foi possível duplicar “${option.name}”: ${result.error.message}` });
+  }
 
   useEffect(() => {
     if (!store) return;
@@ -156,7 +187,9 @@ export function SettingsPanel({ store, characters = [], activeCharacterId, onSel
 
   return (
     <section className={styles.panel} aria-labelledby="settings-title">
-      {onSelectCharacter ? <CharacterDropdown characters={characters} activeCharacterId={activeCharacterId} onSelect={onSelectCharacter} onCreate={onCreateCharacter} drafts={drafts} onResumeDraft={onResumeDraft} /> : null}
+      {onSelectCharacter ? <CharacterDropdown characters={characters} activeCharacterId={activeCharacterId} onSelect={onSelectCharacter} onCreate={onCreateCharacter} drafts={drafts} onResumeDraft={onResumeDraft} onDelete={onDeleteCharacter ? (option) => { setDeleteError(undefined); setPendingDelete(option); } : undefined} onDuplicate={onDuplicateCharacter ? (option) => void duplicate(option) : undefined} /> : null}
+      {notice ? <p className={styles.pickerNotice} data-tone={notice.tone} role="status">{notice.text}</p> : null}
+      {onDeleteCharacter ? <ConfirmModal open={Boolean(pendingDelete)} title="Excluir ficha" targetName={pendingDelete?.name || "Personagem sem nome"} description={`${deleteError ? `${deleteError} ` : ""}Esta ação apaga a ficha (atributos, PV, equipamento) deste aparelho e não pode ser desfeita.`} confirmLabel="Excluir ficha" destructive busy={deleteBusy} onClose={() => { if (!deleteBusy) setPendingDelete(undefined); }} onConfirm={() => void confirmDelete()} /> : null}
       {chatSettings}
       <p className={styles.eyebrow}>FERRAMENTAS DA MESA</p>
       <h1 id="settings-title" className={styles.title} tabIndex={-1}>Definição do dado</h1>

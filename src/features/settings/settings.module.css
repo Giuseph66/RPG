@@ -28,6 +28,17 @@
 .characterOption { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 3.2rem; padding: .4rem .7rem; color: var(--color-text); background: linear-gradient(180deg, rgba(20, 24, 26, .9), rgba(10, 12, 13, .95)); border: 1px solid color-mix(in srgb, var(--color-border) 35%, transparent); border-radius: 6px; font: inherit; text-align: left; cursor: pointer; }
 .characterOption:hover { border-color: var(--color-secondary); }
 .characterOptionActive { border-color: var(--color-secondary); background: linear-gradient(180deg, rgba(48, 38, 24, .95), rgba(16, 14, 12, .95)); }
+.characterRow { display: flex; align-items: stretch; gap: .3rem; }
+.characterRow > .characterOption { flex: 1; min-width: 0; }
+.deleteOption { display: grid; flex: 0 0 auto; place-items: center; width: 3.2rem; min-height: 3.2rem; color: var(--color-danger); background: rgba(12, 10, 8, .95); border: 1px solid color-mix(in srgb, var(--color-danger) 45%, transparent); border-radius: 6px; cursor: pointer; }
+.deleteOption:hover { background: color-mix(in srgb, var(--color-danger) 16%, transparent); border-color: var(--color-danger); }
+.deleteOption:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.rowAction { display: grid; flex: 0 0 auto; place-items: center; width: 3.2rem; min-height: 3.2rem; color: var(--color-secondary); background: rgba(12, 10, 8, .95); border: 1px solid color-mix(in srgb, var(--color-secondary) 45%, transparent); border-radius: 6px; cursor: pointer; }
+.rowAction:hover { background: color-mix(in srgb, var(--color-secondary) 14%, transparent); border-color: var(--color-secondary); }
+.rowAction:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.pickerNotice { margin: 0 0 var(--spacing-md); padding: .5rem .75rem; color: var(--color-text); border: 1px solid var(--color-border-soft); border-radius: 6px; font-size: .86rem; line-height: 1.35; }
+.pickerNotice[data-tone="success"] { border-color: color-mix(in srgb, var(--color-secondary) 55%, transparent); }
+.pickerNotice[data-tone="error"] { color: var(--color-danger); border-color: color-mix(in srgb, var(--color-danger) 55%, transparent); }
 .characterMark { flex: 0 0 auto; width: 1rem; height: 1rem; border: 2px solid var(--color-border); border-radius: 50%; }
 .characterOptionActive .characterMark { border-color: var(--color-secondary); background: radial-gradient(circle, var(--color-secondary) 45%, transparent 50%); }
 .characterCopy { display: grid; flex: 1; min-width: 0; line-height: 1.2; }
