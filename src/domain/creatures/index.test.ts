@@ -1,9 +1,31 @@
 import { describe, expect, it } from "vitest";
 
 import { asEntityId } from "@domain/contracts/ids";
-import { isBeastDefinition, isCreatureStatBlock, suggestCreatureStatBlock, type CreatureStatBlock } from "./index";
+import { isBeastDefinition, isCreatureImageReference, isSafeCreatureImageSource, isCreatureStatBlock, suggestCreatureStatBlock, type CreatureStatBlock } from "./index";
 
 describe("suggestCreatureStatBlock", () => {
+  it("aceita imagem local ou HTTPS com metadados opcionais de origem", () => {
+    expect(isSafeCreatureImageSource("/assets/creatures/lobo.webp")).toBe(true);
+    expect(isSafeCreatureImageSource("https://raw.githubusercontent.com/CapsE/FreeTokens/main/images/Wolf.png")).toBe(true);
+    expect(isSafeCreatureImageSource("http://example.com/lobo.webp")).toBe(false);
+    expect(isSafeCreatureImageSource("data:image/png;base64,abc")).toBe(false);
+    expect(isCreatureImageReference({ src: "/assets/creatures/lobo.webp", origin: "bundled", alt: "Lobo" })).toBe(true);
+    expect(isCreatureImageReference({ src: "https://raw.githubusercontent.com/CapsE/FreeTokens/main/images/Wolf.png", origin: "remote", license: "CC0-1.0" })).toBe(true);
+    expect(isCreatureImageReference({ src: "//example.com/lobo.webp", origin: "bundled" })).toBe(false);
+    expect(isCreatureImageReference({ src: "https://user:pass@example.com/lobo.webp", origin: "bundled" })).toBe(false);
+  });
+
+  it("rejeita bloco com imagem insegura ou protocolo arbitrário", () => {
+    const base: CreatureStatBlock = {
+      id: asEntityId("beast.image-check"), name: "Besta", creatureType: "beast", size: "medium", armorClass: 10,
+      hitPoints: { average: 4 }, speeds: {}, abilityScores: { str: 10, dex: 10, con: 10, int: 2, wis: 10, cha: 4 },
+      challengeRating: { numerator: 0, denominator: 4 }, sourceRefs: [],
+    };
+    expect(isCreatureStatBlock({ ...base, image: { src: "http://example.com/lobo.webp", origin: "bundled" } })).toBe(false);
+    expect(isCreatureStatBlock({ ...base, image: { src: "https://example.com/lobo.webp", origin: "bundled" } })).toBe(true);
+    expect(isCreatureStatBlock({ ...base, image: { src: "/assets/creatures/lobo.webp", origin: "bundled", license: "CC0" } })).toBe(true);
+  });
+
   it("gera um perfil genérico provisório para NPC sem modelo humanoide médio", () => {
     const first = suggestCreatureStatBlock({
       id: asEntityId("npc.guard-provisional"), name: "Guarda da Ponte", creatureType: "humanoid", size: "medium", role: "master", catalog: [],

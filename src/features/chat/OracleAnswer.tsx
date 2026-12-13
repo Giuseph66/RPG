@@ -1,10 +1,12 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { AppModal } from "@components/ui";
 import { useRuleDetails } from "@features/compendium";
 import type { RuleQuery } from "@features/compendium";
 import type { ChatAction, ChatSource as OracleSource, ChatSourceKind as OracleSourceKind, ChatToolKind as OracleToolKind, ChatToolTrace as OracleToolCall, ChatTrace as OracleTrace } from "@application/ports/chat-agent";
-import { BookOpenText, CaretDown, DiceFive, Eye, IdentificationCard, Scroll, WarningCircle } from "@phosphor-icons/react";
+import { BookOpenText, CaretDown, DiceFive, Eye, IdentificationCard, MagnifyingGlass, Scroll, WarningCircle } from "@phosphor-icons/react";
+import { creatureFor, creaturePattern, mentionedCreatures } from "./oracle-lookup";
+import type { OracleLookupRequest } from "./OracleLookupModal";
 import styles from "./OracleAnswer.module.css";
 
 export type { OracleSource, OracleSourceKind, OracleToolKind, OracleToolCall, OracleTrace };
@@ -25,7 +27,7 @@ const seconds = (ms: number) => `${(ms / 1000).toLocaleString("pt-BR", { maximum
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 /** Answer first; reasoning, tools and sources stay folded behind one quiet line. */
-export function OracleAnswer({ content, time, trace, actions = [], busy = false, onAction, streaming = false, spokenRange, readingRate = 1, onReadingRateChange }: { readonly content: string; readonly time: string; readonly trace?: OracleTrace; readonly actions?: readonly ChatAction[]; readonly busy?: boolean; readonly onAction?: (id: string, decision: "confirm" | "reject" | "undo") => void; readonly streaming?: boolean; readonly spokenRange?: { readonly start: number; readonly end: number }; readonly readingRate?: number; readonly onReadingRateChange?: (rate: number) => void }) {
+export function OracleAnswer({ content, time, trace, actions = [], busy = false, onAction, streaming = false, spokenRange, readingRate = 1, onReadingRateChange, onLookup }: { readonly onLookup?: (request: OracleLookupRequest) => void; readonly content: string; readonly time: string; readonly trace?: OracleTrace; readonly actions?: readonly ChatAction[]; readonly busy?: boolean; readonly onAction?: (id: string, decision: "confirm" | "reject" | "undo") => void; readonly streaming?: boolean; readonly spokenRange?: { readonly start: number; readonly end: number }; readonly readingRate?: number; readonly onReadingRateChange?: (rate: number) => void }) {
   const prefix = useId();
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -38,6 +40,24 @@ export function OracleAnswer({ content, time, trace, actions = [], busy = false,
   const sourceIds = new Set(sources.map((source) => source.id));
   const summary = [tools.length ? plural(tools.length, "ferramenta", "ferramentas") : "", sources.length ? plural(sources.length, "fonte", "fontes") : ""].filter(Boolean).join(" · ");
   const hasTrace = Boolean(tools.length || sources.length || trace?.model);
+  // Creatures the Oracle itself listed in this answer's search: their names open the sheet.
+  const mentioned = useMemo(() => onLookup ? mentionedCreatures(sources) : [], [onLookup, sources]);
+  const pattern = useMemo(() => creaturePattern(mentioned), [mentioned]);
+  const [selection, setSelection] = useState<{ readonly text: string; readonly x: number; readonly y: number; readonly above: number }>();
+
+  useEffect(() => {
+    if (!onLookup) return;
+    const update = () => {
+      const picked = document.getSelection(), body = bodyRef.current;
+      if (!picked || picked.isCollapsed || !picked.rangeCount || !body || !body.contains(picked.getRangeAt(0).commonAncestorContainer)) { setSelection(undefined); return; }
+      const text = picked.toString().replace(/\s+/g, " ").trim();
+      if (text.length < 2 || text.length > 80) { setSelection(undefined); return; }
+      const rect = picked.getRangeAt(0).getBoundingClientRect();
+      setSelection({ text, x: rect.left + rect.width / 2, y: rect.bottom, above: rect.top });
+    };
+    document.addEventListener("selectionchange", update);
+    return () => document.removeEventListener("selectionchange", update);
+  }, [onLookup]);
 
   useEffect(() => {
     if (highlighted === undefined) return;
@@ -78,16 +98,31 @@ export function OracleAnswer({ content, time, trace, actions = [], busy = false,
     return <span key={key}>{text.slice(0, start)}<mark data-speaking className={styles.spoken}>{text.slice(start, end)}</mark>{text.slice(end)}</span>;
   };
 
+  /** Plain text, with the names of listed creatures turned into buttons. */
+  const plain = (text: string, offset: number, key: number): ReactNode => {
+    if (!pattern || !onLookup) return highlightSpeech(text, offset, key);
+    const pieces = text.split(pattern);
+    if (pieces.length === 1) return highlightSpeech(text, offset, key);
+    let at = offset;
+    return pieces.map((piece, index) => {
+      const start = at;
+      at += piece.length;
+      if (index % 2 === 0) return piece ? <span key={index}>{highlightSpeech(piece, start, index)}</span> : null;
+      const creature = creatureFor(mentioned, piece);
+      return creature ? <button key={index} type="button" className={styles.creatureLink} onClick={() => onLookup({ kind: "creature", creature })} aria-haspopup="dialog" title="Abrir a ficha">{piece}</button> : piece;
+    });
+  };
+
   const renderInline = (text: string, offset: number): ReactNode[] => {
     let cursor = offset;
     return text.split(/(\[\d+\]|\*\*[^*]+\*\*|`[^`]+`)/g).map((part, index) => {
       const start = cursor;
       cursor += part.length;
-      if (part.startsWith("**") && part.endsWith("**")) return <strong key={index}>{highlightSpeech(part.slice(2, -2), start + 2, index)}</strong>;
+      if (part.startsWith("**") && part.endsWith("**")) return <strong key={index}>{plain(part.slice(2, -2), start + 2, index)}</strong>;
       if (part.startsWith("`") && part.endsWith("`")) return <code key={index}>{highlightSpeech(part.slice(1, -1), start + 1, index)}</code>;
       const match = /^\[(\d+)\]$/.exec(part);
       const id = match ? Number(match[1]) : undefined;
-      if (id === undefined || !sourceIds.has(id)) return highlightSpeech(part, start, index);
+      if (id === undefined || !sourceIds.has(id)) return plain(part, start, index);
       const source = sources.find((item) => item.id === id)!;
       return <button key={index} type="button" className={styles.cite} onClick={() => showSource(id)} aria-label={`Fonte ${id}: ${source.title}`}>{id}</button>;
     });
@@ -200,6 +235,11 @@ export function OracleAnswer({ content, time, trace, actions = [], busy = false,
           </details>
         ) : null}
       </div>
+      {selection && onLookup ? <button type="button" className={styles.searchSelection} style={{ left: Math.min(Math.max(selection.x, 90), window.innerWidth - 90), top: selection.y + 36 > window.innerHeight - 70 ? Math.max(8, selection.above - 52) : selection.y + 36 }}
+        onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()}
+        onClick={() => { const query = selection.text; setSelection(undefined); document.getSelection()?.removeAllRanges(); onLookup({ kind: "search", query }); }}>
+        <MagnifyingGlass size={16} weight="bold" aria-hidden="true" />Pesquisar nas regras
+      </button> : null}
       {sourceDetail ? <AppModal open title={sourceDetail.title} onClose={() => setSourceDetail(undefined)}>
         <div className={styles.sourceContent}>
           <p>{SOURCE_LABEL[sourceDetail.kind]} · {sourceDetail.locator}</p>

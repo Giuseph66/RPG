@@ -1,0 +1,28 @@
+/* Multisseleção no tema do Compêndio: mesmo cartão escuro com filete dourado dos resultados. */
+.root { position: relative; display: grid; gap: .3rem; min-width: 0; }
+.label { color: var(--color-text-muted); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; }
+.trigger { display: flex; align-items: center; gap: var(--spacing-xs); width: 100%; min-height: var(--size-touch-target); padding: 0 var(--spacing-sm) 0 var(--spacing-md); color: var(--color-text); background: color-mix(in srgb, var(--color-background) 82%, var(--color-surface)); border: 1px solid color-mix(in srgb, var(--color-secondary) 34%, var(--color-border-soft)); border-radius: var(--radius-control); font: inherit; font-size: .95rem; text-align: left; cursor: pointer; transition: border-color var(--motion-feedback) var(--motion-easing), background-color var(--motion-feedback) var(--motion-easing); }
+.trigger:hover { border-color: color-mix(in srgb, var(--color-secondary) 70%, transparent); }
+.trigger:focus-visible { border-color: var(--color-focus); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-focus) 35%, transparent); outline: none; }
+.root[data-open] .trigger { border-color: var(--color-secondary); }
+.value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.count { display: grid; place-items: center; flex: 0 0 auto; min-width: 1.35rem; height: 1.35rem; padding: 0 .3rem; color: #1a1410; background: var(--color-secondary); border-radius: var(--radius-pill); font-size: .72rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.caret { flex: 0 0 auto; color: var(--color-secondary); transition: transform var(--motion-transition) var(--motion-easing); }
+.root[data-open] .caret { transform: rotate(180deg); }
+
+.popup { position: absolute; z-index: 20; top: calc(100% + .3rem); left: 0; right: 0; display: grid; overflow: hidden; background-color: var(--color-surface-warm); background-image: linear-gradient(160deg, color-mix(in srgb, var(--color-secondary) 6%, transparent), transparent 60%); border: 1px solid color-mix(in srgb, var(--color-secondary) 48%, var(--color-border-soft)); border-radius: var(--radius-control); box-shadow: 0 16px 40px rgba(0, 0, 0, .55); animation: list-in var(--motion-feedback) var(--motion-easing); }
+.list { display: grid; gap: 1px; max-height: min(18rem, 50vh); margin: 0; padding: .3rem; overflow-y: auto; overscroll-behavior: contain; list-style: none; scrollbar-color: var(--color-border) transparent; }
+.list:focus { outline: none; }
+.option { display: flex; align-items: center; gap: var(--spacing-sm); min-height: 2.5rem; padding: 0 var(--spacing-sm); color: var(--color-text); border-radius: calc(var(--radius-control) - 2px); font-size: .93rem; cursor: pointer; user-select: none; }
+.option[data-active] { background: color-mix(in srgb, var(--color-magic) 16%, transparent); }
+.option[aria-selected="true"] { color: var(--color-secondary); font-weight: 650; }
+.allOption { margin-bottom: .2rem; border-bottom: 1px solid color-mix(in srgb, var(--color-secondary) 20%, transparent); border-radius: calc(var(--radius-control) - 2px) calc(var(--radius-control) - 2px) 0 0; }
+.optionLabel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.box { display: grid; place-items: center; flex: 0 0 auto; width: 1.1rem; height: 1.1rem; color: #1a1410; border: 1px solid color-mix(in srgb, var(--color-secondary) 60%, var(--color-border-soft)); border-radius: .25rem; }
+.option[aria-selected="true"] .box { background: var(--color-secondary); border-color: var(--color-secondary); }
+.footer { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-sm); padding: .35rem .35rem .35rem var(--spacing-sm); color: var(--color-text-muted); border-top: 1px solid color-mix(in srgb, var(--color-secondary) 24%, transparent); font-size: .78rem; }
+.footer button { min-height: 2.25rem; padding: 0 var(--spacing-md); color: var(--color-secondary); background: transparent; border: 1px solid color-mix(in srgb, var(--color-secondary) 45%, transparent); border-radius: var(--radius-control); font: inherit; font-weight: 650; cursor: pointer; }
+.footer button:hover, .footer button:focus-visible { color: var(--color-text); border-color: var(--color-magic); outline: none; }
+@keyframes list-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .popup { animation: none; } .caret, .trigger { transition: none; } }
+@media (pointer: coarse) { .option { min-height: var(--size-touch-target); } .footer button { min-height: var(--size-touch-target); } }

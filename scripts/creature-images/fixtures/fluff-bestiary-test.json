@@ -1,0 +1,60 @@
+[
+  {
+    "name": "Wolf",
+    "source": "MM",
+    "images": [
+      {
+        "type": "image",
+        "href": { "type": "internal", "path": "bestiary/MM/Wolf.webp" },
+        "width": 798,
+        "height": 1000
+      }
+    ]
+  },
+  {
+    "name": "Will-o'-Wisp",
+    "source": "MM",
+    "images": [
+      {
+        "type": "image",
+        "href": { "type": "internal", "path": "bestiary/MM/Will-o'-Wisp.webp" }
+      }
+    ]
+  },
+  {
+    "name": "Wolf",
+    "source": "MM",
+    "images": [
+      {
+        "type": "image",
+        "href": { "type": "internal", "path": "bestiary/MM/Wolf.webp" },
+        "width": 798,
+        "height": 1000
+      }
+    ]
+  },
+  {
+    "name": "No Image",
+    "source": "MM",
+    "hasFluff": true
+  },
+  {
+    "name": "Broken",
+    "source": "MM",
+    "images": [
+      { "type": "image", "href": { "type": "internal", "path": "../broken.webp" } },
+      { "type": "image", "href": { "type": "external", "url": "http://insecure.example.test/broken.webp" } }
+    ]
+  },
+  {
+    "name": "External Beast",
+    "source": "MM",
+    "images": [
+      {
+        "type": "image",
+        "href": { "type": "external", "url": "https://cdn.example.test/external-beast.webp" },
+        "alt": "External beast"
+      }
+    ]
+  }
+]

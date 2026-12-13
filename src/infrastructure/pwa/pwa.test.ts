@@ -101,6 +101,89 @@ describe("PWA infrastructure", () => {
     expect(cache.put).toHaveBeenCalledTimes(1);
   });
 
+  it("busca o corpus pela rede antes do cache e usa o snapshot local somente offline", async () => {
+    const source = readFileSync(resolve(process.cwd(), "public/pwa-worker.js"), "utf8");
+    const listeners = new Map<string, (event: any) => void>();
+    const entries = new Map<string, Response>();
+    const cache = {
+      match: vi.fn(async (request: Request | string) => entries.get(typeof request === "string" ? request : request.url)?.clone()),
+      put: vi.fn(async (request: Request | string, response: Response) => { entries.set(typeof request === "string" ? request : request.url, response.clone()); }),
+    };
+    const storage = { open: vi.fn(async () => cache), keys: vi.fn(async () => []), delete: vi.fn(async () => true) };
+    const workerSelf = { location: { origin: "https://rpg.local" }, addEventListener: (type: string, listener: (event: any) => void) => listeners.set(type, listener) };
+    let online = true;
+    let snapshot = "index-A";
+    const fetcher = vi.fn(async () => {
+      if (!online) throw new Error("offline");
+      return new Response(snapshot, { status: 200 });
+    });
+    new Function("self", "caches", "fetch", source)(workerSelf, storage, fetcher);
+    const request = new Request("https://rpg.local/corpus/creatures/index.json.gz");
+    const load = async () => {
+      let response: Promise<Response> | undefined;
+      listeners.get("fetch")?.({ request, respondWith: (value: Promise<Response>) => { response = value; } });
+      return (await response!).text();
+    };
+    expect(await load()).toBe("index-A");
+    snapshot = "index-B";
+    expect(await load()).toBe("index-B");
+    online = false;
+    expect(await load()).toBe("index-B");
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(cache.put).toHaveBeenCalledTimes(2);
+  });
+
+  it("mantém resposta online do corpus quando a gravação do cache falha", async () => {
+    const source = readFileSync(resolve(process.cwd(), "public/pwa-worker.js"), "utf8");
+    const listeners = new Map<string, (event: any) => void>();
+    const cache = {
+      match: vi.fn(async () => undefined),
+      put: vi.fn(async () => { throw new Error("quota"); }),
+    };
+    const storage = { open: vi.fn(async () => cache), keys: vi.fn(async () => []) };
+    const workerSelf = { location: { origin: "https://rpg.local" }, addEventListener: (type: string, listener: (event: any) => void) => listeners.set(type, listener) };
+    const fetcher = vi.fn(async () => new Response("fresh corpus", { status: 200 }));
+    new Function("self", "caches", "fetch", source)(workerSelf, storage, fetcher);
+    let response: Promise<Response> | undefined;
+    listeners.get("fetch")?.({ request: new Request("https://rpg.local/corpus/creatures/chunk.json.gz"), respondWith: (value: Promise<Response>) => { response = value; } });
+    expect(await (await response!).text()).toBe("fresh corpus");
+    expect(cache.put).toHaveBeenCalledOnce();
+  });
+
+  it("mantém resposta online quando a gravação lazy falha por quota", async () => {
+    const source = readFileSync(resolve(process.cwd(), "public/pwa-worker.js"), "utf8");
+    const listeners = new Map<string, (event: any) => void>();
+    const cache = {
+      put: vi.fn(async () => { throw new Error("quota"); }),
+      match: vi.fn(async () => undefined),
+    };
+    const cacheStorage = {
+      open: vi.fn(async () => cache),
+      keys: vi.fn(async () => []),
+    };
+    const workerSelf = {
+      location: { origin: "https://rpg.local" },
+      addEventListener: (type: string, listener: (event: any) => void) => { listeners.set(type, listener); },
+    };
+    let online = true;
+    const fetcher = vi.fn(async () => {
+      if (!online) throw new Error("offline");
+      return new Response("network chunk", { status: 200 });
+    });
+    new Function("self", "caches", "fetch", source)(workerSelf, cacheStorage, fetcher);
+
+    const request = new Request("https://rpg.local/assets/quota-ABC.js");
+    let onlineResponse: Promise<Response> | undefined;
+    listeners.get("fetch")?.({ request, respondWith: (response: Promise<Response>) => { onlineResponse = response; } });
+    expect(await (await onlineResponse!).text()).toBe("network chunk");
+    expect(cache.put).toHaveBeenCalledOnce();
+
+    online = false;
+    let offlineResponse: Promise<Response> | undefined;
+    listeners.get("fetch")?.({ request, respondWith: (response: Promise<Response>) => { offlineResponse = response; } });
+    await expect(offlineResponse).resolves.toMatchObject({ status: 503 });
+  });
+
   it("atualiza o worker sem apagar chunks ainda usados pela aba anterior", async () => {
     const source = readFileSync(resolve(process.cwd(), "public/pwa-worker.js"), "utf8");
     const oldName = "rpg-companion-pwa-corpus-2026.09.10";

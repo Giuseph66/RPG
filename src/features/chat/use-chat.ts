@@ -16,6 +16,11 @@ export function useChat(service: ChatService | undefined, uid: string | undefine
   const [historyLoading, setHistoryLoading] = useState(Boolean(uid && service));
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [sending, setSending] = useState(false);
+  // Shown until the saved copy, which has the same id, arrives from the server.
+  const [outgoing, setOutgoing] = useState<ChatMessage>();
+  const [turnId, setTurnId] = useState<string>();
+  // Turn already answered whose saved answer has not arrived yet: what was written stays on screen.
+  const [awaiting, setAwaiting] = useState<string>();
   const [busyAction, setBusyAction] = useState<string>();
   const [partial, setPartial] = useState("");
   const [trace, setTrace] = useState<ChatTrace>();
@@ -24,7 +29,9 @@ export function useChat(service: ChatService | undefined, uid: string | undefine
   const actionLock = useRef(false);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; inFlight.current?.abort(); }; }, [uid, service]);
-  useEffect(() => { setUsageByKey({}); }, [uid, service]);
+  useEffect(() => { setUsageByKey({}); setOutgoing(undefined); setAwaiting(undefined); }, [uid, service]);
+  useEffect(() => { if (outgoing && messages.some((item) => item.id === outgoing.id)) setOutgoing(undefined); }, [messages, outgoing]);
+  useEffect(() => { if (awaiting && messages.some((item) => item.id === `${awaiting}-answer`)) { setAwaiting(undefined); setPartial(""); setTrace(undefined); } }, [messages, awaiting]);
   useEffect(() => {
     if (!service || !uid) return;
     let current = true;
@@ -44,7 +51,7 @@ export function useChat(service: ChatService | undefined, uid: string | undefine
   const activeScope = selected?.scope ?? scope;
   const select = (id?: string) => {
     if (inFlight.current || busyAction) return;
-    setActiveId(id); setDraft(""); setError(""); setNotice(""); setPartial(""); setTrace(undefined);
+    setActiveId(id); setDraft(""); setError(""); setNotice(""); setPartial(""); setTrace(undefined); setOutgoing(undefined); setAwaiting(undefined);
     if (!id && options) setScope(options.defaults);
   };
   const send = async (retry?: ChatMessage, text?: string) => {
@@ -57,6 +64,9 @@ export function useChat(service: ChatService | undefined, uid: string | undefine
     // Cleared now, not when the server confirms: what is typed during the answer belongs to the next message.
     let pending = retry ? "" : typed;
     if (pending) setDraft("");
+    const turn = retry?.id ?? crypto.randomUUID();
+    setTurnId(turn); setAwaiting(undefined);
+    setOutgoing(retry ? undefined : { id: turn, turnId: turn, role: "user", content: typed, createdAt: Date.now() });
     try {
       const content = retry?.content ?? typed;
       const id = activeId ?? await service.createConversation(uid, content.slice(0, 80), activeScope);
@@ -64,7 +74,7 @@ export function useChat(service: ChatService | undefined, uid: string | undefine
       if (!alive.current) return;
       setActiveId(id);
       await service.send(uid, id, content, { scope: activeScope, signal: controller.signal,
-        ...(retry ? { retry: true, turnId: retry.id } : {}),
+        turnId: turn, ...(retry ? { retry: true } : {}),
         onPersisted: () => { pending = ""; },
         onProgress: (text, details) => { if (!controller.signal.aborted && alive.current) { setPartial(text); setTrace(details); } },
         onUsage: (value) => {
@@ -76,12 +86,14 @@ export function useChat(service: ChatService | undefined, uid: string | undefine
           });
         },
       });
+      if (alive.current) setAwaiting(turn);
     } catch (cause) {
+      if (alive.current) { setPartial(""); setTrace(undefined); }
       // Never saved: it goes back to the field, before anything typed meanwhile.
-      if (alive.current && pending) setDraft((next) => [pending, next].filter(Boolean).join("\n"));
+      if (alive.current && pending) { setOutgoing(undefined); setDraft((next) => [pending, next].filter(Boolean).join("\n")); }
       if (alive.current) setError(controller.signal.aborted ? "Geração cancelada. A mensagem foi preservada; você pode tentar novamente." : cause instanceof Error ? cause.message : "Não foi possível enviar a mensagem.");
     } finally {
-      if (alive.current) { setSending(false); setPartial(""); setTrace(undefined); }
+      if (alive.current) setSending(false);
       if (inFlight.current === controller) inFlight.current = null;
     }
   };
@@ -107,7 +119,10 @@ export function useChat(service: ChatService | undefined, uid: string | undefine
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Falha ao exportar."); }
   };
-  return { conversations, messages, actions, activeId, draft, setDraft, setNotice, select, send, loading: historyLoading || messagesLoading,
+  const transcript = outgoing && !messages.some((item) => item.id === outgoing.id) ? [...messages, outgoing] : messages;
+  // The saved answer can arrive before send resolves: it replaces the one being written.
+  const answering = (sending || (Boolean(turnId) && awaiting === turnId)) && !messages.some((item) => item.id === `${turnId}-answer`);
+  return { conversations, messages, transcript, answering, actions, activeId, draft, setDraft, setNotice, select, send, loading: historyLoading || messagesLoading,
     sending, error, setError, notice, partial, trace, usage: Object.values(usageByKey), options, scope: activeScope, setScope,
     resolveAction, busyAction, manageConversation, exportConversation, cancel: () => inFlight.current?.abort() };
 }

@@ -1,0 +1,28 @@
+{
+  "id": "skeleton",
+  "name": "Skeleton",
+  "source": "Monster Manual",
+  "size": "Medium",
+  "type": "undead",
+  "alignment": "lawful evil",
+  "armor_class": "13 (armor scraps)",
+  "hit_points": "13 (2d8 + 4)",
+  "speed": "30 ft.",
+  "str": 10, "dex": 14, "con": 15, "int": 6, "wis": 8, "cha": 5,
+  "saving_throws": "Dex +4",
+  "skills": "Stealth +4, Basket Weaving +2",
+  "damage_vulnerabilities": "bludgeoning",
+  "damage_immunities": "poison, bludgeoning from nonmagical attacks",
+  "condition_immunities": "exhaustion, poisoned",
+  "senses": "darkvision 60 ft., passive Perception 9",
+  "languages": "understands the languages it knew in life but can't speak",
+  "challenge_rating": "1/4",
+  "xp": 50,
+  "traits": [],
+  "actions": [
+    { "name": "Shortsword", "desc": "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) piercing damage." },
+    { "name": "Shortbow", "desc": "Ranged Weapon Attack: +4 to hit, range 80/320 ft., one target. Hit: 5 (1d6 + 2) piercing damage." }
+  ],
+  "reactions": [{ "name": "Brittle", "desc": "When hit by a crit the skeleton falls apart." }],
+  "image": "http://insecure.example.test/skeleton.png"
+}

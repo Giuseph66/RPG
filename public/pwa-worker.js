@@ -2,7 +2,9 @@
 const VERSION = "2026.10.05";
 const PREFIX = "rpg-companion-pwa";
 const SHELL_CACHE = `${PREFIX}-shell-${VERSION}`;
-const CORPUS_CACHE = `${PREFIX}-corpus-${VERSION}`;
+// The corpus cache namespace is bumped independently from the shell protocol;
+// this invalidates a pre-hash corpus without touching application data.
+const CORPUS_CACHE = `${PREFIX}-corpus-${VERSION}-v2`;
 const SHELL_URLS = ["/", "/index.html", "/manifest.webmanifest", "/offline.html"];
 // Publicados em public/dice; a lista explícita evita seguir caminhos vindos
 // de dados remotos durante o prewarm do worker.
@@ -93,7 +95,24 @@ async function networkNavigation(request) {
 async function cacheStaticAsset(request) {
   let corpus;
   try { corpus = await caches.open(CORPUS_CACHE); } catch { corpus = undefined; }
-  const cached = corpus && await corpus.match(request, { ignoreVary: true });
+  let cached;
+  try { cached = corpus && await corpus.match(request, { ignoreVary: true }); } catch { cached = undefined; }
+
+  // Corpus files are versioned data, not immutable application bundles. Always
+  // ask the network first so an updated index cannot be hidden by an old SW
+  // response; use the cached bytes only when the network is unavailable.
+  if (new URL(request.url).pathname.startsWith("/corpus/")) {
+    try {
+      const response = await fetch(request);
+      if (response.ok && corpus) {
+        try { await corpus.put(request, response.clone()); } catch { /* quota/private mode: keep the network response */ }
+      }
+      return response;
+    } catch {
+      return cached || new Response("Recurso do catálogo indisponível offline", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    }
+  }
+
   if (cached) return cached;
   // Uma aba aberta ainda pode pedir um chunk com hash da versão anterior.
   // Só assets imutáveis do próprio aplicativo usam este fallback.
@@ -106,7 +125,9 @@ async function cacheStaticAsset(request) {
   }
   try {
     const response = await fetch(request);
-    if (response.ok && corpus) await corpus.put(request, response.clone());
+    if (response.ok && corpus) {
+      try { await corpus.put(request, response.clone()); } catch { /* quota/private mode: keep the network response */ }
+    }
     return response;
   } catch {
     return (corpus && (await corpus.match(request))) || new Response("Recurso local indisponível", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });

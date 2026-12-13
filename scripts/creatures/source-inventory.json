@@ -1,0 +1,335 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-12",
+  "policy": "Counts are inventory metadata only. Raw external JSON stays outside the repository; redistributable is false unless the data license was verified.",
+  "inspection": {
+    "runMode": "allow-unverified",
+    "output": "temporary-outside-repository",
+    "input": 30053,
+    "converted": 25777,
+    "acceptedForInspectionOnly": 20279,
+    "duplicates": 5498,
+    "collisions": 3028,
+    "omissions": 4276,
+    "imageOmissions": 1,
+    "note": "These records are not incorporated into the distributed catalog until each source has redistribution permission."
+  },
+  "imageIndex": {
+    "path": "scripts/creature-images/index.json",
+    "recordsIndexed": 2854,
+    "urls": 2913,
+    "matching": "exact name|source",
+    "downloaded": false
+  },
+  "stagedNoInheritance": {
+    "manifest": "${RPG_CREATURE_STAGING}/manifest.json",
+    "input": 12376,
+    "converted": 9870,
+    "acceptedForInspectionOnly": 6146,
+    "duplicates": 3724,
+    "collisions": 1575,
+    "omissions": 2506,
+    "pendingInheritance": 2271,
+    "images": 2257,
+    "catalogPrettyBytes": 27293840,
+    "catalogCompactBytes": 19021655,
+    "catalogGzipBytes": 3376262,
+    "parseMedianMsNode": 230,
+    "note": "Generated from the collected manifest while 5etools _copy/_mod resolution is pending; unverified sources remain marked in the report."
+  },
+  "stagedResolved": {
+    "manifest": "${RPG_CREATURE_STAGING}/manifest.json",
+    "input": 36559,
+    "converted": 34352,
+    "accepted": 32800,
+    "duplicates": 1552,
+    "collisions": 20999,
+    "omissions": 2214,
+    "copyErrors": 7,
+    "images": 9615,
+    "catalogLocation": "temporary:/tmp/rpg-creatures-catalog.json",
+    "invalidStatBlocks": 0,
+    "catalogBytes": 105247673,
+    "catalogGzipBytes": 18072650,
+    "reportBytes": 8177465,
+    "chunkIndexBytes": 16465771,
+    "chunkIndexGzipBytes": 1296537,
+    "chunkCount": 71,
+    "chunkBytes": 104249466,
+    "chunkGzipBytes": 18072650,
+    "corpusRawBytes": 120715237,
+    "gzipBenchmark": {
+      "level1Bytes": 24117337,
+      "level6Bytes": 19369187,
+      "level9Bytes": 19204444,
+      "recommendation": "serve JSON with Content-Encoding gzip at CDN/server; storing .json.gz beside raw JSON would duplicate 120MB and requires provider changes"
+    },
+    "corpusRecords": 32800,
+    "corpusMissingIds": 0,
+    "corpusDuplicateIds": 0,
+    "editionOverlap": {
+      "normalizedNamesIn2014AndCurrent": 3335,
+      "crossEditionComparisons": 4562,
+      "sameStatFingerprintRetained": 4089,
+      "differentStatFingerprintRetained": 473,
+      "identityRule": "IDs include sourceId; no cross-edition record is discarded by fingerprint alone"
+    },
+    "note": "Snapshot v16 após resolução 5etools 1.146/1.146, busca cruzada de _copy entre famílias e retenção conservadora de homônimos; os 7 copyErrors restantes são apenas renameArr/replaceName não implementados e ficam explícitos no import-report.json. Lendárias sem actionsPerTurn, atributos negativos e campos obrigatórios ausentes não são inventados. Your5e é parseado de 330 Markdown; DM Toolkit legacy agora tem 992 detalhes lidos, mas permanece majoritariamente metadata-only (962 omissões). Chunks preservam aliases/existingId e referenciam apenas imagens HTTPS remotas; métricas vêm de scripts/creatures/chunk-catalog.mjs."
+  },
+  "currentCorpus": {
+    "index": "public/corpus/creatures/index.json.gz",
+    "readyRecords": 28973,
+    "referenceRecords": 12815,
+    "readyChunks": 64,
+    "referenceChunks": 33,
+    "input": 47731,
+    "converted": 34916,
+    "duplicates": 5943,
+    "collisions": 12920,
+    "omissions": 12815,
+    "referenceCoverage": { "identifiableOmissions": 12815, "references": 12815, "omissionsWithoutReference": 0, "suppressedExactDuplicates": 0 },
+    "omissionsByClass": { "metadata-only": 11526, "dynamic-statblock": 562, "unsupported-union/enum": 446, "unresolved-inheritance": 0, "missing-required-fields": 281 },
+    "images": 7638,
+    "hashes": "Each detail/reference descriptor has sha256 for gzip bytes and contentSha256 for decompressed JSON bytes including newline.",
+    "referenceOnlySources": { "blackFlag": 362, "koboldPress": 2134 },
+    "reportBytes": 18396790,
+    "indexGzipBytes": 1540254,
+    "detailGzipBytes": 16399906,
+    "referenceGzipBytes": 6204117,
+    "note": "BFRD/Kobold Press were collected only as metadata/link references because both robots.txt files signal use=reference. Monsterbrew remains a tool with no public bulk endpoint for author-created creatures."
+  },
+  "sources": [
+    {
+      "id": "5etools-bestiary-current",
+      "url": "https://github.com/5etools-mirror-3/5etools-src/tree/main/data/bestiary",
+      "format": "5etools",
+      "stagingPath": "outside-repository/5etools-src/data/bestiary",
+      "fileCount": 218,
+      "recordCount": 4703,
+      "nonCreatureFileCount": 102,
+      "inspection": { "converted": 3419, "acceptedForInspectionOnly": 644, "omissions": 1284, "errors": 102 },
+      "licenseStatus": "repository-MIT; data-redistribution-unverified",
+      "restrictions": ["redistribution permission not verified"],
+      "redistributable": false,
+      "exclusionReason": "source data license/permission not verified"
+    },
+    {
+      "id": "5etools-bestiary-2014",
+      "url": "https://github.com/5etools-mirror-3/5etools-2014-src/tree/main/data/bestiary",
+      "format": "5etools",
+      "stagingPath": "outside-repository/5etools-2014-src/data/bestiary",
+      "fileCount": 183,
+      "recordCount": 3817,
+      "nonCreatureFileCount": 86,
+      "inspection": { "converted": 2588, "acceptedForInspectionOnly": 2326, "omissions": 1229, "errors": 86 },
+      "licenseStatus": "repository-MIT; data-redistribution-unverified",
+      "restrictions": ["redistribution permission not verified"],
+      "redistributable": false,
+      "exclusionReason": "source data license/permission not verified"
+    },
+    {
+      "id": "homebrew-creature",
+      "url": "https://github.com/TheGiddyLimit/homebrew/tree/master/creature",
+      "format": "5etools",
+      "stagingPath": "outside-repository/homebrew/creature",
+      "fileCount": 147,
+      "recordCount": 13300,
+      "inspection": { "converted": 12796, "acceptedForInspectionOnly": 11263, "omissions": 504, "errors": 0 },
+      "licenseStatus": "not declared in repository root",
+      "restrictions": ["license and redistribution permission unknown"],
+      "redistributable": false,
+      "exclusionReason": "source data license/permission not verified"
+    },
+    {
+      "id": "homebrew-collection-creatures",
+      "url": "https://github.com/TheGiddyLimit/homebrew/tree/master/collection",
+      "format": "5etools",
+      "stagingPath": "outside-repository/homebrew/collection",
+      "fileCount": 298,
+      "recordCount": 8233,
+      "nonCreatureFileCount": 100,
+      "inspection": { "converted": 6974, "acceptedForInspectionOnly": 6046, "omissions": 1259, "errors": 100 },
+      "licenseStatus": "not declared in repository root",
+      "restrictions": ["license and redistribution permission unknown"],
+      "redistributable": false,
+      "exclusionReason": "source data license/permission not verified"
+    },
+    {
+      "id": "unearthed-arcana-collection",
+      "url": "https://github.com/TheGiddyLimit/unearthed-arcana",
+      "format": "5etools",
+      "stagingPath": "outside-repository/unearthed-arcana/collection",
+      "fileCount": 37,
+      "recordCount": 30,
+      "inspection": {
+        "converted": 0,
+        "acceptedForInspectionOnly": 0,
+        "omissions": 30,
+        "errors": 0
+      },
+      "licenseStatus": "not declared in repository root",
+      "restrictions": [
+        "playtest/copyright and redistribution terms unknown"
+      ],
+      "redistributable": false,
+      "exclusionReason": "companion stat blocks lack fixed CR/HP; parser must preserve rules text without inventing values"
+    },
+    {
+      "id": "dm-toolkit-2024-monsters",
+      "url": "https://apisearch.thedmstoolkit.com/api/2024/monsters",
+      "format": "dm-toolkit",
+      "stagingPath": "outside-repository/dm-toolkit/2024/records.json",
+      "fileCount": 1,
+      "recordCount": 345,
+      "license": "CC BY 4.0 (D&D SRD 5.2)",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "licenseEvidence": [
+        "https://apisearch.thedmstoolkit.com/",
+        "https://www.dndbeyond.com/srd"
+      ],
+      "licenseStatus": "verified",
+      "restrictions": [
+        "attribution required (CC BY 4.0)",
+        "applies only to /api/2024/monsters (SRD 5.2); does not cover /api/legacy or /api/expanded"
+      ],
+      "redistributable": true
+    },
+    {
+      "id": "dm-toolkit-legacy-monsters",
+      "url": "https://apisearch.thedmstoolkit.com/api/legacy/monsters",
+      "format": "dm-toolkit",
+      "stagingPath": "outside-repository/dm-toolkit/legacy/details",
+      "fileCount": 347,
+      "recordCount": 347,
+      "inspection": {
+        "converted": 23,
+        "acceptedForInspectionOnly": 23,
+        "omissions": 324,
+        "errors": 0
+      },
+      "licenseStatus": "unknown-api-terms",
+      "restrictions": [
+        "full 11,463-detail collection pending; verify API terms before distribution"
+      ],
+      "redistributable": false,
+      "exclusionReason": "only available detail subset is included; collection continues outside repository"
+    },
+    {
+      "id": "your5e-monsters",
+      "url": "https://github.com/your5e/monsters",
+      "format": "markdown",
+      "stagingPath": "outside-repository/datasets/your5e",
+      "fileCount": 330,
+      "recordCount": 330,
+      "inspection": {
+        "converted": 330,
+        "acceptedForInspectionOnly": 142,
+        "duplicates": 188,
+        "omissions": 0,
+        "errors": 0
+      },
+      "licenseStatus": "repository/data license not verified",
+      "restrictions": [
+        "redistribution permission not verified; image bytes not downloaded"
+      ],
+      "redistributable": false,
+      "exclusionReason": "source data license/permission not verified"
+    },
+    {
+      "id": "srd-parser-monsters",
+      "url": "https://github.com/mmerkes/dnd-5e-srd",
+      "format": "json",
+      "stagingPath": "outside-repository/datasets/srd-parser/npm__dist__data__monsters.json",
+      "fileCount": 1,
+      "recordCount": 330,
+      "inspection": {
+        "converted": 287,
+        "acceptedForInspectionOnly": 195,
+        "duplicates": 92,
+        "omissions": 43,
+        "errors": 0
+      },
+      "licenseStatus": "source license not verified",
+      "restrictions": ["redistribution permission not verified"],
+      "redistributable": false,
+      "exclusionReason": "HP is represented only as dice metadata, without a fixed average"
+    },
+    {
+      "id": "5e-database-monsters",
+      "url": "https://github.com/5e-bits/5e-database",
+      "format": "json",
+      "stagingPath": "outside-repository/datasets/5e-database",
+      "fileCount": 2,
+      "recordCount": 675,
+      "inspection": {
+        "converted": 675,
+        "acceptedForInspectionOnly": 384,
+        "duplicates": 291,
+        "omissions": 0,
+        "errors": 0
+      },
+      "licenseStatus": "srd-provenance-unverified",
+      "restrictions": ["verify redistribution terms"],
+      "redistributable": false,
+      "exclusionReason": "records retained for provenance/deduplication audit; existing catalog or other SRD source has priority"
+    },
+    {
+      "id": "open5e-v2-creatures",
+      "url": "https://api.open5e.com/v2/creatures/",
+      "format": "open5e",
+      "licenseStatus": "per-document; verify before redistribution",
+      "restrictions": ["verify document license before distribution"],
+      "redistributable": false,
+      "exclusionReason": "API documents have mixed provenance; local licensed staging required",
+      "recordCountReportedByCoordinator": 3541
+    },
+    {
+      "id": "dnd5e-api-2014-monsters",
+      "url": "https://www.dnd5eapi.co/api/2014/monsters",
+      "format": "dnd5e-api",
+      "licenseStatus": "SRD provenance; redistribution verification pending",
+      "restrictions": ["verify redistribution terms"],
+      "redistributable": false,
+      "fileCount": 1,
+      "recordCount": 334,
+      "exclusionReason": "source license/redistribution verification pending"
+    },
+    {
+      "id": "srd-5-2-1",
+      "url": "https://github.com/adkinn/srd-5.2.1",
+      "format": "open5e",
+      "licenseStatus": "CC BY 4.0",
+      "restrictions": ["attribution"],
+      "redistributable": true,
+      "fileCount": 1,
+      "recordCount": 322,
+      "exclusionReason": null
+    },
+    {
+      "id": "black-flag-reference-metadata",
+      "url": "https://bfrd.net/",
+      "format": "reference-metadata",
+      "stagingPath": "outside-repository/external-reference/bfrd.json",
+      "fileCount": 1,
+      "recordCount": 362,
+      "inspection": { "metadataOnly": 362, "categorySummaries": 261, "detailPagesFetched": 0, "imagesDownloaded": 0 },
+      "licenseStatus": "reference-only-not-assessed",
+      "restrictions": ["robots Content-Signal use=reference", "do not publish full stat blocks without review"],
+      "redistributable": false,
+      "exclusionReason": "only search/reference metadata is imported"
+    },
+    {
+      "id": "kobold-press-reference-metadata",
+      "url": "https://koboldpress.com/tools/kobold-press-monsters/",
+      "format": "reference-metadata",
+      "stagingPath": "outside-repository/external-reference/kobold-press.json",
+      "fileCount": 1,
+      "recordCount": 2134,
+      "inspection": { "metadataOnly": 2134, "tableRows": 2134, "detailPagesFetched": 0, "imagesDownloaded": 0 },
+      "licenseStatus": "reference-only-not-assessed",
+      "restrictions": ["robots Content-Signal use=reference", "publisher terms and attribution require review"],
+      "redistributable": false,
+      "exclusionReason": "only official search-table metadata is imported"
+    }
+  ]
+}

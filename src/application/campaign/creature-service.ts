@@ -99,6 +99,18 @@ export interface CreatureService {
   importLegacyNpcs(campaignId: Uuid, npcs: readonly NpcRecord[]): Promise<Result<number, AppError>>;
 }
 
+function normalizeCreatureName(value: string): string {
+  return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR").trim().replace(/\s+/g, " ");
+}
+
+function duplicateStatBlockRecord(records: readonly CreatureRecord[], input: Pick<CreatureContent, "name" | "statBlock">): CreatureRecord | undefined {
+  if (!input.statBlock) return undefined;
+  const normalizedName = normalizeCreatureName(input.name);
+  return records.find((record) =>
+    record.statBlock?.id === input.statBlock?.id || normalizeCreatureName(record.name) === normalizedName,
+  );
+}
+
 export function createCreatureService(options: CreatureServiceOptions): CreatureService {
   const { repository, unitOfWork, syncOutbox, clock, idGenerator } = options;
 
@@ -204,21 +216,27 @@ export function createCreatureService(options: CreatureServiceOptions): Creature
     async create(campaignId, input) {
       const valid = validateCreatureContent(input);
       if (!valid.ok) return valid;
-      const now = clock.now();
-      const currentAccountId = options.currentAccountId?.();
-      const creature: CreatureRecord = {
-        ...valid.value,
-        id: idGenerator.uuid(),
-        campaignId,
-        schemaVersion: CREATURE_SCHEMA_VERSION,
-        revision: asRevision(0),
-        reveals: valid.value.statBlock && currentAccountId
-          ? [{ accountId: currentAccountId, fields: ["name", "kind", "statBlock"] }]
-          : [],
-        createdAt: now,
-        updatedAt: now,
-      };
-      return run((context) => persist(creature, context));
+      return run(async (context) => {
+        const listed = await repository.list("creature", campaignId, context);
+        if (!listed.ok) return listed;
+        const duplicate = duplicateStatBlockRecord(listed.value, valid.value);
+        if (duplicate) return err(appError.validation("statBlock", `${duplicate.name} já está disponível no catálogo desta campanha.`));
+        const now = clock.now();
+        const currentAccountId = options.currentAccountId?.();
+        const creature: CreatureRecord = {
+          ...valid.value,
+          id: idGenerator.uuid(),
+          campaignId,
+          schemaVersion: CREATURE_SCHEMA_VERSION,
+          revision: asRevision(0),
+          reveals: valid.value.statBlock && currentAccountId
+            ? [{ accountId: currentAccountId, fields: ["name", "kind", "statBlock"] }]
+            : [],
+          createdAt: now,
+          updatedAt: now,
+        };
+        return persist(creature, context);
+      });
     },
 
     async save(creature) {
@@ -349,6 +367,10 @@ export function createCreatureService(options: CreatureServiceOptions): Creature
         const reviewedStatBlock = input.reviewedStatBlock ?? current.statBlock;
         if (input.decision === "approve") {
           if (!isApplicableProposalStatBlock(reviewedStatBlock)) return proposalError("A aprovação precisa de uma besta individual, estática e com ND aplicável, PV positivos e atributos válidos.", "reviewedStatBlock");
+          const listed = await repository.list("creature", input.campaignId, context);
+          if (!listed.ok) return listed;
+          const duplicate = duplicateStatBlockRecord(listed.value, { name: reviewedStatBlock.name, statBlock: reviewedStatBlock });
+          if (duplicate) return proposalError(`${duplicate.name} já está disponível no catálogo desta campanha.`, "reviewedStatBlock");
           creature = proposalCreature(current, reviewedStatBlock);
           const persisted = await persist(creature, context);
           if (!persisted.ok) return persisted;

@@ -2,7 +2,7 @@ import type { AnyDefinition } from "@data/rulepacks/lookup";
 import type { RulePack } from "@domain/contracts/definitions/rulepack";
 import type { EntityType, PackVersion, RulesetId, RulesetRef } from "@domain/contracts/ids";
 import type { SourceRef } from "@domain/contracts/primitives";
-import type { CreatureStatBlock } from "@domain/creatures";
+import type { CreatureStatBlock, CreatureType } from "@domain/creatures";
 
 export type CompendiumCategoryId = EntityType | "rules" | "combat" | "attributes" | "skills" | "weapons" | "armor" | "rest" | "movement" | "adventure" | "conditions" | "races" | "classes" | "backgrounds" | "spells" | "magia" | "magias" | "truques" | "cantrips" | "regras" | "creature" | "language";
 export type StaticCompendiumCategory = "attributes" | "skills" | "rules" | "combat" | "rest" | "movement" | "adventure" | "creature" | "language" | "spell" | "condition" | "race" | "subrace" | "class" | "subclass" | "feature" | "resource" | "progression" | "background" | "equipment" | "feat";
@@ -134,6 +134,11 @@ export interface CompendiumIndexEntry {
   readonly searchText: string;
   readonly summary?: string;
   readonly sourceRefs: readonly SourceRef[];
+  /** Criaturas do livro: tipo estruturado (filtro) e arte da criatura (miniatura nos resultados). */
+  readonly creatureType?: CreatureType;
+  readonly imageSrc?: string;
+  /** Nível de desafio como número (1/4 = 0.25), para o filtro de ND. */
+  readonly challenge?: number;
 }
 
 export interface CompendiumDetail extends CompendiumIndexEntry {
@@ -145,6 +150,10 @@ export interface CompendiumFilters {
   readonly category?: CompendiumCategoryId;
   readonly tag?: string;
   readonly favoriteOnly?: boolean;
+  /** Só valem na categoria Criaturas; vazio = sem filtro, vários valores = qualquer um deles. */
+  readonly creatureTypes?: readonly CreatureType[];
+  /** NDs exatos (1/4 = 0.25). */
+  readonly challenges?: readonly number[];
 }
 
 export interface CompendiumSearchResult {

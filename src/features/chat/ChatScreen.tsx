@@ -10,6 +10,7 @@ import { useChatVoice } from "./use-chat-voice";
 import { ChatContextPanel } from "./ChatContextPanel";
 
 import { OracleAnswer } from "./OracleAnswer";
+import { OracleLookupModal, type OracleLookupRequest, type OracleLookupSources } from "./OracleLookupModal";
 import { ChatUsagePanel } from "./ChatUsagePanel";
 import styles from "./ChatScreen.module.css";
 
@@ -22,8 +23,8 @@ const suggestions: readonly string[] = [
   "Sugira uma complicação para a próxima cena",
 ];
 
-export function ChatScreen({ service, uid, onOpenSettings = () => {}, onOpenAccount = () => {} }: { readonly service?: ChatService; readonly uid?: string; readonly context?: string; readonly onOpenSettings?: () => void; readonly onOpenAccount?: () => void }) {
-  const { conversations, messages, actions, activeId, draft, setDraft, setNotice, select, send, loading, sending, error, setError, notice, partial, trace, usage, options, scope, setScope, resolveAction, busyAction, manageConversation, exportConversation, cancel } = useChat(service, uid);
+export function ChatScreen({ service, uid, onOpenSettings = () => {}, onOpenAccount = () => {}, lookup }: { readonly service?: ChatService; readonly uid?: string; readonly context?: string; readonly onOpenSettings?: () => void; readonly onOpenAccount?: () => void; readonly lookup?: OracleLookupSources }) {
+  const { conversations, messages, transcript: shown, answering, actions, activeId, draft, setDraft, setNotice, select, send, loading, sending, error, setError, notice, partial, trace, usage, options, scope, setScope, resolveAction, busyAction, manageConversation, exportConversation, cancel } = useChat(service, uid);
   const voice = useChatVoice((text, sendNow) => {
     const content = (draft + " " + text).trim().slice(0, 12000);
     // Kept in the field either way: if sending fails, nothing that was said is lost.
@@ -40,6 +41,7 @@ export function ChatScreen({ service, uid, onOpenSettings = () => {}, onOpenAcco
   const [historyFilter, setHistoryFilter] = useState("active");
   const [renameTitle, setRenameTitle] = useState("");
   const [deleteReview, setDeleteReview] = useState(false);
+  const [lookupRequest, setLookupRequest] = useState<OracleLookupRequest>();
   const transcriptRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const activeConversation = conversations.find((conversation) => conversation.id === activeId);
@@ -65,7 +67,7 @@ export function ChatScreen({ service, uid, onOpenSettings = () => {}, onOpenAcco
   useEffect(() => {
     const transcript = transcriptRef.current;
     if (transcript) transcript.scrollTop = transcript.scrollHeight;
-  }, [messages, partial, trace]);
+  }, [shown.length, messages, partial, trace]);
 
   useEffect(() => { setRenameTitle(activeTitle); setDeleteReview(false); }, [activeId, activeTitle]);
   // Changing conversation ends the dictation for review, never sends it to another one.
@@ -222,7 +224,7 @@ export function ChatScreen({ service, uid, onOpenSettings = () => {}, onOpenAcco
 
 
         <div ref={transcriptRef} className={styles.transcript} role="log" aria-label={`Conversa: ${activeTitle}`} aria-live="polite">
-          {setup && messages.length > 0 ? (
+          {setup && shown.length > 0 ? (
             <p className={styles.setupBanner}>
               <span>{setup.title}</span>
               {setup.action ? <button type="button" onClick={setup.onAction}>{setup.action}</button> : null}
@@ -234,10 +236,10 @@ export function ChatScreen({ service, uid, onOpenSettings = () => {}, onOpenAcco
               {/chave/i.test(error) ? <button type="button" onClick={onOpenSettings}>Configurar chave</button> : null}
             </div>
           ) : null}
-          {loading ? <p role="status">Carregando conversas…</p> : null}
+          {loading && !shown.length ? <p role="status">Carregando conversas…</p> : null}
           {notice ? <InlineStatus tone="info">{notice}</InlineStatus> : null}
           {readOnly ? <InlineStatus tone="info">Esta conversa está arquivada ou na lixeira. Restaure-a para continuar.</InlineStatus> : null}
-          {!loading && messages.length === 0 ? (
+          {!loading && shown.length === 0 ? (
             <div className={styles.emptyState}>
               <span className={styles.emptySeal} aria-hidden="true"><Eye size={30} weight="duotone" /></span>
               {setup ? (
@@ -258,8 +260,8 @@ export function ChatScreen({ service, uid, onOpenSettings = () => {}, onOpenAcco
                 </>
               )}
             </div>
-          ) : messages.map((message) => message.role === "assistant" ? (
-            <OracleAnswer key={message.id} content={message.content} time={formatTime(message.createdAt)} trace={message.trace} actions={actions.filter((action) => action.messageId === message.id)} busy={sending || Boolean(busyAction) || readOnly} onAction={(id, decision) => void resolveAction(id, decision)} spokenRange={voice.reading?.messageId === message.id ? voice.reading : undefined} readingRate={voice.rate} onReadingRateChange={message.id === lastAnswer?.id && typeof window !== "undefined" && window.speechSynthesis ? voice.changeRate : undefined} />
+          ) : shown.map((message) => message.role === "assistant" ? (
+            <OracleAnswer key={message.id} content={message.content} time={formatTime(message.createdAt)} trace={message.trace} actions={actions.filter((action) => action.messageId === message.id)} busy={sending || Boolean(busyAction) || readOnly} onAction={(id, decision) => void resolveAction(id, decision)} spokenRange={voice.reading?.messageId === message.id ? voice.reading : undefined} onLookup={lookup ? setLookupRequest : undefined} readingRate={voice.rate} onReadingRateChange={message.id === lastAnswer?.id && typeof window !== "undefined" && window.speechSynthesis ? voice.changeRate : undefined} />
           ) : (
             <article key={message.id} className={styles.userMessage} aria-label={`Você, ${formatTime(message.createdAt)}`}>
               <p>{message.content}</p>
@@ -267,8 +269,8 @@ export function ChatScreen({ service, uid, onOpenSettings = () => {}, onOpenAcco
               <time>{formatTime(message.createdAt)}</time>
             </article>
           ))}
-          {sending ? <OracleAnswer content={partial || (trace?.tools?.length ? "Consultando as fontes autorizadas…" : "Preparando resposta…")} time="agora" trace={trace} streaming /> : null}
-          {!sending && lastMessage?.role === "user" && !readOnly ? <button type="button" className={styles.retryButton} disabled={Boolean(busyAction)} onClick={() => void send(lastMessage)}>Tentar responder novamente</button> : null}
+          {answering ? <OracleAnswer content={partial || (trace?.tools?.length ? "Consultando as fontes autorizadas…" : "Preparando resposta…")} time="agora" trace={trace} streaming /> : null}
+          {!sending && !answering && lastMessage?.role === "user" && !readOnly ? <button type="button" className={styles.retryButton} disabled={Boolean(busyAction)} onClick={() => void send(lastMessage)}>Tentar responder novamente</button> : null}
         </div>
 
         <form className={styles.composer} onSubmit={sendMessage}>
@@ -296,6 +298,7 @@ export function ChatScreen({ service, uid, onOpenSettings = () => {}, onOpenAcco
           <p className={styles.composerHint} hidden={voice.listening}>Fontes consultáveis · alterações com confirmação · Enter envia</p>
         </form>
       </div>
+      {lookup && lookupRequest ? <OracleLookupModal request={lookupRequest} sources={lookup} onClose={() => setLookupRequest(undefined)} /> : null}
       {compact
         ? <BottomSheet open={infoOpen} title="Informações da conversa" onClose={() => setInfoOpen(false)} className={styles.infoSurface}>{chatInfo}</BottomSheet>
         : <AppModal open={infoOpen} title="Informações da conversa" onClose={() => setInfoOpen(false)} className={styles.infoSurface}>{chatInfo}</AppModal>}

@@ -1,0 +1,42 @@
+{
+  "data": {
+    "slug": "aboleth",
+    "name": "Aboleth",
+    "description": "Aboleth Large Aberration, Lawful Evil AC 17 HP 150 (20d10+40)",
+    "description_md": "## Aboleth\n\n- **AC** 17",
+    "publisher": null,
+    "book": null,
+    "source": "SRD 5.2",
+    "properties": {
+      "ac": 17,
+      "name": "Aboleth",
+      "size": "large",
+      "speed": { "walk": 10, "fly": 0, "swim": 40, "hover": false },
+      "stats": { "str": 21, "dex": 9, "con": 15, "int": 18, "wis": 15, "cha": 18 },
+      "skills": { "History": 12, "Perception": 10 },
+      "traits": ["Amphibious. The aboleth can breathe air and water."],
+      "actions": { "list": ["Tentacle. Melee Attack Roll: +9, reach 15 ft. Hit: 12 (2d6 + 5) Bludgeoning damage."] },
+      "hitDice": "20d10+40",
+      "imageUrl": "https://media.example.test/aboleth.jpeg",
+      "alignment": "Lawful Evil",
+      "challenge": { "rating": "10", "xp": 5900 },
+      "languages": ["Deep Speech", "telepathy 120 ft."],
+      "creatureType": "aberration",
+      "maxHitPoints": 150,
+      "savingThrows": { "con": 6, "int": 8, "wis": 6 },
+      "legendaryActions": [
+        "Legendary Action Uses: 3 (4 in Lair). Immediately after another creature’s turn.",
+        "Lash. The aboleth makes one Tentacle attack."
+      ],
+      "hp": 150,
+      "cr": "10",
+      "xp": 5900,
+      "senses": { "darkvision": 120, "passivePerception": 20 },
+      "damageImmunities": [],
+      "damageResistances": [],
+      "damageVulnerabilities": [],
+      "conditionImmunities": [],
+      "proficiencyBonus": 4
+    }
+  }
+}

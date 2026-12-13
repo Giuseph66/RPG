@@ -89,28 +89,61 @@ function definitionsFrom(pack: RulePack): ReadonlyMap<EntityId, CreatureStatBloc
   return pack.creatures ?? new Map<EntityId, CreatureStatBlock>();
 }
 
+/** Compara blocos por conteúdo, sem transformar a ordem de chaves do JSON em conflito. */
+function canonicalCreatureValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalCreatureValue);
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([key, entry]) => [key, canonicalCreatureValue(entry)]),
+    );
+  }
+  return value;
+}
+
+function sameCreatureDefinition(left: CreatureStatBlock, right: CreatureStatBlock): boolean {
+  return JSON.stringify(canonicalCreatureValue(left)) === JSON.stringify(canonicalCreatureValue(right));
+}
+
 function notActive(characterId: Uuid): Result<never, AppError> {
   return err(appError.validation("characterId", `A ficha ativa não corresponde a ${characterId}.`));
 }
 
 async function campaignDefinitions(character: Character, service: CreatureService, currentAccountId?: () => AccountId | undefined): Promise<Result<readonly CreatureStatBlock[], AppError>> {
   if (!character.campaignId) return ok([]);
-  const accountId = (character.ownerUid ?? currentAccountId?.() ?? "local") as AccountId;
+  // Revelações e projeções pertencem à conta que está visualizando a ficha,
+  // nunca ao dono armazenado do personagem. Isso evita que uma ficha de outra
+  // pessoa selecione a projeção privada do dono por engano.
+  const accountId = (currentAccountId?.() ?? "local") as AccountId;
   const records = await service.listCreatures(character.campaignId);
   if (!records.ok) return records;
-  // O registro aprovado fica visível ao proponente por reveal do registro. A lista
-  // sincronizada de proposals permanece própria para jogadores; não se consulta
-  // scope=all no cliente para descobrir conteúdo aprovado de outras contas.
+  const sightings = await service.listSightings(character.campaignId, accountId);
+  if (!sightings.ok) return sightings;
+  // O registro aprovado pode chegar por reveal direto ou pela projeção privada
+  // sincronizada do jogador. Nunca se consulta scope=all para descobrir conteúdo
+  // aprovado de outra conta.
   const explicitlyRevealed = records.value
     .filter((record) => record.statBlock && record.reveals.some((reveal) => reveal.accountId === accountId && reveal.fields.includes("statBlock")))
     .map((record) => record.statBlock!);
   const byId = new Map<EntityId, CreatureStatBlock>();
-  for (const definition of explicitlyRevealed) {
+  const addDefinition = (definition: CreatureStatBlock): AppError | undefined => {
     const existing = byId.get(definition.id);
-    if (existing && JSON.stringify(existing) !== JSON.stringify(definition)) {
-      return err(appError.validation("creatureCatalog", `ID de criatura de campanha duplicado: ${definition.id}.`));
+    if (existing && !sameCreatureDefinition(existing, definition)) {
+      return appError.validation("creatureCatalog", `ID de criatura de campanha duplicado: ${definition.id}.`);
     }
     byId.set(definition.id, definition);
+    return undefined;
+  };
+  for (const definition of explicitlyRevealed) {
+    const conflict = addDefinition(definition);
+    if (conflict) return err(conflict);
+  }
+  for (const sighting of sightings.value) {
+    const definition = sighting.revealed.statBlock;
+    if (!definition) continue;
+    const conflict = addDefinition(definition);
+    if (conflict) return err(conflict);
   }
   return ok([...byId.values()]);
 }
@@ -145,7 +178,7 @@ async function resolveCommandContext(
     const campaign = await campaignDefinitions(character, options.creatureService, options.currentAccountId);
     if (!campaign.ok) return campaign;
     for (const definition of campaign.value) {
-      if (definitions.has(definition.id) && JSON.stringify(definitions.get(definition.id)) !== JSON.stringify(definition)) {
+      if (definitions.has(definition.id) && !sameCreatureDefinition(definitions.get(definition.id)!, definition)) {
         return err(appError.validation("creatureCatalog", `A criatura de campanha colide com o catálogo publicado: ${definition.id}.`));
       }
       definitions.set(definition.id, definition);
@@ -207,7 +240,7 @@ export function createWildShapeApplicationService(options: WildShapeApplicationO
       if (!campaign.ok) return campaign;
       const definitions = new Map(composed.value.creatures ?? []);
       for (const definition of campaign.value) {
-        if (definitions.has(definition.id) && JSON.stringify(definitions.get(definition.id)) !== JSON.stringify(definition)) {
+        if (definitions.has(definition.id) && !sameCreatureDefinition(definitions.get(definition.id)!, definition)) {
           return err(appError.validation("creatureCatalog", `A criatura de campanha colide com o catálogo publicado: ${definition.id}.`));
         }
         definitions.set(definition.id, definition);
