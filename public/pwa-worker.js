@@ -1,5 +1,5 @@
 /* RPG Companion PWA worker. Version bump is deliberate and reviewed with the shell. */
-const VERSION = "2026.10.05";
+const VERSION = "2026.12.13";
 const PREFIX = "rpg-companion-pwa";
 const SHELL_CACHE = `${PREFIX}-shell-${VERSION}`;
 // The corpus cache namespace is bumped independently from the shell protocol;
