@@ -5,6 +5,7 @@ import { asEntityId, asUuid, type DefinitionRef, type Uuid } from "@domain/contr
 import { allotmentsOf, castingSourcesOf, type CastingSource } from "./context";
 import { parseEvolutionChoiceId, SUBCLASS_BONUS_CANTRIPS } from "./spell-rules";
 import { CIRCLE_TERRAIN_SPELLS } from "./terrain-spells";
+import { preparedLimitFor } from "./spell-tables";
 import { chosenOptionIds } from "./context";
 import { RACIAL_SPELLS, racialSpellKeys } from "./racial-spells";
 import { composeCharacterRuleContent } from "@domain/character/creation/optional-rules";
@@ -15,6 +16,8 @@ export interface SpellSyncOptions {
   readonly idGenerator?: (purpose: string, index: number) => Uuid;
   /** Na criação, as magias preparadas começam com tudo o que foi escolhido (comportamento original). */
   readonly autoPrepare?: boolean;
+  /** Modificador efetivo usado para limitar o preparo inicial do Mago. */
+  readonly wizardIntelligenceModifier?: number;
 }
 
 function fallbackId(character: Pick<Character, "id">, purpose: string, index: number): Uuid {
@@ -74,7 +77,7 @@ function addSpell(next: Mutable, sourceIndex: number, kind: "known" | "prepared"
     return;
   }
   next.sources[sourceIndex] = { ...source, spellbookRefs: withRef(source.spellbookRefs, spellRef), ...(autoPrepare ? { preparedSpellRefs: withRef(source.preparedSpellRefs, spellRef) } : {}) };
-  if (!next.spellbook.some((entry) => entry.castingSourceId === source.id && sameRef(entry.spellRef, spellRef))) next.spellbook.push({ id: newId("spellbook"), spellRef, castingSourceId: source.id });
+  if (!next.spellbook.some((entry) => entry.castingSourceId === source.id && sameRef(entry.spellRef, spellRef))) next.spellbook.push({ id: newId("spellbook"), spellRef, castingSourceId: source.id, origin: "learned" });
   if (autoPrepare && !next.prepared.some((entry) => entry.castingSourceId === source.id && sameRef(entry.spellRef, spellRef))) next.prepared.push({ castingSourceId: source.id, spellRef, alwaysPrepared: false });
 }
 
@@ -198,7 +201,7 @@ function reconcileWarlockBook(character: Character, pack: RulePack, selections: 
   const sourceId = source.id;
   const ritualSet = new Set(spellbookRefs.map((ref) => `${ref.rulesetId}:${ref.entityId}`));
   next.spellbook = next.spellbook.filter((entry) => entry.castingSourceId !== sourceId || ritualSet.has(`${entry.spellRef.rulesetId}:${entry.spellRef.entityId}`));
-  for (const spellRef of spellbookRefs) if (!next.spellbook.some((entry) => entry.castingSourceId === sourceId && sameRef(entry.spellRef, spellRef))) next.spellbook.push({ id: newId("spellbook"), spellRef, castingSourceId: sourceId });
+  for (const spellRef of spellbookRefs) if (!next.spellbook.some((entry) => entry.castingSourceId === sourceId && sameRef(entry.spellRef, spellRef))) next.spellbook.push({ id: newId("spellbook"), spellRef, castingSourceId: sourceId, origin: "learned" });
 }
 
 /** Magias da raça: fonte própria, com a habilidade da raça, liberadas pelo nível total do personagem. */
@@ -228,6 +231,21 @@ function chosenAbility(source: RaceSpellcastingSource, character: Character, sel
   const selected = choices.find((entry) => entry.choiceId === source.abilityChoiceId)?.selectedIds[0]?.entityId;
   const ability = selected === undefined ? undefined : String(selected) as Ability;
   return ability && source.abilityOptions?.includes(ability) ? ability : undefined;
+}
+
+function limitInitialWizardPreparation(character: Character, next: Mutable, autoPrepare: boolean, wizardModifier?: number): void {
+  if (!autoPrepare) return;
+  const sourceIndex = next.sources.findIndex((source) => String(source.grantingRef.entityId) === "wizard");
+  if (sourceIndex < 0) return;
+  const source = next.sources[sourceIndex];
+  const level = Math.max(0, ...character.classes.filter((entry) => String(entry.classId) === "wizard").map((entry) => entry.level));
+  const modifier = wizardModifier ?? Math.floor(((character.abilityGeneration.baseScores?.int ?? 10) - 10) / 2);
+  const limit = preparedLimitFor("wizard", level, modifier);
+  if (limit === undefined || source.preparedSpellRefs.length <= limit) return;
+  const keep = source.preparedSpellRefs.slice(0, limit);
+  const kept = new Set(keep.map((ref) => `${ref.rulesetId}:${ref.entityId}`));
+  next.sources[sourceIndex] = { ...source, preparedSpellRefs: keep };
+  next.prepared = next.prepared.filter((entry) => entry.castingSourceId !== source.id || kept.has(`${entry.spellRef.rulesetId}:${entry.spellRef.entityId}`));
 }
 
 /** Sources are rebuilt from the raw pack and persisted opt-in, never from a previously composed map. */
@@ -546,6 +564,7 @@ export function syncSpellcasting(character: Character, pack: RulePack, selection
   applyRacialSpells(character, pack, selections, next, options, newId);
   applyRaceDefinitionSpells(character, pack, selections, next, newId);
   applyFeatureSpellChoices(character, pack, selections, next, newId);
+  limitInitialWizardPreparation(character, next, options.autoPrepare === true, options.wizardIntelligenceModifier);
   syncSlots(active, next, newId);
   attachRaceSpellSlots(pack, next);
   attachFeatureSpellSlots(pack, next);

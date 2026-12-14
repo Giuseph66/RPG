@@ -19,6 +19,8 @@ export interface AppModalProps {
   describedById?: string;
   /** Extra class on the dialog surface, for feature-specific skins. */
   className?: string;
+  /** Extra class on the backdrop, for responsive dialog placement. */
+  backdropClassName?: string;
   /** Ocupa a tela inteira no celular (cobre barra e navegação); no desktop fica um diálogo alto. */
   fullScreen?: boolean;
   /** Optional actions rendered immediately before the close control. */
@@ -55,6 +57,7 @@ export function AppModal({
   footer,
   describedById,
   className,
+  backdropClassName,
   fullScreen = false,
   headerActions,
   leadingAction,
@@ -105,7 +108,7 @@ export function AppModal({
   );
 
   return (
-    <div className={[styles.backdrop, fullScreen ? styles.backdropFull : ""].filter(Boolean).join(" ")} onClick={handleBackdropClick}>
+    <div className={[styles.backdrop, fullScreen ? styles.backdropFull : "", backdropClassName ?? ""].filter(Boolean).join(" ")} onClick={handleBackdropClick}>
       {aside ? (
         <div ref={stageRef} className={styles.stage}>
           {dialog}

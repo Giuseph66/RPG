@@ -1,7 +1,7 @@
 import type { AnyDefinition } from "@data/rulepacks/lookup";
 import type { RulePack } from "@domain/contracts/definitions/rulepack";
 import type { EntityType, PackVersion, RulesetId, RulesetRef } from "@domain/contracts/ids";
-import type { SourceRef } from "@domain/contracts/primitives";
+import type { Ability, SourceRef } from "@domain/contracts/primitives";
 import type { CreatureStatBlock, CreatureType } from "@domain/creatures";
 
 export type CompendiumCategoryId = EntityType | "rules" | "combat" | "attributes" | "skills" | "weapons" | "armor" | "rest" | "movement" | "adventure" | "conditions" | "races" | "classes" | "backgrounds" | "spells" | "magia" | "magias" | "truques" | "cantrips" | "regras" | "creature" | "language";
@@ -139,6 +139,15 @@ export interface CompendiumIndexEntry {
   readonly imageSrc?: string;
   /** Nível de desafio como número (1/4 = 0.25), para o filtro de ND. */
   readonly challenge?: number;
+  readonly armorClass?: number;
+  readonly hitPoints?: number;
+  readonly abilityScores?: Readonly<Record<Ability, number>>;
+  /** Metadados de magia estruturada para filtros do compêndio. */
+  readonly spellLevel?: number;
+  readonly spellSchool?: string;
+  readonly spellClasses?: readonly string[];
+  readonly spellRitual?: boolean;
+  readonly spellConcentration?: boolean;
 }
 
 export interface CompendiumDetail extends CompendiumIndexEntry {
@@ -154,6 +163,15 @@ export interface CompendiumFilters {
   readonly creatureTypes?: readonly CreatureType[];
   /** NDs exatos (1/4 = 0.25). */
   readonly challenges?: readonly number[];
+  readonly creatureArmorClass?: { readonly minimum?: number; readonly maximum?: number };
+  readonly creatureHitPoints?: { readonly minimum?: number; readonly maximum?: number };
+  readonly creatureAbilities?: Partial<Readonly<Record<Ability, { readonly minimum?: number; readonly maximum?: number }>>>;
+  /** Filtros de magia; também funcionam em busca genérica quando há magias nos resultados. */
+  readonly spellLevels?: readonly number[];
+  readonly spellSchools?: readonly string[];
+  readonly spellClasses?: readonly string[];
+  readonly spellRitualOnly?: boolean;
+  readonly spellConcentrationOnly?: boolean;
 }
 
 export interface CompendiumSearchResult {

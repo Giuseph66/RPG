@@ -16,6 +16,7 @@ type ClassSpec = {
   saves: ("str" | "dex" | "con" | "int" | "wis" | "cha")[];
   skillCount: number;
   skillOptions: string;
+  skillIds?: readonly string[];
   subclassLevel: number;
   subclasses: string[];
   levels: Record<number, string[]>;
@@ -144,6 +145,17 @@ function multiclassPrerequisites(spec: ClassSpec): ClassDefinition["multiclassPr
 
 function makeClass(spec: ClassSpec): ClassDefinition {
   const src = source(spec.page, spec.pdfPage, "Criação");
+  const skillChoices = {
+    ...choice(`${spec.id}.skills`, "skill-proficiency", spec.skillCount, skillSelector, src),
+    ...(spec.skillIds ? { optionSet: { kind: "explicit" as const, options: spec.skillIds.map(ref) } } : {}),
+  };
+  const initialEquipmentChoices = spec.id === "wizard"
+    ? [
+      choice("wizard.equipment.weapon", "equipment-pack", 1, equipmentSelector, src),
+      choice("wizard.equipment.focus", "equipment-pack", 1, equipmentSelector, src),
+      choice("wizard.equipment.pack", "equipment-pack", 1, equipmentSelector, src),
+    ]
+    : [choice(`${spec.id}.equipment`, "equipment-pack", 1, equipmentSelector, src)];
   return {
     id: asEntityId(spec.id),
     name: spec.name,
@@ -153,17 +165,8 @@ function makeClass(spec: ClassSpec): ClassDefinition {
     primaryAbilities: spec.primaryAbilities,
     initialProficiencies: spec.proficiencies.map(ref),
     savingThrowProficiencies: spec.saves,
-    skillChoices: {
-      ...choice(`${spec.id}.skills`, "skill-proficiency", spec.skillCount, skillSelector, src),
-      optionSet: {
-        kind: "selector",
-        selector: skillSelector,
-      },
-      prerequisites: [],
-    },
-    initialEquipmentChoices: [
-      choice(`${spec.id}.equipment`, "equipment-pack", 1, equipmentSelector, src),
-    ],
+    skillChoices,
+    initialEquipmentChoices,
     progression: progression(spec),
     subclassSelectionLevel: spec.subclassLevel,
     subclassIds: spec.subclasses.map(asEntityId),
@@ -206,7 +209,7 @@ const specs: ClassSpec[] = [
   { id: "sorcerer", name: "Feiticeiro", page: 77, pdfPage: 76, hitDie: 6, primaryAbilities: ["cha"], saves: ["con", "cha"], skillCount: 2, skillOptions: "any", subclassLevel: 1, subclasses: ["draconic-bloodline", "wild-magic"], initialSpellChoices: [choice("sorcerer.cantrips.1", "cantrip", 4, { kind: "any-entity-of-type", entityType: "spell", filterTag: "cantrip" }, source(77, 76, "Truques conhecidos")), choice("sorcerer.spells.1", "spell", 2, { kind: "any-entity-of-type", entityType: "spell" }, source(77, 76, "Magias conhecidas"))], asi: [4, 8, 12, 16, 19], multiclassPrerequisites: [{ ability: "cha", score: 13 }], proficiencies: ["proficiency.dagger", "proficiency.dart", "proficiency.sling", "proficiency.quarterstaff", "proficiency.light-crossbow"], multiclassProficiencies: [], slotProfile: "full", spellcasting: fullSpellcasting("cha", "known", { cantrips: CANTRIPS_KNOWN.sorcerer, spells: SPELLS_KNOWN.sorcerer }), levels: { 1: ["spellcasting", "sorcerous-origin"], 2: ["font-of-magic"], 3: ["metamagic"], 10: ["metamagic"], 17: ["metamagic"], 20: ["sorcerous-restoration"] } },
   { id: "fighter", name: "Guerreiro", page: 83, pdfPage: 82, hitDie: 10, primaryAbilities: ["str", "dex"], saves: ["str", "con"], skillCount: 2, skillOptions: "any", subclassLevel: 3, subclasses: ["champion", "battle-master", "eldritch-knight"], asi: [4, 6, 8, 12, 14, 16, 19], multiclassPrerequisites: [{ ability: "str", score: 13 }, { ability: "dex", score: 13 }], multiclassRequirement: "any", proficiencies: ["proficiency.all-armor", "proficiency.shield", "proficiency.simple-weapons", "proficiency.martial-weapons"], multiclassProficiencies: ["proficiency.light-armor", "proficiency.medium-armor", "proficiency.shield", "proficiency.simple-weapons", "proficiency.martial-weapons"], levels: { 1: ["fighting-style", "second-wind"], 2: ["action-surge"], 3: ["martial-archetype"], 5: ["extra-attack"], 9: ["indomitable"], 11: ["extra-attack"], 13: ["indomitable"], 17: ["action-surge", "indomitable"], 20: ["extra-attack"] } },
   { id: "rogue", name: "Ladino", page: 89, pdfPage: 88, hitDie: 8, primaryAbilities: ["dex"], saves: ["dex", "int"], skillCount: 4, skillOptions: "any", subclassLevel: 3, subclasses: ["thief", "assassin", "arcane-trickster"], asi: [4, 8, 10, 12, 16, 19], multiclassPrerequisites: [{ ability: "dex", score: 13 }], proficiencies: ["proficiency.light-armor", "proficiency.simple-weapons", "proficiency.hand-crossbow", "proficiency.rapier", "proficiency.shortsword", "proficiency.thieves-tools"], multiclassProficiencies: ["proficiency.light-armor", "proficiency.thieves-tools"], levels: { 1: ["expertise", "sneak-attack", "thieves-cant"], 2: ["cunning-action"], 3: ["roguish-archetype"], 5: ["uncanny-dodge"], 6: ["expertise"], 7: ["evasion"], 11: ["reliable-talent"], 14: ["blindsense"], 15: ["slippery-mind"], 18: ["elusive"], 20: ["stroke-of-luck"] } },
-  { id: "wizard", name: "Mago", page: 94, pdfPage: 93, hitDie: 6, primaryAbilities: ["int"], saves: ["int", "wis"], skillCount: 2, skillOptions: "any", subclassLevel: 2, subclasses: ["school-of-abjuration", "school-of-conjuration", "school-of-divination", "school-of-enchantment", "school-of-evocation", "school-of-illusion", "school-of-necromancy", "school-of-transmutation"], initialSpellChoices: [choice("wizard.cantrips.1", "cantrip", 3, { kind: "any-entity-of-type", entityType: "spell", filterTag: "cantrip" }, source(94, 93, "Truques")), choice("wizard.spells.1", "spell", 6, { kind: "any-entity-of-type", entityType: "spell" }, source(94, 93, "Grimório"))], asi: [4, 8, 12, 16, 19], multiclassPrerequisites: [{ ability: "int", score: 13 }], proficiencies: ["proficiency.dagger", "proficiency.dart", "proficiency.sling", "proficiency.quarterstaff", "proficiency.light-crossbow"], multiclassProficiencies: [], slotProfile: "full", spellcasting: fullSpellcasting("int", "spellbook-prepared", { cantrips: CANTRIPS_KNOWN.wizard }), levels: { 1: ["spellcasting", "arcane-recovery"], 2: ["arcane-tradition"], 18: ["spell-mastery"], 20: ["signature-spells"] } },
+  { id: "wizard", name: "Mago", page: 94, pdfPage: 93, hitDie: 6, primaryAbilities: ["int"], saves: ["int", "wis"], skillCount: 2, skillOptions: "explicit", skillIds: ["arcana", "history", "insight", "investigation", "medicine", "religion"], subclassLevel: 2, subclasses: ["school-of-abjuration", "school-of-conjuration", "school-of-divination", "school-of-enchantment", "school-of-evocation", "school-of-illusion", "school-of-necromancy", "school-of-transmutation"], initialSpellChoices: [choice("wizard.cantrips.1", "cantrip", 3, { kind: "any-entity-of-type", entityType: "spell", filterTag: "cantrip" }, source(94, 93, "Truques")), choice("wizard.spells.1", "spell", 6, { kind: "any-entity-of-type", entityType: "spell" }, source(94, 93, "Grimório"))], asi: [4, 8, 12, 16, 19], multiclassPrerequisites: [{ ability: "int", score: 13 }], proficiencies: ["proficiency.dagger", "proficiency.dart", "proficiency.sling", "proficiency.quarterstaff", "proficiency.light-crossbow"], multiclassProficiencies: [], slotProfile: "full", spellcasting: fullSpellcasting("int", "spellbook-prepared", { cantrips: CANTRIPS_KNOWN.wizard }), levels: { 1: ["spellcasting", "arcane-recovery"], 2: ["arcane-tradition"], 18: ["spell-mastery"], 20: ["signature-spells"] } },
   { id: "monk", name: "Monge", page: 102, pdfPage: 101, hitDie: 8, primaryAbilities: ["dex", "wis"], saves: ["str", "dex"], skillCount: 2, skillOptions: "any", subclassLevel: 3, subclasses: ["way-of-the-open-hand", "way-of-shadow", "way-of-the-four-elements"], asi: [4, 8, 12, 16, 19], multiclassPrerequisites: [{ ability: "dex", score: 13 }, { ability: "wis", score: 13 }], proficiencies: ["proficiency.simple-weapons", "proficiency.shortsword"], multiclassProficiencies: ["proficiency.simple-weapons", "proficiency.shortsword"], levels: { 1: ["unarmored-defense", "martial-arts"], 2: ["ki", "unarmored-movement"], 3: ["monastic-tradition", "deflect-missiles"], 4: ["slow-fall"], 5: ["extra-attack", "stunning-strike"], 6: ["ki-empowered-strikes"], 7: ["evasion", "stillness-of-mind"], 10: ["purity-of-body"], 13: ["tongue-of-sun-and-moon"], 14: ["diamond-soul"], 15: ["timeless-body"], 18: ["empty-body"], 20: ["perfect-self"] } },
   { id: "paladin", name: "Paladino", page: 108, pdfPage: 107, hitDie: 10, primaryAbilities: ["str", "cha"], saves: ["wis", "cha"], skillCount: 2, skillOptions: "any", subclassLevel: 3, subclasses: ["oath-of-devotion", "oath-of-the-ancients", "oath-of-vengeance"], asi: [4, 8, 12, 16, 19], multiclassPrerequisites: [{ ability: "str", score: 13 }, { ability: "cha", score: 13 }], proficiencies: ["proficiency.all-armor", "proficiency.shield", "proficiency.simple-weapons", "proficiency.martial-weapons"], multiclassProficiencies: ["proficiency.light-armor", "proficiency.medium-armor", "proficiency.shield", "proficiency.simple-weapons", "proficiency.martial-weapons"], slotProfile: "half", spellcasting: halfSpellcasting("cha"), levels: { 1: ["divine-sense", "lay-on-hands"], 2: ["fighting-style", "divine-smite", "spellcasting"], 3: ["divine-health", "sacred-oath"], 5: ["extra-attack"], 6: ["aura-of-protection"], 10: ["aura-of-courage"], 11: ["improved-divine-smite"], 14: ["cleansing-touch"], 18: ["aura-range-improvement"] } },
   { id: "ranger", name: "Patrulheiro", page: 115, pdfPage: 114, hitDie: 10, primaryAbilities: ["dex", "wis"], saves: ["str", "dex"], skillCount: 3, skillOptions: "any", subclassLevel: 3, subclasses: ["beast-conclave", "hunter-conclave", "deep-stalker-conclave"], asi: [4, 8, 12, 16, 19], multiclassPrerequisites: [{ ability: "dex", score: 13 }, { ability: "wis", score: 13 }], proficiencies: ["proficiency.light-armor", "proficiency.medium-armor", "proficiency.shield", "proficiency.simple-weapons", "proficiency.martial-weapons"], multiclassProficiencies: ["proficiency.light-armor", "proficiency.medium-armor", "proficiency.shield", "proficiency.simple-weapons", "proficiency.martial-weapons"], slotProfile: "half", spellcasting: halfSpellcasting("wis", "known", SPELLS_KNOWN.ranger), levels: { 1: ["favored-enemy", "natural-explorer"], 2: ["fighting-style", "spellcasting"], 3: ["primeval-awareness", "ranger-conclave"], 5: ["extra-attack"], 6: ["favored-enemy-greater"], 8: ["land-stride"], 10: ["hide-in-plain-sight"], 14: ["vanish"], 18: ["feral-senses"], 20: ["foe-slayer"] } },

@@ -8,7 +8,7 @@ import { deriveCharacter } from "@domain/rules/derived";
 import { asCreationCatalog, type CreationCatalogInput, type CreationCatalog, type CreationIssue, type MaterializeOptions, type MaterializedCharacter } from "./model";
 import { validateCharacterCreation } from "./validate";
 import { syncSpellcasting } from "@domain/character/evolution/spell-state";
-import { defaultBaseScore } from "./limits";
+import { creationAbilityScore, defaultBaseScore } from "./limits";
 import { composeOptionalRuleContent } from "./optional-rules";
 
 function fallbackId(purpose: string, index: number): Uuid {
@@ -37,6 +37,9 @@ function initialEquipment(
   const refs: { readonly equipmentRef: DefinitionRef; readonly quantity: number }[] = [];
   const background = draft.partial.backgroundRef && pack.backgrounds.get(draft.partial.backgroundRef.entityId);
   for (const grant of background?.equipment ?? []) refs.push(grant);
+  // O grimório é parte da identidade material do Mago, não uma escolha opcional:
+  // a tabela de classe o concede sempre no 1º nível.
+  if (draft.partial.classes?.[0]?.classId === "wizard") refs.push({ equipmentRef: { rulesetId: pack.manifest.id, entityId: "spellbook" as DefinitionRef["entityId"] }, quantity: 1 });
   let index = 0;
   for (const selectedRef of selected) {
     const bundle = catalog.equipmentBundles?.find((candidate) => candidate.id === selectedRef.entityId);
@@ -97,7 +100,8 @@ export function materializeCharacter(input: CreationCatalogInput, draft: Charact
     castingSources: [], spellSlots: [], spellbookEntries: [], preparedSelections: [], manualAdjustments: [],
   };
   const context = options.context ?? { gameTime: { day: 0, hour: 0, minute: 0 }, availableActions: [], tablePolicies: [] };
-  const character = syncSpellcasting(base, rawPack, partial.choices ?? [], { autoPrepare: true, ...(options.idGenerator ? { idGenerator: options.idGenerator } : {}) });
+  const intelligenceModifier = Math.floor((creationAbilityScore(pack, partial, "int") - 10) / 2);
+  const character = syncSpellcasting(base, rawPack, partial.choices ?? [], { autoPrepare: true, wizardIntelligenceModifier: intelligenceModifier, ...(options.idGenerator ? { idGenerator: options.idGenerator } : {}) });
   const derived = deriveCharacter(character, rawPack, context);
   if (!derived.ok) return err([{ code: derived.error.code === "unresolved-rule" ? "unresolved-source" : "invalid-reference", field: "derived", message: derived.error.message }]);
   return ok({ character: { ...character, hp: { current: derived.value.hitPointsMax.value, temp: 0 } }, derived: derived.value });

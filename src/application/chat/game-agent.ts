@@ -69,7 +69,7 @@ function passage(content: string, query: string): string {
 const prop = (description: string) => ({ type: "string", description });
 const tool = (name: string, description: string, properties: Record<string, unknown> = {}, required: string[] = []): ChatToolDefinition => ({ type: "function", function: { name, description, parameters: { type: "object", properties, required, additionalProperties: false } } });
 export const READ_TOOLS = [
-  tool("search_creatures", "Filtra, ordena e compara as criaturas do livro, do catálogo ampliado (importadas; 'criaturas ampliadas') e as da campanha que esta pessoa pode ver (bestas, monstros, NPCs, elenco) em UMA chamada. Use sempre para criatura, animal, besta ou monstro: maior/menor PV, CA, furtividade, velocidade, por ND ou tipo. Nunca procure criaturas nome a nome. topPerChallenge devolve a melhor de cada ND segundo sortBy. Com query e detail devolve a ficha completa (até 3).", { query: prop("Parte do nome, só quando o usuário citou uma criatura"), origin: { type: "string", enum: ["all", "book", "expanded", "campaign"], description: "expanded = só o catálogo ampliado; campaign = só o elenco da campanha" }, type: { type: "string", enum: [...CREATURE_TYPES], description: "beast = besta/animal" }, size: { type: "string", enum: [...CREATURE_SIZES] }, minChallenge: { type: "number", description: "ND mínimo; 1/4 = 0.25" }, maxChallenge: { type: "number" }, minHitPoints: { type: "number" }, sortBy: { type: "string", enum: [...CREATURE_SORTS], description: "hitPoints = PV/vida; stealth = furtividade; challengeRating = ND" }, order: { type: "string", enum: ["desc", "asc"] }, topPerChallenge: { type: "boolean" }, includeSwarms: { type: "boolean", description: "false exclui enxames" }, limit: { type: "integer", minimum: 1, maximum: 30 }, detail: { type: "boolean" } }),
+  tool("search_creatures", "Filtra, ordena e compara as criaturas do livro, do catálogo ampliado (importadas; 'criaturas ampliadas') e as da campanha que esta pessoa pode ver (bestas, monstros, NPCs, elenco) em UMA chamada. Combine limites de CA/PV, ND, Força, Destreza, Constituição, Inteligência, Sabedoria, Carisma e deslocamentos, incluindo escavação e pairado. Filtre ações por texto ou categoria. Use sempre para criatura, animal, besta ou monstro: maior/menor PV, CA, furtividade, velocidade, por ND ou tipo. Nunca procure criaturas nome a nome. topPerChallenge devolve a melhor de cada ND segundo sortBy. Com query e detail devolve a ficha completa (até 3). Valores de deslocamento são centímetros (900 = 9 m). Se o catálogo ampliado não tiver o campo indexado, informe a limitação e não conte a criatura como correspondente.", { query: prop("Parte do nome, só quando o usuário citou uma criatura"), origin: { type: "string", enum: ["all", "book", "expanded", "campaign"], description: "expanded = só o catálogo ampliado; campaign = só o elenco da campanha" }, type: { type: "string", enum: [...CREATURE_TYPES], description: "beast = besta/animal" }, size: { type: "string", enum: [...CREATURE_SIZES] }, minChallenge: { type: "number", description: "ND mínimo; 1/4 = 0.25" }, maxChallenge: { type: "number", description: "ND máximo; 1/4 = 0.25" }, minHitPoints: { type: "number", description: "PV mínimo" }, maxHitPoints: { type: "number", description: "PV máximo" }, minArmorClass: { type: "number", description: "CA mínima" }, maxArmorClass: { type: "number", description: "CA máxima" }, minStrength: { type: "number", description: "Força mínima" }, maxStrength: { type: "number", description: "Força máxima" }, minDexterity: { type: "number", description: "Destreza mínima" }, maxDexterity: { type: "number", description: "Destreza máxima" }, minConstitution: { type: "number", description: "Constituição mínima" }, maxConstitution: { type: "number", description: "Constituição máxima" }, minIntelligence: { type: "number", description: "Inteligência mínima" }, maxIntelligence: { type: "number", description: "Inteligência máxima" }, minWisdom: { type: "number", description: "Sabedoria mínima" }, maxWisdom: { type: "number", description: "Sabedoria máxima" }, minCharisma: { type: "number", description: "Carisma mínima" }, maxCharisma: { type: "number", description: "Carisma máxima" }, minWalkSpeed: { type: "number", description: "Deslocamento de caminhada mínimo, em centímetros" }, maxWalkSpeed: { type: "number", description: "Deslocamento de caminhada máximo, em centímetros" }, minFlySpeed: { type: "number", description: "Deslocamento de voo mínimo, em centímetros" }, maxFlySpeed: { type: "number", description: "Deslocamento de voo máximo, em centímetros" }, minSwimSpeed: { type: "number", description: "Deslocamento de natação mínimo, em centímetros" }, maxSwimSpeed: { type: "number", description: "Deslocamento de natação máximo, em centímetros" }, minClimbSpeed: { type: "number", description: "Deslocamento de escalada mínimo, em centímetros" }, maxClimbSpeed: { type: "number", description: "Deslocamento de escalada máximo, em centímetros" }, minBurrowSpeed: { type: "number", description: "Deslocamento de escavação mínimo, em centímetros" }, maxBurrowSpeed: { type: "number", description: "Deslocamento de escavação máximo, em centímetros" }, hover: { type: "boolean", description: "true = possui pairado; false = não possui pairado" }, actionQuery: prop("Termos do nome ou descrição de uma ação"), actionKind: { type: "string", enum: ["trait", "action", "bonusAction", "reaction", "legendaryAction", "lairAction", "regionalEffect"], description: "Categoria da ação ou traço" }, sortBy: { type: "string", enum: [...CREATURE_SORTS], description: "hitPoints = PV/vida; armorClass = CA; challengeRating = ND; walkSpeed/flySpeed/swimSpeed/climbSpeed/burrowSpeed = deslocamentos; str/dex/con/int/wis/cha = atributos; stealth e outras perícias também" }, order: { type: "string", enum: ["desc", "asc"] }, topPerChallenge: { type: "boolean" }, includeSwarms: { type: "boolean", description: "false exclui enxames" }, limit: { type: "integer", minimum: 1, maximum: 30 }, detail: { type: "boolean" } }),
   tool("search_spells", "Filtra e lista magias do livro em UMA chamada por círculo, classe, escola, concentração ou ritual. detail devolve a descrição completa (até 3 resultados).", { query: prop("Parte do nome ou da descrição"), level: { type: "integer", minimum: 0, maximum: 9, description: "0 = truque" }, minLevel: { type: "integer", minimum: 0 }, maxLevel: { type: "integer", maximum: 9 }, class: { type: "string", enum: [...SPELL_CLASSES] }, school: prop("Escola em português"), concentration: { type: "boolean" }, ritual: { type: "boolean" }, limit: { type: "integer", minimum: 1, maximum: 30 }, detail: { type: "boolean" } }),
   tool("search_rules", "Busca textos de regras, itens, talentos e classes no livro/compêndio. Envie todos os termos de uma vez em queries (até 5). Para listas ou comparações use search_creatures ou search_spells. Retorna fontes reais.", { queries: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 5, description: "Termos curtos, em português" }, category: { type: "string", enum: COMPENDIUM_CATEGORIES.map((item) => item.id) } }, ["queries"]),
   tool("read_sheet", "Consulta a ficha selecionada, cálculos do motor, recursos, equipamentos e magias. section limita o contexto.", { section: { type: "string", enum: ["all", "identity", "abilities", "combat", "inventory", "spells", "resources"] } }),
@@ -198,7 +198,8 @@ export function createGameChatAgent(d: Dependencies): ChatAgent {
     if (input.origin === "book" || input.origin === "campaign") return none;
     const query = typeof input.query === "string" ? input.query.trim() : "";
     const sort = typeof input.sortBy === "string" ? input.sortBy : query ? "name" : "challengeRating";
-    if (sort !== "name" && sort !== "challengeRating" && sort !== "hitPoints" && sort !== "armorClass") return { ...none, notice: `\nO catálogo ampliado não ordena por ${sort}: a resposta não o considera; diga isso.` };
+    const expandedSorts = ["name", "challengeRating", "hitPoints", "armorClass", "walkSpeed", "flySpeed", "swimSpeed", "climbSpeed", "burrowSpeed", "str", "dex", "con", "int", "wis", "cha"];
+    if (!expandedSorts.includes(sort)) return { ...none, notice: `\nO catálogo ampliado não ordena por ${sort}: a resposta não o considera; diga isso.` };
     expanded ??= d.expandedCatalog!();
     const filters: CreatureSearchFilters = {
       source: "expanded", includeReferences: false, limit: 60, ...(query ? { query } : {}),
@@ -207,20 +208,44 @@ export function createGameChatAgent(d: Dependencies): ChatAgent {
       ...(typeof input.minChallenge === "number" ? { minChallenge: input.minChallenge } : {}),
       ...(typeof input.maxChallenge === "number" ? { maxChallenge: input.maxChallenge } : {}),
       ...(typeof input.minHitPoints === "number" ? { minHitPoints: input.minHitPoints } : {}),
+      ...(typeof input.maxHitPoints === "number" ? { maxHitPoints: input.maxHitPoints } : {}),
+      ...(typeof input.minArmorClass === "number" ? { minArmorClass: input.minArmorClass } : {}),
+      ...(typeof input.maxArmorClass === "number" ? { maxArmorClass: input.maxArmorClass } : {}),
+      ...(typeof input.minStrength === "number" ? { minStrength: input.minStrength } : {}),
+      ...(typeof input.maxStrength === "number" ? { maxStrength: input.maxStrength } : {}),
+      ...(typeof input.minDexterity === "number" ? { minDexterity: input.minDexterity } : {}),
+      ...(typeof input.maxDexterity === "number" ? { maxDexterity: input.maxDexterity } : {}),
+      ...(typeof input.minConstitution === "number" ? { minConstitution: input.minConstitution } : {}),
+      ...(typeof input.maxConstitution === "number" ? { maxConstitution: input.maxConstitution } : {}),
+      ...(typeof input.minIntelligence === "number" ? { minIntelligence: input.minIntelligence } : {}),
+      ...(typeof input.maxIntelligence === "number" ? { maxIntelligence: input.maxIntelligence } : {}),
+      ...(typeof input.minWisdom === "number" ? { minWisdom: input.minWisdom } : {}),
+      ...(typeof input.maxWisdom === "number" ? { maxWisdom: input.maxWisdom } : {}),
+      ...(typeof input.minCharisma === "number" ? { minCharisma: input.minCharisma } : {}),
+      ...(typeof input.maxCharisma === "number" ? { maxCharisma: input.maxCharisma } : {}),
+      ...(typeof input.minWalkSpeed === "number" ? { minWalkSpeed: input.minWalkSpeed } : {}),
+      ...(typeof input.maxWalkSpeed === "number" ? { maxWalkSpeed: input.maxWalkSpeed } : {}),
+      ...(typeof input.minFlySpeed === "number" ? { minFlySpeed: input.minFlySpeed } : {}),
+      ...(typeof input.maxFlySpeed === "number" ? { maxFlySpeed: input.maxFlySpeed } : {}),
+      ...(typeof input.minSwimSpeed === "number" ? { minSwimSpeed: input.minSwimSpeed } : {}),
+      ...(typeof input.maxSwimSpeed === "number" ? { maxSwimSpeed: input.maxSwimSpeed } : {}),
+      ...(typeof input.minClimbSpeed === "number" ? { minClimbSpeed: input.minClimbSpeed } : {}),
+      ...(typeof input.maxClimbSpeed === "number" ? { maxClimbSpeed: input.maxClimbSpeed } : {}),
+      ...(typeof input.minBurrowSpeed === "number" ? { minBurrowSpeed: input.minBurrowSpeed } : {}),
+      ...(typeof input.maxBurrowSpeed === "number" ? { maxBurrowSpeed: input.maxBurrowSpeed } : {}),
+      ...(typeof input.hover === "boolean" ? { hover: input.hover } : {}),
+      ...(typeof input.actionQuery === "string" && input.actionQuery.trim() ? { actionQuery: input.actionQuery } : {}),
+      ...(typeof input.actionKind === "string" ? { actionKind: input.actionKind as CreatureSearchFilters["actionKind"] } : {}),
       ...(input.includeSwarms === false ? { includeSwarms: false } : {}),
       // Name searches keep the catalog's relevance order, so the exact match is never cut by the alphabet.
-      ...(sort === "name" ? (query ? {} : { order: "name" }) : { sortBy: sort, descending: input.order !== "asc", ...(input.topPerChallenge === true ? { perChallenge: 3, limit: 200 } : {}) }),
+      ...(sort === "name" ? (query ? {} : { order: "name" }) : { sortBy: sort as CreatureSearchFilters["sortBy"], descending: input.order !== "asc", ...(input.topPerChallenge === true ? { perChallenge: 3, limit: 200 } : {}) }),
     };
-    const found = await expanded.search(filters);
-    if (!found.ok) throw new Error(found.error.message);
-    let total = found.value.total;
-    if (filters.perChallenge) {
-      const { perChallenge: _perChallenge, ...every } = filters;
-      const all = await expanded.search({ ...every, limit: 1 });
-      if (all.ok) total = all.value.total;
-    }
+    const first = await expanded.search(filters);
+    if (!first.ok) throw new Error(first.error.message);
+    const foundEntries = [...first.value.entries];
+    const total = first.value.total;
     const detailed = input.detail === true && total <= 3;
-    const entries = await Promise.all(found.value.entries.map(async (entry) => {
+    const entries = await Promise.all(foundEntries.map(async (entry) => {
       const block = detailed ? await expanded!.getById(entry.id) : undefined;
       return expandedCreature(entry, block?.ok ? block.value : undefined);
     }));

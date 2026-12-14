@@ -10,6 +10,11 @@ import { composeOptionalRuleContent } from "./optional-rules";
 
 const standardArray = [8, 10, 12, 13, 14, 15];
 const skills = new Set(["athletics", "acrobatics", "sleight-of-hand", "stealth", "arcana", "history", "investigation", "nature", "religion", "animal-handling", "insight", "medicine", "perception", "survival", "performance", "deception", "intimidation", "persuasion"]);
+const wizardEquipmentOptions: Readonly<Record<string, ReadonlySet<string>>> = {
+  "wizard.equipment.weapon": new Set(["quarterstaff", "dagger"]),
+  "wizard.equipment.focus": new Set(["component-pouch", "arcane-focus-rod", "arcane-focus-staff", "arcane-focus-crystal", "arcane-focus-orb", "arcane-focus-wand"]),
+  "wizard.equipment.pack": new Set(["scholar-pack", "explorer-pack"]),
+};
 const abilityIds = new Set(ABILITIES);
 
 const issue = (code: CreationIssue["code"], field: string, message: string, sourceRefs?: CreationIssue["sourceRefs"]): CreationIssue => ({ code, field, message, ...(sourceRefs?.length ? { sourceRefs } : {}) });
@@ -42,6 +47,11 @@ function validateChoice(
   for (const selected of selection.selectedIds) {
     if (!local(selected, pack)) { issues.push(issue("invalid-reference", field, `A opção "${selected.entityId}" aponta para outro ruleset.`)); continue; }
     const key = String(selected.entityId);
+    const wizardAllowed = wizardEquipmentOptions[choice.id];
+    if (wizardAllowed && !wizardAllowed.has(key)) {
+      issues.push(issue("invalid-choice", field, `Equipamento "${key}" não pertence à escolha "${choice.id}".`, choice.sourceRefs));
+      continue;
+    }
     if (seen.has(key)) issues.push(issue("duplicate-choice", field, `A opção "${key}" foi escolhida mais de uma vez.`));
     seen.add(key);
     if (choice.optionSet.kind === "explicit" && !choice.optionSet.options.some((option) => refKey(option) === refKey(selected))) {

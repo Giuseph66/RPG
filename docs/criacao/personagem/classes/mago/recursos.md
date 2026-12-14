@@ -6,6 +6,8 @@ Ao terminar curto: recuperar slots gastos de níveis≤5 com soma≤ceil(nível 
 
 Recuperação: Uma vez por dia; dia de jogo, não relógio do dispositivo.
 
+Na ficha, confirme o descanso curto e marque os espaços gastos que serão recuperados. O orçamento soma os círculos dos espaços escolhidos e vale 1, 1 e 2 nos níveis de Mago 1, 2 e 3. O registro consome o uso de Recuperação Arcana ao restaurar os espaços. A ficha repõe o uso no descanso longo.
+
 Livro do Jogador fornecido, cap. 3 — Classes, p. impressa 97, PDF 96 (numeração iniciada em 1).
 
 ## `wizard.spellbook` — Grimório (nível 1)

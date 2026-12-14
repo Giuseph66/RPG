@@ -112,7 +112,7 @@ export const PHB_PTBR_LOCAL_2017_MANIFEST: RulePackManifest = {
   checksums: {
     race: "ac43b3c6",
     subrace: "5c9dc84a",
-    class: "b23a2e99",
+    class: "e1db874d",
     subclass: "fdab0a2a",
     background: "80d1be8a",
     feat: "728c508b",

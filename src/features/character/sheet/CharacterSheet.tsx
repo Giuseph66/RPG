@@ -45,7 +45,13 @@ import { RangerCompanion } from "./RangerCompanion";
 import type { Ability, Skill } from "@domain/contracts/primitives";
 import type { Character, ConditionInstance } from "@domain/contracts/character";
 import type { Explanation } from "@domain/contracts/derived";
-import { asUuid, type EntityType } from "@domain/contracts/ids";
+import { asEntityId, asUuid, type EntityType } from "@domain/contracts/ids";
+import type { AppError, Result } from "@domain/contracts/errors";
+import { ArcaneRecoveryControl } from "./ArcaneRecoveryControl";
+import { WizardBookManagerModal, WizardGrimoire } from "./WizardBook";
+import wizardStyles from "./wizard-book.module.css";
+import { CantripFormulaControl } from "./CantripFormulaControl";
+import { hasWizardlyQuill, restoreArcaneRecovery, specialistSchool, swapWizardCantrip, summarizeWizardBook, updateWizardBook, wizardSourceOf, type ArcaneRecoveryRequest, type WizardBookOperationKind } from "./wizard-book-adapter";
 
 import {
   ABILITY_LABELS,
@@ -207,6 +213,13 @@ function newConditionId(): ConditionInstance["id"] {
   return asUuid(typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `00000000-0000-4000-8000-${Date.now().toString(16).padStart(12, "0").slice(-12)}`);
 }
 
+const WIZARD_OPERATION_DONE: Readonly<Record<WizardBookOperationKind, string>> = {
+  learn: "Magia aprendida e registrada no grimório.",
+  copy: "Magia copiada para o grimório. Tempo e ouro da cópia ficam com o mestre; nada foi debitado.",
+  prepare: "Magia preparada.",
+  unprepare: "Preparação removida; a magia segue no grimório.",
+};
+
 export function CharacterSheet({ character: storedCharacter, effectiveCharacter, wildShape, derived, service, status = "clean", error, initialView = "quick", onViewChange, onRoll, onDraftChange, resolveName, equipmentInfo, spellOptions, spellInfo, onLevelUp, conditionOptions, traitRows, portrait }: CharacterSheetProps) {
   const character = effectiveCharacter ?? storedCharacter;
   const rule = useRuleHint();
@@ -216,6 +229,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
   const [skillsExpanded, setSkillsExpanded] = useState(false);
   const [inventoryExpanded, setInventoryExpanded] = useState(false);
   const [managingSpells, setManagingSpells] = useState(false);
+  const [managedSourceId, setManagedSourceId] = useState<string>();
   const [viewingPortrait, setViewingPortrait] = useState(false);
   const [hpAmount, setHpAmount] = useState("");
   const [conditionToAdd, setConditionToAdd] = useState("");
@@ -279,6 +293,20 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
     }, true);
     if (!result.ok) return result.error.message;
     return outcome?.message ?? "Nada foi alterado.";
+  };
+
+  // Grimório e Recuperação Arcana: sempre sobre a ficha gravada mais recente (como a Feitiçaria), nunca sobre o rascunho.
+  // A regra recusa se o estado mudou desde a renderização; nada é sobrescrito.
+  const applyCharacterTransform = (transform: (current: Character) => Result<Character, AppError>, success: string): string => {
+    if (!service) return "Ficha sem serviço de gravação.";
+    let failure: string | undefined;
+    const result = service.update((current) => {
+      const outcome = transform(current);
+      if (!outcome.ok) { failure = outcome.error.message; return current; }
+      return outcome.value;
+    }, true);
+    if (!result.ok) return result.error.message;
+    return failure ?? success;
   };
 
   const setSheetView = (next: CharacterSheetView) => {
@@ -382,9 +410,12 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
   const spellById = new Map((spellOptions ?? []).map((option) => [String(option.ref.entityId), option]));
   // A gestão de magias é só das fontes de classe (ou de subclasse de terço); fontes raciais são fixas.
   const isClassSource = (entry: (typeof castingSources)[number]): boolean => character.classes.some((owned) => String(owned.classId) === String(entry.grantingRef.entityId) || (owned.subclassId !== undefined && String(owned.subclassId) === String(entry.grantingRef.entityId)));
-  const source = castingSources.find(isClassSource);
+  const classSources = castingSources.filter(isClassSource);
+  // Multiclasse: o jogador escolhe qual fonte "Gerenciar" abre (ex.: Mago ao lado de outra conjuradora).
+  const source = classSources.find((entry) => entry.id === managedSourceId) ?? classSources[0];
   const sourceClassId = source ? String(source.grantingRef.entityId) : undefined;
-  const spellEntries = castingSources.flatMap((entry) => [...new Map([...entry.knownSpellRefs, ...entry.preparedSpellRefs, ...entry.spellbookRefs].map((ref) => [String(ref.entityId), ref])).values()].map((ref) => ({
+  // O grimório do Mago aparece na seção própria; só o que ele conhece/preparou entra nas colunas, para o contador não misturar livro e preparo.
+  const spellEntries = castingSources.flatMap((entry) => [...new Map((String(entry.grantingRef.entityId) === "wizard" && isClassSource(entry) ? [...entry.knownSpellRefs, ...entry.preparedSpellRefs] : [...entry.knownSpellRefs, ...entry.preparedSpellRefs, ...entry.spellbookRefs]).map((ref) => [String(ref.entityId), ref])).values()].map((ref) => ({
     castingSourceId: entry.id,
     ref,
     ability: entry.ability,
@@ -419,13 +450,28 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
       ? { ...source, knownSpellRefs: [...cantrips, ...leveled], preparedSpellRefs: [] }
       : { ...source, knownSpellRefs: cantrips, preparedSpellRefs: leveled };
     updatePatch({
-      castingSources: [nextSource, ...castingSources.slice(1)],
+      // Substitui a fonte gerenciada pelo id: em multiclasse ela nem sempre é a primeira.
+      castingSources: castingSources.map((entry) => (entry.id === source.id ? nextSource : entry)),
       preparedSelections: [
         ...preparedSelections.filter((selection) => selection.castingSourceId !== source.id || selection.alwaysPrepared),
         ...(knownCaster ? [] : leveled.map((spellRef) => ({ castingSourceId: source.id, spellRef, alwaysPrepared: false }))),
       ],
     });
   };
+
+  // Grimório do Mago: visão sobre a ficha exibida (com rascunho), operações sobre a gravada.
+  const wizardSource = wizardSourceOf({ castingSources });
+  const wizardOptions = (spellOptions ?? []).filter((option) => option.classes?.includes("wizard"));
+  const wizardIntModifier = wizardSource ? abilityMap.get(wizardSource.ability)?.modifier.value : undefined;
+  const wizardSummary = wizardSource ? summarizeWizardBook({ ...character, castingSources, preparedSelections }, (id) => { const option = spellById.get(id); return option ? { level: option.level, ritual: option.ritual } : undefined; }, wizardIntModifier) : undefined;
+  const newUuid = () => newConditionId();
+  const operateWizardBook = (spellId: string, kind: WizardBookOperationKind): string => {
+    const option = spellById.get(spellId);
+    const spell = { id: asEntityId(spellId), classes: (option?.classes ?? []).map((id) => asEntityId(id)), level: option?.level ?? 1 };
+    return applyCharacterTransform((current) => updateWizardBook(current, spell, kind, newUuid, wizardIntModifier, (id) => spellById.get(String(id))?.level), WIZARD_OPERATION_DONE[kind]);
+  };
+  const swapCantrip = (request: { readonly longRestConfirmed: boolean; readonly oldSpellId: string; readonly newSpellId: string }): string => applyCharacterTransform((current) => swapWizardCantrip(current, { ...request, lookup: (id) => { const option = spellById.get(id); return option ? { level: option.level, classes: option.classes ?? [] } : undefined; } }), "Truque trocado (Formulação de Truques).");
+  const restoreArcane = (request: ArcaneRecoveryRequest): string => applyCharacterTransform((current) => restoreArcaneRecovery(current, request), "Recuperação Arcana usada: espaços restaurados.");
 
   const addCondition = () => {
     const option = conditionOptions?.find((entry) => String(entry.ref.entityId) === conditionToAdd);
@@ -502,7 +548,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
           </div>
         </div>
       </header>
-      {wildShape ? <WildShapePanel character={storedCharacter ?? character} eligibleBeasts={wildShape.eligibleBeasts} catalogError={wildShape.catalogError} bookBeasts={wildShape.bookBeasts} supplementBeasts={wildShape.supplementBeasts} searchExpandedBeasts={wildShape.searchExpandedBeasts} maxChallenge={wildShape.maxChallenge} loadBeast={wildShape.loadBeast} onSaveSightings={wildShape.onSaveSightings} actionBudget={wildShape.actionBudget} onEnter={wildShape.onEnter} onExit={wildShape.onExit} onAdvanceTime={wildShape.onAdvanceTime} /> : null}
+      {wildShape ? <div id="forma-selvagem"><WildShapePanel character={storedCharacter ?? character} eligibleBeasts={wildShape.eligibleBeasts} catalogError={wildShape.catalogError} bookBeasts={wildShape.bookBeasts} supplementBeasts={wildShape.supplementBeasts} searchExpandedBeasts={wildShape.searchExpandedBeasts} maxChallenge={wildShape.maxChallenge} loadBeast={wildShape.loadBeast} onSaveSightings={wildShape.onSaveSightings} actionBudget={wildShape.actionBudget} onEnter={wildShape.onEnter} onExit={wildShape.onExit} onAdvanceTime={wildShape.onAdvanceTime} /></div> : null}
       {message ? <InlineStatus tone={message.includes("não") || message.includes("Não") ? "error" : "info"}>{message}</InlineStatus> : null}
       {staleDerived ? <InlineStatus tone="warning">Os valores derivados pertencem a outra revisão; atualize a ficha antes de rolar.</InlineStatus> : null}
       {hp.current === 0 ? <InlineStatus tone="error" assertive>PV zerados: resolva o estado de morte antes da próxima ação.</InlineStatus> : null}
@@ -558,6 +604,14 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
           </Panel>
         ) : null}
         <Panel heading="Magias" headingLevel={2} className={styles.spellPanel} hint={rule({ category: "rules", title: "Conjurando Uma Magia" })} action={spellOptions && source && canEdit ? <PanelLink label="Gerenciar" onClick={() => setManagingSpells(true)} /> : undefined}>
+          {classSources.length > 1 && canEdit ? (
+            <label className={wizardStyles.sourcePicker}>
+              <span>Gerenciar magias de</span>
+              <select value={source?.id ?? ""} onChange={(event) => setManagedSourceId(event.currentTarget.value)}>
+                {classSources.map((entry) => <option key={entry.id} value={entry.id}>{name("class", entry.grantingRef)}</option>)}
+              </select>
+            </label>
+          ) : null}
           {source && slotGroups.length > 0 ? (
             <ul className={styles.slotList} aria-label="Espaços de magia">
               {slotGroups.map((group) => (
@@ -597,6 +651,9 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
               ))}
             </div>
           )}
+          {wizardSummary ? <WizardGrimoire summary={wizardSummary} options={spellById} spellInfo={spellInfo} /> : null}
+          {wizardSummary ? <div id="recuperacao-arcana"><ArcaneRecoveryControl character={character} capacity={derived?.resourceCapacities.find((item) => String(item.definitionRef.entityId) === "wizard.arcane-recovery")?.capacity.value} canEdit={canEdit && !transformation} onRestore={restoreArcane} /></div> : null}
+          {wizardSummary ? <CantripFormulaControl character={{ ...character, castingSources }} options={spellById} canEdit={canEdit && !transformation} onSwap={swapCantrip} /> : null}
         </Panel>
       </section>
 
@@ -647,7 +704,12 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
         {visibleTraitRows.some((row) => row.rule) ? <p className={styles.traitHint}>Segure sobre a raça ou o talento para ler a regra.</p> : null}
       </Panel> : null}
 
-      {character.resources.length === 0 ? null : <Panel heading="Recursos" headingLevel={2}>
+      {character.resources.length === 0 && !character.classes.some((entry) => String(entry.classId) === "cleric" && entry.level >= 10) ? null : <Panel heading="Recursos" headingLevel={2}>
+        {wildShape || wizardSummary ? <nav aria-label="Painéis de recursos" className={styles.moreLink}>
+          {wildShape ? <a href="#forma-selvagem">Forma Selvagem</a> : null}
+          {wildShape && wizardSummary ? " · " : null}
+          {wizardSummary ? <a href="#recuperacao-arcana">Recuperação Arcana</a> : null}
+        </nav> : null}
         {character.resources.filter((resource) => String(resource.definitionRef.entityId) === SORCERY_POINTS_RESOURCE_ID).map((resource) => (
           <SorceryPanel key={resource.id} character={character} resourceStateId={resource.id} capacity={derived?.resourceCapacities.find((item) => item.definitionRef.entityId === resource.definitionRef.entityId)?.capacity.value} canEdit={canEdit && !transformation} onApply={applySorcery} />
         ))}
@@ -676,7 +738,19 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
         </section>
       </EditCharacterModal>
       <PortraitModal open={viewingPortrait} onClose={() => setViewingPortrait(false)} src={heroImage.src} alt={portraitUrl ? `Retrato de ${displayName}` : heroImage.alt} name={displayName} />
-      {spellOptions && source ? (
+      {spellOptions && source && sourceClassId === "wizard" && wizardSummary ? (
+        <WizardBookManagerModal
+          open={managingSpells}
+          onClose={() => setManagingSpells(false)}
+          summary={wizardSummary}
+          wizardOptions={wizardOptions}
+          spellInfo={spellInfo}
+          specialistSchool={specialistSchool(character)}
+          wizardlyQuill={hasWizardlyQuill(character)}
+          canEdit={canEdit}
+          onOperate={operateWizardBook}
+        />
+      ) : spellOptions && source ? (
         <SpellManagerModal
           open={managingSpells}
           onClose={() => setManagingSpells(false)}

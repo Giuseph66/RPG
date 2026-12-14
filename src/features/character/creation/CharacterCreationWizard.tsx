@@ -121,7 +121,14 @@ function optionLabel(value: string, pack: ReturnType<typeof asCreationCatalog>["
   return formatRef(value);
 }
 
-function scopedEquipmentOptions(pack: ReturnType<typeof asCreationCatalog>["rulePack"], owner: DefinitionRef, catalog: CreationCatalogInput, selectedIds: readonly string[]): { readonly value: string; readonly label: string }[] {
+function scopedEquipmentOptions(pack: ReturnType<typeof asCreationCatalog>["rulePack"], owner: DefinitionRef, catalog: CreationCatalogInput, selectedIds: readonly string[], choiceId?: string): { readonly value: string; readonly label: string }[] {
+  const wizardOptions: Readonly<Record<string, readonly string[]>> = {
+    "wizard.equipment.weapon": ["quarterstaff", "dagger"],
+    "wizard.equipment.focus": ["component-pouch", "arcane-focus-rod", "arcane-focus-staff", "arcane-focus-crystal", "arcane-focus-orb", "arcane-focus-wand"],
+    "wizard.equipment.pack": ["scholar-pack", "explorer-pack"],
+  };
+  const curated = choiceId ? wizardOptions[choiceId] : undefined;
+  if (curated) return curated.map((value) => ({ value, label: EQUIPMENT_BUNDLE_LABELS[value] ?? optionLabel(value, pack) }));
   const classDefinition = pack.classes.get(owner.entityId);
   const proficiencies = new Set(classDefinition?.initialProficiencies.map((ref) => String(ref.entityId)) ?? []);
   const equipment = Array.from(pack.equipment.values()).filter((item) => {
@@ -208,7 +215,7 @@ function ChoiceEditor({
       }).map((spell) => ({ value: String(spell.id), label: displayName(spell) }));
     }
     if (selector.kind === "any-entity-of-type" && selector.entityType === "equipment") {
-      return scopedEquipmentOptions(pack, owner, catalog, current);
+      return scopedEquipmentOptions(pack, owner, catalog, current, choice.id);
     }
     // Talento (Humano variante): sem este ramo a lista vinha vazia e a escolha ficava impossível.
     if (selector.kind === "any-entity-of-type" && selector.entityType === "feat") {

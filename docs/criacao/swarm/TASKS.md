@@ -980,6 +980,12 @@ NAV-CRIATURAS fechamento vigente: aba INTERNA Jornada→Criaturas, contaMestre s
 
 REGRAS-LINGUAGENS IN_PROGRESS: adicionar categoria Linguagens na busca de Regras e entradas informativas com falantes típicos/raças, escrita/dialetos/detalhes presentes nas fontes locais. Sem alterar concessões/personagens. Mesmo writer Luna reutilizado, foco menor diff + typecheck/focais.
 
+## ORACULO-BUSCA — 14/12/2026
+
+| ID | Estado | Owner | Escopo e aceite |
+| --- | --- | --- | --- |
+| ORACULO-BUSCA | REVIEW | oraculo_busca | Busca completa implementada para livro/campanha/catálogo ampliado: min/max CA, PV, ND, seis atributos e cinco velocidades; pairar; texto/categoria de traços e ações; ordenação numérica. Ausentes falham filtros. Metadados do índice preservam chunks lazy. Índice regenerado de chunks versionados: 41.788 entradas; 28.973 fichas prontas; 12.815 referências; 28.973 atributos; 28.946 velocidades; 28.948 com ações; 97 hashes de chunks/referências conferidos. Testes/lint/build não executados por instrução. Falta aceite após validação autorizada. Paths: `src/application/chat/catalog-queries.ts`, `src/application/chat/game-agent.ts`, `src/application/creatures/expanded-catalog.ts`, `scripts/creatures/chunk-catalog.mjs`, `public/corpus/creatures/index.json.gz`. |
+
 ## Expansão de criaturas — 11/12/2026
 
 Usuário autorizou pesquisa, implementação e testes; catálogo existente tem prioridade sobre duplicatas. Base `f70b7912`, branch `chat`, workspace compartilhado. Todas as lanes são Luna xhigh, profundidade 1; Claude indisponível e usuário determinou Luna.

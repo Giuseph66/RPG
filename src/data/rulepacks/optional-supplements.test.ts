@@ -5,6 +5,7 @@ import { loadPhbPtBrLocal2017 } from "./phb-ptbr-local-2017";
 import { composeOptionalRuleContent } from "@domain/character/creation/optional-rules";
 import { applyLevelUp, buildLevelUpPreview } from "@domain/character/progression";
 import { TASHA_ADDITIONAL_RANGER_SPELL_IDS } from "@data/classes/tasha-ranger";
+import { TASHA_WIZARD_PUBLISHED_SPELL_IDS } from "@data/classes/tasha-wizard";
 
 const loaded = loadPhbPtBrLocal2017();
 if (!loaded.ok) throw new Error(loaded.error.message);
@@ -15,11 +16,12 @@ const additionalSpellRefs = TASHA_ADDITIONAL_RANGER_SPELL_IDS.map((id) => ref(id
 
 describe("packs opcionais", () => {
   it("publica o catálogo disponível sem ativar Fada, Tasha ou as novas magias", () => {
-    expect([...base.optionalRulePacks?.keys() ?? []]).toEqual([asEntityId("fairy-supplement"), tashaId, asEntityId("variant-human-option")]);
+    expect([...base.optionalRulePacks?.keys() ?? []]).toEqual([asEntityId("fairy-supplement"), tashaId, asEntityId("tasha-wizard-options"), asEntityId("variant-human-option")]);
     expect(base.races.has(asEntityId("variant-human"))).toBe(false);
     expect(base.races.has(asEntityId("fairy"))).toBe(false);
     expect(base.classes.get(asEntityId("ranger"))?.subclassIds).not.toContain(asEntityId("fey-wanderer"));
     expect(base.spells.has(asEntityId("invocar-fera"))).toBe(false);
+    for (const id of TASHA_WIZARD_PUBLISHED_SPELL_IDS) expect(base.spells.has(asEntityId(id)), id).toBe(false);
   });
 
   it("aplica somente as substituições escolhidas e troca também o grant de subclasse", () => {
@@ -196,5 +198,26 @@ describe("packs opcionais", () => {
       { supplementId: tashaId, optionId: asEntityId("ranger.optional-additional-spells"), selectedFeatureRefs: [], selectedSpellRefs: [ref("invocar-fera")] },
     ]);
     expect(partialSpells.ok).toBe(false);
+  });
+
+  it("publica as sete magias de Mago do Tasha só com o pack ligado, com círculo e escola do livro", () => {
+    const wizardPackId = asEntityId("tasha-wizard-options");
+    const expected: readonly (readonly [string, number, string])[] = [
+      ["chicote-eletrico", 0, "evocation"], ["farpa-mental", 0, "enchantment"], ["lamina-da-chama-esverdeada", 0, "evocation"],
+      ["lamina-estrondosa", 0, "evocation"], ["rompante-de-espadas", 0, "conjuration"],
+      ["beberagem-caustica-de-tasha", 1, "evocation"], ["chicote-mental-de-tasha", 2, "enchantment"],
+    ];
+    expect(TASHA_WIZARD_PUBLISHED_SPELL_IDS).toEqual(expected.map(([id]) => id));
+    expect(TASHA_WIZARD_PUBLISHED_SPELL_IDS).toHaveLength(7);
+    const composed = composeOptionalRuleContent(base, [wizardPackId], []);
+    expect(composed.ok).toBe(true);
+    if (!composed.ok) return;
+    for (const [id, level, school] of expected) {
+      expect(base.spells.has(asEntityId(id)), id).toBe(false);
+      const spell = composed.value.spells.get(asEntityId(id));
+      expect(spell, id).toBeDefined();
+      expect(spell).toMatchObject({ level, school, classes: [asEntityId("wizard")], automationStatus: "assisted" });
+    }
+    expect(composed.value.spells.get(asEntityId("beberagem-caustica-de-tasha"))?.concentration).toBe(true);
   });
 });

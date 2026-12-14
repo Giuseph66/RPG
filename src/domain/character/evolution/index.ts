@@ -8,6 +8,8 @@ export { prerequisiteMet, validateEvolutionChoices } from "./validate";
 export type { EvolutionValidationInput, PrerequisiteContext } from "./validate";
 export { syncSpellcasting } from "./spell-state";
 export type { SpellSyncOptions } from "./spell-state";
+export { adjustClassResource } from "./class-resource";
+export type { AdjustClassResourceInput } from "./class-resource";
 export { evolveCharacter } from "./apply";
 export { choiceFlavor, choiceTitle, explicitOptionsFor, featOptionsFor, prerequisiteContextFor, spellOptionsForChoice } from "./view";
 export type { ChoiceFlavor, ChoiceOptionView, EvolutionViewContext, SpellOptionView } from "./view";

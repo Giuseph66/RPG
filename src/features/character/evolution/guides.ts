@@ -77,6 +77,10 @@ const GUIDES: readonly (readonly [RegExp, ChoiceGuide])[] = [
     how: ["Urso: resistência e força para quem protege o grupo.", "Águia: velocidade e mobilidade.", "Lobo: ajuda os aliados a atacar."],
   }],
   [/greater-favored-enemy/, { what: "O Inimigo Favorito Maior acrescenta um tipo de criatura poderosa à sua lista de inimigos, com os mesmos benefícios e dano maior.", how: ["Escolha o tipo que a campanha mais coloca contra você (dragões, corruptores, gigantes…)."] }],
+  [/^bladesinging\.training\.weapon$/, {
+    what: "Treinamento na Guerra e na Música (Lâmina Cantante, Tasha): proficiência com um tipo de arma corpo a corpo de uma mão, simples ou marcial.",
+    how: ["Escolha a arma que você de fato vai empunhar com a Canção da Lâmina: ela só vale com uma mão em armas.", "Adaga e bordão não aparecem porque todo mago já é proficiente neles; armas de duas mãos, pesadas ou especiais ficam de fora."],
+  }],
   [/favored-enemy/, {
     what: "O inimigo favorito dá +2 no dano com armas contra o tipo escolhido, vantagem para rastrear e lembrar informações sobre ele, e um idioma que ele fale.",
     how: ["Pergunte ao Mestre que tipo de criatura aparece mais na campanha.", "Bestas e humanoides costumam ser os mais comuns; fadas, monstruosidades e mortos-vivos são mais específicos."],
@@ -114,5 +118,15 @@ const GUIDES: readonly (readonly [RegExp, ChoiceGuide])[] = [
 
 export function guideFor(choiceId: string): ChoiceGuide | undefined {
   for (const [pattern, guide] of GUIDES) if (pattern.test(choiceId)) return guide;
+  return undefined;
+}
+
+/** Títulos de escolhas publicadas por suplementos (o domínio só conhece os ids do livro base). */
+const SUPPLEMENT_TITLES: readonly (readonly [RegExp, string])[] = [
+  [/^bladesinging\.training\.weapon$/, "Treinamento na Guerra e na Música: arma de uma mão"],
+];
+
+export function supplementChoiceTitle(choiceId: string): string | undefined {
+  for (const [pattern, title] of SUPPLEMENT_TITLES) if (pattern.test(choiceId)) return title;
   return undefined;
 }

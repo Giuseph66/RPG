@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
-import { AppModal, Badge, IconButton, InlineStatus, Input } from "@components/ui";
-import { BookOpen, BookmarkSimple, Books, Brain, CaretDown, CircleNotch, Eye, EyeSlash, X, Crosshair, FirstAidKit, MagnifyingGlass, PawPrint, Shield, Sparkle, Sword, UsersThree } from "@phosphor-icons/react";
+import { AppModal, Badge, Button, IconButton, InlineStatus, Input } from "@components/ui";
+import { BookOpen, BookmarkSimple, Books, Brain, CaretDown, CircleNotch, Eye, EyeSlash, X, Crosshair, FirstAidKit, FunnelSimple, MagnifyingGlass, PawPrint, Shield, Sparkle, Sword, UsersThree } from "@phosphor-icons/react";
 import type { CompendiumCategory, CompendiumFilters, CompendiumBookCreatureDefinition, CompendiumBookRuleDefinition, CompendiumBookSpellDefinition, CompendiumDetail, CompendiumIndexEntry } from "@application/compendium";
 import type { CreatureIndexEntry } from "@application/creatures";
 import { CREATURE_TYPES, type CreatureType } from "@domain/creatures";
+import type { Ability } from "@domain/contracts/primitives";
 import { StatBlock } from "@components/creatures/StatBlock";
 import type { EquipmentDefinition } from "@domain/contracts/definitions/equipment";
 import type { SpellDefinition } from "@domain/contracts/definitions/spell";
@@ -128,6 +129,8 @@ function formatWeight(grams: number): string {
   return grams <= 0 ? "–" : `${(grams / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} kg`;
 }
 
+const hasNumericRange = (range?: { readonly minimum?: number; readonly maximum?: number }) => range?.minimum !== undefined || range?.maximum !== undefined;
+
 /** Linha crua da tabela "Equipamento" anexada como descrição; o bloco Custo e peso a substitui. */
 const EQUIPMENT_TABLE_ROW = /^EQUIPAMENTO\s+Item\s+Custo\s+Peso\b/;
 
@@ -160,6 +163,14 @@ function ActiveFilters({ filters, categories, onClear }: { readonly filters: Com
     // Um chip por valor: dá para tirar um tipo ou um ND sem desfazer os outros.
     ...(filters.creatureTypes ?? []).map((type) => ({ key: `type-${type}`, label: "Tipo", value: CREATURE_TYPE_LABELS[type], clear: () => onClear({ creatureTypes: filters.creatureTypes?.filter((item) => item !== type) }) })),
     ...(filters.challenges ?? []).map((challenge) => ({ key: `nd-${challenge}`, label: "ND", value: challengeLabel(challenge), clear: () => onClear({ challenges: filters.challenges?.filter((item) => item !== challenge) }) })),
+    ...(hasNumericRange(filters.creatureArmorClass) ? [{ key: "creature-ac", label: "CA", value: `${filters.creatureArmorClass?.minimum ?? "—"}–${filters.creatureArmorClass?.maximum ?? "—"}`, clear: () => onClear({ creatureArmorClass: undefined }) }] : []),
+    ...(hasNumericRange(filters.creatureHitPoints) ? [{ key: "creature-hp", label: "PV", value: `${filters.creatureHitPoints?.minimum ?? "—"}–${filters.creatureHitPoints?.maximum ?? "—"}`, clear: () => onClear({ creatureHitPoints: undefined }) }] : []),
+    ...ABILITIES.filter(({ key }) => hasNumericRange(filters.creatureAbilities?.[key])).map(({ key, label }) => { const range = filters.creatureAbilities?.[key]; return { key: `creature-${key}`, label, value: `${range?.minimum ?? "—"}–${range?.maximum ?? "—"}`, clear: () => onClear({ creatureAbilities: { ...filters.creatureAbilities, [key]: undefined } }) }; }),
+    ...(filters.spellLevels ?? []).map((level) => ({ key: `spell-level-${level}`, label: "Círculo", value: level === 0 ? "Truque" : `${level}º`, clear: () => onClear({ spellLevels: filters.spellLevels?.filter((item) => item !== level) }) })),
+    ...(filters.spellSchools ?? []).map((school) => ({ key: `spell-school-${school}`, label: "Escola", value: SPELL_SCHOOLS.find((item) => item.value === school)?.label ?? school, clear: () => onClear({ spellSchools: filters.spellSchools?.filter((item) => item !== school) }) })),
+    ...(filters.spellClasses ?? []).map((classId) => ({ key: `spell-class-${classId}`, label: "Classe", value: SPELL_CLASSES.find((item) => item.value === classId)?.label ?? classId, clear: () => onClear({ spellClasses: filters.spellClasses?.filter((item) => item !== classId) }) })),
+    ...(filters.spellRitualOnly ? [{ key: "spell-ritual", label: "Magia", value: "Ritual", clear: () => onClear({ spellRitualOnly: false }) }] : []),
+    ...(filters.spellConcentrationOnly ? [{ key: "spell-concentration", label: "Magia", value: "Concentração", clear: () => onClear({ spellConcentrationOnly: false }) }] : []),
     ...(query ? [{ key: "query", label: "Busca", value: `“${query}”`, clear: () => onClear({ query: "" }) }] : []),
     ...(filters.favoriteOnly ? [{ key: "favorites", label: "Filtro", value: "Somente favoritos", clear: () => onClear({ favoriteOnly: false }) }] : []),
   ];
@@ -168,10 +179,15 @@ function ActiveFilters({ filters, categories, onClear }: { readonly filters: Com
 }
 
 const TYPE_OPTIONS = CREATURE_TYPES.map((type) => ({ value: type, label: CREATURE_TYPE_LABELS[type] }));
+const ABILITIES: readonly { readonly key: Ability; readonly label: string }[] = [{ key: "str", label: "Força" }, { key: "dex", label: "Destreza" }, { key: "con", label: "Constituição" }, { key: "int", label: "Inteligência" }, { key: "wis", label: "Sabedoria" }, { key: "cha", label: "Carisma" }];
+const SPELL_SCHOOLS = [{ value: "abjuration", label: "Abjuração" }, { value: "conjuration", label: "Conjuração" }, { value: "divination", label: "Adivinhação" }, { value: "enchantment", label: "Encantamento" }, { value: "evocation", label: "Evocação" }, { value: "illusion", label: "Ilusão" }, { value: "necromancy", label: "Necromancia" }, { value: "transmutation", label: "Transmutação" }] as const;
+const SPELL_CLASSES = [{ value: "bard", label: "Bardo" }, { value: "cleric", label: "Clérigo" }, { value: "druid", label: "Druida" }, { value: "paladin", label: "Paladino" }, { value: "ranger", label: "Patrulheiro" }, { value: "sorcerer", label: "Feiticeiro" }, { value: "warlock", label: "Bruxo" }, { value: "wizard", label: "Mago" }] as const;
+const SPELL_LEVELS = Array.from({ length: 10 }, (_, level) => ({ value: level, label: level === 0 ? "Truque" : `${level}º círculo` }));
 /** ND como impresso no livro; o valor é o número (1/4 = 0.25). */
 const CHALLENGE_VALUES: readonly (readonly [number, string])[] = [[0, "0"], [0.125, "1/8"], [0.25, "1/4"], [0.5, "1/2"], ...Array.from({ length: 30 }, (_, index) => [index + 1, String(index + 1)] as const)];
 const CHALLENGE_OPTIONS = CHALLENGE_VALUES.map(([value, label]) => ({ value: String(value), label: `ND ${label}` }));
 const challengeLabel = (value: number) => CHALLENGE_VALUES.find(([candidate]) => candidate === value)?.[1] ?? String(value);
+const numberOrUndefined = (value: string) => value === "" ? undefined : Number(value);
 const byTitle = (left: CompendiumIndexEntry, right: CompendiumIndexEntry) => left.title.localeCompare(right.title, "pt-BR", { sensitivity: "base" });
 
 /** Uma linha de resultado do índice; criaturas do livro mostram a arte como miniatura. */
@@ -208,18 +224,32 @@ export function Compendium({ entries, filters = DEFAULT_FILTERS, categories = []
   const [selectedEntry, setSelectedEntry] = useState<CompendiumDetail | undefined>(undefined);
   const [detailOpen, setDetailOpen] = useState(Boolean(selected));
   const [categoriesExpanded, setCategoriesExpanded] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [queryInput, setQueryInput] = useState(filters.query);
   const [isSearching, setIsSearching] = useState(false);
   const favoriteKeys = new Set(favorites.filter((favorite) => favorite.exists).map((favorite) => favorite.key));
   const orphanFavorites = favorites.filter((favorite) => !favorite.exists);
   const activeDetail = selected ?? selectedEntry;
-  const hasActiveFilter = Boolean(filters.query.trim() || filters.category || filters.favoriteOnly);
+  const hasActiveFilter = Boolean(filters.query.trim() || filters.category || filters.favoriteOnly || filters.creatureTypes?.length || filters.challenges?.length || hasNumericRange(filters.creatureArmorClass) || hasNumericRange(filters.creatureHitPoints) || Object.values(filters.creatureAbilities ?? {}).some(hasNumericRange) || filters.spellLevels?.length || filters.spellSchools?.length || filters.spellClasses?.length || filters.spellRitualOnly || filters.spellConcentrationOnly);
   const creatureCategory = filters.category === "creature";
-  // O tipo de criatura só existe dentro de Criaturas: ao sair da categoria ele é descartado, nunca filtra escondido.
+  const spellCategory = filters.category === "spell";
+  const hasCreatureFacet = creatureCategory || Boolean(filters.creatureTypes?.length || filters.challenges?.length || hasNumericRange(filters.creatureArmorClass) || hasNumericRange(filters.creatureHitPoints) || Object.values(filters.creatureAbilities ?? {}).some(hasNumericRange)) || entries.some((entry) => entry.creatureType !== undefined || entry.challenge !== undefined);
+  const hasCreatureStats = entries.some((entry) => entry.armorClass !== undefined || entry.hitPoints !== undefined || entry.abilityScores !== undefined) || hasNumericRange(filters.creatureArmorClass) || hasNumericRange(filters.creatureHitPoints) || Object.values(filters.creatureAbilities ?? {}).some(hasNumericRange);
+  const hasSpellFacet = spellCategory || Boolean(filters.spellLevels?.length || filters.spellSchools?.length || filters.spellClasses?.length || filters.spellRitualOnly || filters.spellConcentrationOnly) || entries.some((entry) => entry.spellLevel !== undefined);
+  const hasFacetFilters = hasCreatureFacet || hasSpellFacet;
+  // Filtros de faceta valem na categoria própria ou em busca genérica; selecionar outra categoria limpa os incompatíveis.
   const updateFilter = (patch: Partial<typeof filters>) => {
-    const { creatureTypes, challenges, ...next } = { ...filters, ...patch, query: patch.query ?? filters.query };
-    const inCreatures = next.category === "creature";
-    onFiltersChange?.({ ...next, ...(inCreatures && creatureTypes?.length ? { creatureTypes } : {}), ...(inCreatures && challenges?.length ? { challenges } : {}) });
+    const merged = { ...filters, ...patch, query: patch.query ?? filters.query };
+    const categoryWasSpecified = Object.prototype.hasOwnProperty.call(patch, "category");
+    const category = categoryWasSpecified ? patch.category : filters.category;
+    const inCreatureScope = category === undefined || category === "creature";
+    const inSpellScope = category === undefined || category === "spell";
+    onFiltersChange?.({
+      ...merged,
+      category,
+      ...(!inCreatureScope ? { creatureTypes: undefined, challenges: undefined, creatureArmorClass: undefined, creatureHitPoints: undefined, creatureAbilities: undefined } : {}),
+      ...(!inSpellScope ? { spellLevels: undefined, spellSchools: undefined, spellClasses: undefined, spellRitualOnly: undefined, spellConcentrationOnly: undefined } : {}),
+    });
   };
   const openEntry = (entry: CompendiumIndexEntry) => { onSelect?.(entry); setSelectedEntry(entry as CompendiumDetail); setDetailOpen(true); };
   const ruleEntries = entries.filter((entry) => entry.category !== "creature");
@@ -257,11 +287,13 @@ export function Compendium({ entries, filters = DEFAULT_FILTERS, categories = []
     {status === "error" ? <InlineStatus tone="error" assertive>{error ?? "Não foi possível carregar o compêndio local."}</InlineStatus> : null}
     {!offline ? <InlineStatus tone="warning">Conhecimento offline indisponível.</InlineStatus> : null}
     <section className={styles.categories} aria-labelledby="compendium-categories-title"><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>Índice do grimório</p><h2 id="compendium-categories-title">Categorias</h2></div><button type="button" className={styles.categoryToggle} aria-expanded={categoriesExpanded} aria-controls="compendium-category-grid" aria-label={categoriesExpanded ? "Recolher categorias" : "Expandir categorias"} onClick={() => setCategoriesExpanded((expanded) => !expanded)}><span>{categories.length} seções{totalEntries ? ` · ${totalEntries.toLocaleString("pt-BR")} regras` : ""}</span><CaretDown size={17} aria-hidden="true" /></button></div>{categoriesExpanded ? (categories.length === 0 ? <p className={styles.muted}>Categorias indisponíveis.</p> : <ul id="compendium-category-grid">{categories.map((category) => { const isSelected = filters.category === category.id; return <li key={category.id}><button type="button" className={isSelected ? styles.activeCategory : undefined} aria-pressed={isSelected} disabled={category.status === "pending" && !onLoadCategory} onClick={() => category.status === "pending" ? onLoadCategory?.(category.id) : updateFilter({ category: isSelected ? undefined : category.id })}><span className={styles.categoryGlyph}>{categoryIcon(category.id)}</span><span className={styles.categoryLabel}><strong>{category.label}</strong>{category.status === "pending" ? <small className={styles.pendingHint}>Pendente</small> : <small className={styles.categoryHint}>{isSelected ? "Selecionada · toque para limpar" : "Explorar seção"}</small>}</span><span className={styles.categoryArrow} aria-hidden="true">›</span></button></li>; })}</ul>) : null}</section>
-    {!hasActiveFilter && categoriesExpanded ? <section className={styles.instruction} aria-label="Como consultar"><BookOpen size={22} weight="duotone" aria-hidden="true" /><span>Escolha uma categoria ou busque por nome, categoria ou tag.</span></section> : hasActiveFilter ? <section className={styles.results} aria-labelledby="compendium-results-title"><div className={styles.resultsHeading}><div><p className={styles.eyebrow}>Correspondências locais</p><h2 id="compendium-results-title">Resultados</h2></div><span aria-live="polite">{creatureCategory ? `${entries.length} no livro` : `${entries.length} encontrado(s)`}</span></div>
-      {creatureCategory ? <div className={styles.creatureFilters} role="group" aria-label="Filtros de criaturas">
-        <FilterSelect label="Tipo de criatura" allLabel="Todos os tipos" countLabel={(count) => `${count} tipos`} values={filters.creatureTypes ?? []} options={TYPE_OPTIONS} onChange={(values) => updateFilter({ creatureTypes: values as readonly CreatureType[] })} />
-        <FilterSelect label="Nível de desafio" allLabel="Qualquer ND" countLabel={(count) => `${count} níveis`} values={(filters.challenges ?? []).map(String)} options={CHALLENGE_OPTIONS} onChange={(values) => updateFilter({ challenges: values.map(Number) })} />
-      </div> : null}
+    {!hasActiveFilter && categoriesExpanded ? <section className={styles.instruction} aria-label="Como consultar"><BookOpen size={22} weight="duotone" aria-hidden="true" /><span>Escolha uma categoria ou busque por nome, categoria ou tag.</span></section> : hasActiveFilter ? <section className={styles.results} aria-labelledby="compendium-results-title"><div className={styles.resultsHeading}><div><p className={styles.eyebrow}>Correspondências locais</p><h2 id="compendium-results-title">Resultados</h2></div><div className={styles.resultsActions}><span aria-live="polite">{creatureCategory ? `${entries.length} no livro` : `${entries.length} encontrado(s)`}</span>{hasFacetFilters ? <Button className={styles.filterTrigger} type="button" variant="secondary" aria-label="Abrir filtros" title="Filtros" aria-haspopup="dialog" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}><FunnelSimple size={20} aria-hidden="true" /></Button> : null}</div></div>
+      {hasFacetFilters ? <AppModal open={filtersOpen} title={creatureCategory ? "Filtrar criaturas" : spellCategory ? "Filtrar magias" : "Filtrar resultados"} onClose={() => setFiltersOpen(false)} dismissOnBackdrop className={styles.filterModal} backdropClassName={styles.filterBackdrop} footer={<><Button type="button" size="sm" variant="secondary" onClick={() => updateFilter({ creatureTypes: [], challenges: [], creatureArmorClass: undefined, creatureHitPoints: undefined, creatureAbilities: undefined, spellLevels: [], spellSchools: [], spellClasses: [], spellRitualOnly: false, spellConcentrationOnly: false })}>Limpar</Button><Button type="button" size="sm" onClick={() => setFiltersOpen(false)}>Ver resultados</Button></>}>
+        <div className={styles.filterPanel}>
+          {hasCreatureFacet ? <section className={styles.modalFilterSection} aria-label="Filtros de criaturas"><h3>Criaturas</h3><FilterSelect label="Tipo de criatura" allLabel="Todos os tipos" countLabel={(count) => `${count} tipos`} values={filters.creatureTypes ?? []} options={TYPE_OPTIONS} onChange={(values) => updateFilter({ creatureTypes: values as readonly CreatureType[] })} /><FilterSelect label="Nível de desafio" allLabel="Qualquer ND" countLabel={(count) => `${count} níveis`} values={(filters.challenges ?? []).map(String)} options={CHALLENGE_OPTIONS} onChange={(values) => updateFilter({ challenges: values.map(Number) })} />{hasCreatureStats ? <div className={styles.rangeFilters}><fieldset><legend>Classe de armadura</legend><Input type="number" min={0} label="CA mínima" value={filters.creatureArmorClass?.minimum ?? ""} onChange={(event) => updateFilter({ creatureArmorClass: { ...filters.creatureArmorClass, minimum: numberOrUndefined(event.currentTarget.value) } })} /><Input type="number" min={0} label="CA máxima" value={filters.creatureArmorClass?.maximum ?? ""} onChange={(event) => updateFilter({ creatureArmorClass: { ...filters.creatureArmorClass, maximum: numberOrUndefined(event.currentTarget.value) } })} /></fieldset><fieldset><legend>Pontos de vida</legend><Input type="number" min={0} label="PV mínimo" value={filters.creatureHitPoints?.minimum ?? ""} onChange={(event) => updateFilter({ creatureHitPoints: { ...filters.creatureHitPoints, minimum: numberOrUndefined(event.currentTarget.value) } })} /><Input type="number" min={0} label="PV máximo" value={filters.creatureHitPoints?.maximum ?? ""} onChange={(event) => updateFilter({ creatureHitPoints: { ...filters.creatureHitPoints, maximum: numberOrUndefined(event.currentTarget.value) } })} /></fieldset><fieldset className={styles.abilityFilters}><legend>Atributos</legend>{ABILITIES.map(({ key, label }) => <div key={key}><strong>{label}</strong><Input type="number" min={1} max={30} label={`${label} mínimo`} placeholder="Mín." value={filters.creatureAbilities?.[key]?.minimum ?? ""} onChange={(event) => updateFilter({ creatureAbilities: { ...filters.creatureAbilities, [key]: { ...filters.creatureAbilities?.[key], minimum: numberOrUndefined(event.currentTarget.value) } } })} /><Input type="number" min={1} max={30} label={`${label} máximo`} placeholder="Máx." value={filters.creatureAbilities?.[key]?.maximum ?? ""} onChange={(event) => updateFilter({ creatureAbilities: { ...filters.creatureAbilities, [key]: { ...filters.creatureAbilities?.[key], maximum: numberOrUndefined(event.currentTarget.value) } } })} /></div>)}</fieldset></div> : null}</section> : null}
+          {hasSpellFacet ? <section className={styles.modalFilterSection} aria-label="Filtros de magias"><h3>Magias</h3><fieldset className={styles.checkFilter}><legend>Círculo</legend>{SPELL_LEVELS.map(({ value, label }) => <label key={value}><input type="checkbox" checked={filters.spellLevels?.includes(value) ?? false} onChange={(event) => updateFilter({ spellLevels: event.currentTarget.checked ? [...(filters.spellLevels ?? []), value] : filters.spellLevels?.filter((level) => level !== value) })} />{label}</label>)}</fieldset><fieldset className={styles.checkFilter}><legend>Escola</legend>{SPELL_SCHOOLS.map(({ value, label }) => <label key={value}><input type="checkbox" checked={filters.spellSchools?.includes(value) ?? false} onChange={(event) => updateFilter({ spellSchools: event.currentTarget.checked ? [...(filters.spellSchools ?? []), value] : filters.spellSchools?.filter((school) => school !== value) })} />{label}</label>)}</fieldset><fieldset className={styles.checkFilter}><legend>Classe</legend>{SPELL_CLASSES.map(({ value, label }) => <label key={value}><input type="checkbox" checked={filters.spellClasses?.includes(value) ?? false} onChange={(event) => updateFilter({ spellClasses: event.currentTarget.checked ? [...(filters.spellClasses ?? []), value] : filters.spellClasses?.filter((classId) => classId !== value) })} />{label}</label>)}</fieldset><fieldset className={styles.checkFilter}><legend>Propriedades</legend><label><input type="checkbox" checked={filters.spellRitualOnly ?? false} onChange={(event) => updateFilter({ spellRitualOnly: event.currentTarget.checked })} />Ritual</label><label><input type="checkbox" checked={filters.spellConcentrationOnly ?? false} onChange={(event) => updateFilter({ spellConcentrationOnly: event.currentTarget.checked })} />Concentração</label></fieldset></section> : null}
+        </div>
+      </AppModal> : null}
       <ActiveFilters filters={filters} categories={categories} onClear={updateFilter} />
       {!grouped ? (entries.length === 0 ? <p className={styles.empty}><Books size={28} weight="duotone" aria-hidden="true" /><span>Nenhum resultado para estes filtros.</span></p> : renderRows(entries, "Resultados")) : <>
         {ruleEntries.length > 0 && !creaturesFirst ? rulesGroup : null}

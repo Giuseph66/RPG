@@ -105,3 +105,7 @@ MAP-001/CLOUD-001 no escopo da correção base64 aprovados. QA jogador confirmou
 # Rodada vigente — complementos e criaturas 11/11/2026
 
 SUP-01/02/03 em execução por `fontes_complementos`, `dominio_criaturas` e `interface_criaturas`, Luna disponível `gpt-6-luna`/`xhigh`. Escopo e reservas em [TASKS](TASKS.md) e [OWNERSHIP](OWNERSHIP.md). Fontes → contratos/conteúdo → domínio/interface → SUP-QA. Usuário autorizou testes e implementação sem perguntas; alterações prévias do wizard preservadas. Nenhum aceite desta rodada é inferido dos gates históricos abaixo.
+
+## ORACULO-BUSCA — 14/12/2026
+
+`ORACULO-BUSCA` em `REVIEW`: busca agora filtra CA, PV, ND, seis atributos, cinco modos de deslocamento, pairar e ações/traços, em livro, campanha e catálogo ampliado. Índice lazy regenerado; arquivos, métrica e limite de QA em [TASKS](TASKS.md) e [HANDOFF](HANDOFF.md). Testes/build pendentes de autorização.

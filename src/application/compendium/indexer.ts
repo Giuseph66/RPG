@@ -5,7 +5,7 @@ import { isSafeCreatureImageSource, type CreatureStatBlock, type CreatureType } 
 
 import { findCanonicalDescription } from "@data/correto/integracao";
 import { normalizeSearchText } from "./search";
-import { canonicalCategory, COMPENDIUM_CATEGORIES, COMPENDIUM_CATEGORY_SUBSET_TAG, type CompendiumBookCreatureDefinition, type CompendiumCatalogItem, type CompendiumIndexEntry, type CompendiumCategoryId } from "./types";
+import { canonicalCategory, COMPENDIUM_CATEGORIES, COMPENDIUM_CATEGORY_SUBSET_TAG, type CompendiumBookCreatureDefinition, type CompendiumBookSpellDefinition, type CompendiumCatalogItem, type CompendiumIndexEntry, type CompendiumCategoryId } from "./types";
 
 const CATALOG_MAPS: Readonly<Record<EntityType, keyof RulePack>> = {
   race: "races", subrace: "subraces", class: "classes", subclass: "subclasses", background: "backgrounds", feat: "feats", feature: "features", resource: "resources", condition: "conditions", equipment: "equipment", spell: "spells", progression: "progression", "character-template": "characterTemplates",
@@ -150,17 +150,30 @@ export function createIndexEntry(item: CompendiumCatalogItem): CompendiumIndexEn
   const searchableDefinitionText = collectText(definition).join(" ");
   const searchText = normalizeSearchText([item.summary, item.aliases?.join(" "), item.category, item.entityType, searchableDefinitionText].filter(Boolean).join(" "));
   const creature = "kind" in definition && definition.kind === "book-creature" ? (definition as CompendiumBookCreatureDefinition).statBlock : undefined;
+  const bookSpell = "kind" in definition && definition.kind === "book-spell" ? definition as CompendiumBookSpellDefinition : undefined;
+  const spell = bookSpell ?? ("level" in definition && typeof definition.level === "number" && "school" in definition && typeof definition.school === "string" && "classes" in definition && Array.isArray(definition.classes)
+    ? definition as { readonly level: number; readonly school: string; readonly classes: readonly string[]; readonly ritual?: boolean; readonly concentration?: boolean }
+    : undefined);
+  const spellFields = spell ? {
+    spellLevel: spell.level,
+    spellSchool: spell.school,
+    spellClasses: [...spell.classes].map(String),
+    ...(typeof spell.ritual === "boolean" ? { spellRitual: spell.ritual } : {}),
+    ...(typeof spell.concentration === "boolean" ? { spellConcentration: spell.concentration } : {}),
+  } : {};
   const printedText = !creature && item.category === "creature" && "text" in definition ? definition.text : undefined;
   const printedType = printedCreatureType(printedText);
   const challenge = creature?.challengeRating ? creature.challengeRating.numerator / creature.challengeRating.denominator : printedChallenge(printedText);
   const creatureFields = {
     ...(creature ? { creatureType: creature.creatureType, ...(isSafeCreatureImageSource(creature.image?.src) ? { imageSrc: creature.image.src } : {}) } : printedType ? { creatureType: printedType } : {}),
+    ...(creature ? { armorClass: creature.armorClass, hitPoints: creature.hitPoints.average, abilityScores: creature.abilityScores } : {}),
     ...(challenge !== undefined && Number.isFinite(challenge) ? { challenge } : {}),
   };
   if (item.kind === "static") {
     if (!item.category) throw new Error("Entrada estática do compêndio precisa de categoria.");
     return {
       ...creatureFields,
+      ...spellFields,
       key: `${item.ruleset.id}@${item.ruleset.version}:static:${item.category}:${String(definitionId)}`,
       ref: { kind: "static", rulesetId: item.ruleset.id, entityId: String(definitionId), category: item.category },
       ruleset: item.ruleset,
@@ -175,6 +188,7 @@ export function createIndexEntry(item: CompendiumCatalogItem): CompendiumIndexEn
   }
   if (!item.entityType) throw new Error("Entrada de rulepack do compêndio precisa de entityType.");
   return {
+    ...spellFields,
     key: itemKey(item.ruleset, item.entityType, String(definitionId)),
     ref: { rulesetId: item.ruleset.id, entityId: definitionId, entityType: item.entityType },
     ruleset: item.ruleset,

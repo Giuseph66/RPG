@@ -14,6 +14,10 @@ import type { SheetEquipmentInfo, SheetSpellOption, SheetTraitRow } from "@featu
 import { ABILITY_LABELS, LANGUAGE_LABELS, PROFICIENCY_LABELS, SKILL_LABELS, formatRef } from "@features/character/creation/mapping";
 import type { SpellInfo, SpellInfoLookup } from "@features/character/spell-info";
 import { carryingCapacityGrams, encumbranceThresholdsGrams } from "@data/rules/encumbrance";
+import { TASHA_ADDITIONAL_WIZARD_SPELL_IDS, TASHA_WIZARD_OPTIONAL_PACK_ID, TASHA_WIZARD_PUBLISHED_SPELL_IDS } from "@data/classes/tasha-wizard";
+import { TASHA_WIZARD_PUBLISHED_SPELLS } from "@data/classes/tasha-wizard-spells";
+import type { SpellDefinition } from "@domain/contracts/definitions/spell";
+import { composeCharacterRuleContent } from "@domain/character/creation/optional-rules";
 import { EXTRACTED_PHB_SPELLS } from "@data/spells/spells-book-catalog";
 import { OPTION_GROUPS } from "@data/evolution/options";
 import type { FeatureInfo, FeatureInfoLookup, RacialUnlock, SubclassInfo, SubclassInfoLookup } from "@features/character/evolution";
@@ -76,8 +80,12 @@ export function spellOptionsFor(character: Character, pack: RulePack | undefined
     const subclass = entry.subclassId ? pack.subclasses.get(entry.subclassId) : undefined;
     return (subclass?.spellGrants ?? []).filter((grant) => !grant.alwaysPrepared && grant.level <= entry.level).map((grant) => String(grant.spellRef.entityId));
   }));
-  return EXTRACTED_PHB_SPELLS
-    .filter((spell) => (spell.classes.some((classId) => classIds.has(classId)) || expanded.has(spell.id) || expanded.has(String(pack.spells.get(spell.id as never)?.id ?? ""))) && spell.level <= maxSlot)
+  // Magias Adicionais de Mago (Tasha p. 68): só com o pack ligado e só a allowlist; "wizard" é acrescentado a `classes` apenas nelas.
+  // Opt-in vale por `selectedSupplementIds` (mesmo sem registro de opção automática) ou por seleção de opção do pack.
+  const tashaWizard = classIds.has("wizard") && ((character.selectedSupplementIds ?? []).some((id) => String(id) === TASHA_WIZARD_OPTIONAL_PACK_ID) || (character.optionalRuleSelections ?? []).some((selection) => String(selection.supplementId) === TASHA_WIZARD_OPTIONAL_PACK_ID));
+  const tashaIds = new Set<string>(tashaWizard ? TASHA_ADDITIONAL_WIZARD_SPELL_IDS : []);
+  const base = EXTRACTED_PHB_SPELLS
+    .filter((spell) => (spell.classes.some((classId) => classIds.has(classId)) || tashaIds.has(spell.id) || expanded.has(spell.id) || expanded.has(String(pack.spells.get(spell.id as never)?.id ?? ""))) && spell.level <= maxSlot)
     .map((spell) => {
       const structured = pack.spells.get(spell.id as never);
       return {
@@ -87,9 +95,24 @@ export function spellOptionsFor(character: Character, pack: RulePack | undefined
         school: structured?.school ?? schoolKey(spell.schoolPtBr),
         ritual: spell.ritual,
         concentration: structured?.concentration ?? /concentra/i.test(spell.duration),
+        classes: [...spell.classes.map(String), ...(tashaIds.has(spell.id) && !spell.classes.some((classId) => String(classId) === "wizard") ? ["wizard"] : [])],
       };
-    })
-    .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "pt-BR"));
+    });
+  // Sete magias publicadas pelo pack Tasha (fora de EXTRACTED_PHB_SPELLS): só com opt-in; sem duplicar ids já listados.
+  const published: SheetSpellOption[] = [];
+  if (tashaWizard) {
+    const composed = composeCharacterRuleContent(pack, character);
+    if (composed.ok) {
+      const seen = new Set(base.map((option) => String(option.ref.entityId)));
+      for (const id of TASHA_WIZARD_PUBLISHED_SPELL_IDS) {
+        const definition = composed.value.spells.get(id as never);
+        if (!definition || seen.has(id) || definition.level > maxSlot) continue;
+        seen.add(id);
+        published.push({ ref: { rulesetId: pack.manifest.id, entityId: definition.id }, name: definition.name, level: definition.level, school: definition.school, ritual: definition.ritual, concentration: definition.concentration, classes: definition.classes.map(String) });
+      }
+    }
+  }
+  return [...base, ...published].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "pt-BR"));
 }
 
 /** Junta as linhas quebradas do PDF; parágrafo novo só após frase encerrada em linha curta. */
@@ -110,7 +133,37 @@ function cantripScaling(paragraphs: readonly string[]): string | undefined {
   return paragraphs.flatMap((paragraph) => paragraph.split(/(?<=\.)\s+/)).find((sentence) => /\d+\s*[°º]\s*n[íi]vel/i.test(sentence) && /aument|alcan|dois|tr[êe]s|quatro/i.test(sentence));
 }
 
-const spellInfoByPack = new WeakMap<RulePack, SpellInfoLookup>();
+const SCHOOL_LABEL_PT: Readonly<Record<string, string>> = {
+  abjuration: "Abjuração", conjuration: "Conjuração", divination: "Adivinhação", enchantment: "Encantamento",
+  evocation: "Evocação", illusion: "Ilusão", necromancy: "Necromancia", transmutation: "Transmutação",
+};
+
+/** SpellInfo das magias publicadas pelo Tasha (sem texto no TXT do PHB): campos estruturados + resumo narrativo + página. */
+function publishedSpellInfo(definition: SpellDefinition): SpellInfo {
+  const range = definition.range.kind === "distance"
+    ? definition.range.distanceCm === undefined ? "Distância não informada" : `${(definition.range.distanceCm / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} m`
+    : "Pessoal";
+  const unit = (amount: number, one: string, many: string) => `${amount} ${amount === 1 ? one : many}`;
+  const duration = definition.duration;
+  const time = duration.kind === "instantaneous" ? "Instantânea"
+    : duration.kind === "rounds" ? duration.amount === undefined ? "Duração não informada" : unit(duration.amount, "rodada", "rodadas")
+    : duration.kind === "minutes" ? duration.amount === undefined ? "Duração não informada" : unit(duration.amount, "minuto", "minutos")
+    : String(duration.kind);
+  const timed = duration.kind === "instantaneous" ? time : definition.concentration ? `Concentração, até ${time}` : time;
+  const parts = [definition.components.verbal ? "V" : "", definition.components.somatic ? "S" : "", definition.components.material ? `M (${definition.components.material.descriptionSummary})` : ""].filter(Boolean);
+  const narrative = definition.effects.flatMap((effect) => effect.kind === "narrative" ? [effect.description] : []);
+  const higher = definition.higherLevels.kind === "custom" ? definition.higherLevels.description : undefined;
+  const page = definition.sourceRefs[0]?.printedPage;
+  return {
+    name: definition.name, level: definition.level, school: SCHOOL_LABEL_PT[definition.school] ?? definition.school,
+    castingTime: definition.castingTime.kind === "action" ? "1 ação" : String(definition.castingTime.kind),
+    range, components: parts.join(", "), duration: timed, ritual: definition.ritual, description: narrative,
+    ...(higher ? { higherLevels: higher } : {}),
+    source: `Tasha — Caldeirão de Tudo${page ? `, p. ${page}` : ""}`,
+  };
+}
+
+const spellInfoByPack =new WeakMap<RulePack, SpellInfoLookup>();
 
 /** Descrição do livro por id de magia (criação e ficha); registros estruturados são achados pelo nome. */
 export function spellInfoFor(pack: RulePack | undefined): SpellInfoLookup {
@@ -134,6 +187,11 @@ export function spellInfoFor(pack: RulePack | undefined): SpellInfoLookup {
         ...(higherLevels ? { higherLevels } : {}),
         source: `Livro do Jogador, p. ${book.source.printedPage}`,
       };
+    }
+    // Fallback só para as sete magias Tasha; independe do pack passado (visibilidade é gate opt-in de spellOptionsFor).
+    if (!info) {
+      const published = TASHA_WIZARD_PUBLISHED_SPELLS.find((entry) => String(entry.id) === spellId);
+      if (published) info = publishedSpellInfo(published);
     }
     cache.set(spellId, info);
     return info;

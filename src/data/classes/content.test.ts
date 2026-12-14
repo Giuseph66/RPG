@@ -11,6 +11,13 @@ import { OPTION_GROUPS } from "@data/evolution/options";
 import { SUBCLASS_FEATURE_CHOICES } from "@data/evolution/choices";
 
 describe("catálogo DATA-005", () => {
+  it("Mago publica as duas perícias da lista e três escolhas independentes de equipamento", () => {
+    const wizard = classes.find((entry) => entry.id === "wizard")!;
+    expect(wizard.skillChoices.optionSet).toEqual({ kind: "explicit", options: ["arcana", "history", "insight", "investigation", "medicine", "religion"].map((entityId) => expect.objectContaining({ entityId })) });
+    expect(wizard.initialEquipmentChoices.map((choice) => choice.id)).toEqual(["wizard.equipment.weapon", "wizard.equipment.focus", "wizard.equipment.pack"]);
+    for (const choice of wizard.initialEquipmentChoices) expect(choice.count).toEqual({ min: 1, max: 1 });
+  });
+
   it("Magia de Pacto do bruxo: círculo dos espaços sobe de 1º a 5º e a quantidade segue a tabela", () => {
     const warlock = classes.find((entry) => entry.id === "warlock")!;
     const at = (level: number) => warlock.progression[level - 1].spellSlotsGranted?.slotsByLevel ?? [];

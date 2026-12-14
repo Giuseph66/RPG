@@ -57,6 +57,14 @@ function applyResourceRecovery(character: Character, input: RestInput): { readon
   const resources = character.resources.map((resource) => {
     const definition = input.resourceDefinitions?.get(String(resource.definitionRef.entityId));
     if (!definition || !triggerMatches(definition, trigger)) return resource;
+    // Fonte de Inspiração passa a recuperar Inspiração de Bardo no descanso curto
+    // somente a partir do 5º nível de bardo; o descanso longo permanece válido em
+    // todos os níveis. A regra é resolvida aqui sem alterar o catálogo estático,
+    // que também serve para a recuperação longa.
+    if (trigger === "short-rest" && String(resource.definitionRef.entityId) === "bard.bardic-inspiration") {
+      const bardLevel = character.classes.find((entry) => String(entry.classId) === "bard")?.level ?? 0;
+      if (bardLevel < 5) return resource;
+    }
     if (input.restId && resource.resetMarker === input.restId) return resource;
     let amount = resource.spent;
     if (definition.recoveryAmountRule.kind === "full") amount = 0;

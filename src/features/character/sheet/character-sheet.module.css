@@ -366,8 +366,11 @@ button.itemRow:focus-visible { outline: 2px solid var(--color-focus); outline-of
 .itemBadge { flex: 0 0 auto; padding: .1rem .4rem; color: #0B0D0E; background: var(--color-xp); border-radius: 999px; font-size: .68rem; font-weight: 700; }
 .emptySpells { display: grid; justify-items: start; gap: .5rem; }
 .emptySpells :global(svg) { width: .9rem; height: .9rem; }
-.moreLink { justify-self: start; min-height: var(--size-touch-target); padding: .2rem .25rem; color: var(--color-secondary); background: none; border: 0; font: inherit; font-size: .85rem; cursor: pointer; }
-.moreLink:hover { color: #F6DFAE; }
+.moreLink { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; justify-self: start; min-height: var(--size-touch-target); color: var(--color-text-muted); font-size: .78rem; }
+.moreLink a { display: inline-flex; align-items: center; gap: .65rem; min-height: var(--size-touch-target); padding: .35rem .75rem; color: var(--color-secondary); background: linear-gradient(180deg, color-mix(in srgb, var(--color-secondary) 12%, var(--color-surface-elevated)), var(--color-surface-elevated)); border: 1px solid color-mix(in srgb, var(--color-secondary) 45%, transparent); border-radius: var(--radius-control); font: inherit; font-size: .82rem; font-weight: 650; text-decoration: none; transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
+.moreLink a::after { content: "›"; color: var(--color-text-muted); font-size: 1.15rem; line-height: 1; }
+.moreLink a:hover { color: var(--color-text); background: color-mix(in srgb, var(--color-secondary) 18%, var(--color-surface-elevated)); border-color: var(--color-secondary); }
+.moreLink a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 /* Magias: Truques | Magias lado a lado, linhas compactas como Resistências */
 .spellColumns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; align-items: start; }

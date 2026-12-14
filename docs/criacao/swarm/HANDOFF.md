@@ -37,6 +37,17 @@ Exemplo: MAP-001 precisa de importação atômica de Asset+Map no CampaignReposi
 Revisor confere escopo, fonte, invariantes e evidência; coordenador aceita DONE somente depois da prova exigida. Handoff documenta API pronta para consumo, não “veja o código”. Não reportar teste planejado como executado. Nesta fase documental todos os testes descritos são futuros.
 
 Para Claude Code, registrar a prova de identidade/modelo efetivo antes da execução, inclusive se fallback ocorreu. A cópia estável `mcp-agents` 0.30.0 seleciona por ambiente: `claude-sonnet` (Sonnet/medium; fallback de modelo Opus na mesma lane) e `claude-opus` (Opus/xhigh; fallback de modelo Sonnet na mesma lane). Fallback não troca servidor/MCP. Ausência dessa prova torna a lane BLOCKED, não substituível por promessa ou inferência. Coordenador agrega handoff, mas não se torna owner do produto.
+# Handoff ORACULO-BUSCA — 14/12/2026
+
+ID e título: `ORACULO-BUSCA` — filtros completos para busca de criaturas do Oráculo.
+Responsável/revisão-base: `oraculo_busca` / `9d5e0c7be523e9b6b6d807bcb1bbd2de93cb5eb6`.
+Lane/configuração: Codex `gpt-5.6-luna` / esforço máximo disponível; override do projeto manteve Claude indisponível para delegação.
+Status proposto: `REVIEW`.
+Comportamento: filtros combináveis min/max para CA, PV, ND, Força, Destreza, Constituição, Inteligência, Sabedoria, Carisma, caminhada, voo, natação, escalada e escavação; filtro de pairar e busca/categoria de traços, ações, bônus, reações, lendárias, covil e efeitos regionais; ordenação pelos valores numéricos suportados. Fontes: livro, campanha visível ao usuário e catálogo ampliado. Campo ausente nunca satisfaz filtro numérico/booleano. Índice mantém detalhes completos em chunks lazy.
+Arquivos: `src/application/chat/catalog-queries.ts`, `src/application/chat/game-agent.ts`, `src/application/creatures/expanded-catalog.ts`, `scripts/creatures/chunk-catalog.mjs`, `public/corpus/creatures/index.json.gz`.
+Índice: regenerado diretamente dos chunks versionados; 41.788 entradas, 28.973 fichas prontas, 12.815 referências, atributos em 28.973, velocidades em 28.946, ações em 28.948; 97 hashes de chunks/referências preservados e conferidos; nenhum chunk sobrescrito. Índice gzip: 9.805.922 bytes.
+Testes/lint/build: não executados por instrução do usuário. Aceite fica pendente de validação autorizada.
+
 # Handoff vigente SUP — 11/11/2026
 
 Workers reservados em TASKS/OWNERSHIP, revisão-base `09ec599`. Relatórios de entrega: `Testes/complementos-fontes.md`, `Testes/complementos-dominio.md`, `Testes/complementos-interface.md`. Claude não foi acionado: override do projeto e pedido atual exigem exclusivamente Luna. Modelo efetivamente disponível `gpt-6-luna`, esforço `xhigh`. Handoffs devem distinguir testes executados, fixtures, prova real e limites; nenhum gate histórico valida a rodada atual.
@@ -128,3 +139,13 @@ A evolução mantém magias opcionais e mostra pendências para conversar com o 
 A rodada de integração cobriu catálogo, evolução, ficha, derivação, descanso e feitiçaria. TypeScript passou, com 208 testes em 25 suítes. Um teste adicional verificou que trocar um truque do Guerreiro Druídico preserva Mãos Mágicas do Portador do Enxame e mantém os truques do estilo na origem correta. O Sonnet 5.5 refinou a tela e conferiu no navegador a conclusão da evolução de um Bruxo fictício sem selecionar magias, em 390 × 844. Evidência local em `output/playwright/nivel3-final.png`.
 
 A expansão de Tasha e a automação de efeitos situacionais seguem fora desta entrega. A ficha oferece consulta aos blocos do companheiro, sem gerenciar o combate dele. Os recursos de Canalizar Divindade do clérigo e do paladino ainda são separados em combinações acima do nível total 3.
+
+## Mago nível 1 a 3 — 14/12/2026
+
+A ficha distingue aprender, copiar e preparar. Cópias têm origem própria e ficam fora da cota de aprendizado. O grimório mostra rituais mesmo sem preparo, e fichas antigas mantêm a origem indefinida. O custo e o tempo da cópia são informados para a mesa. O preparo usa o nível de Mago e a INT efetiva.
+
+A criação oferece perícias e equipamento de Mago e concede o grimório. O motor libera truques conhecidos e acrescenta dez minutos ao tempo de ritual. A Recuperação Arcana consome o uso ao recuperar os espaços escolhidos após a confirmação de descanso curto.
+
+O complemento de Tasha acrescenta as duas tradições, Formulação de Truques e as magias da lista que o Mago alcança até o 3º nível. Combate, proficiências específicas da Lâmina Cantante e efeitos situacionais seguem assistidos. O proprietário da ficha registra as decisões com o mestre.
+
+A rodada direcionada passou com 224 testes em 24 suítes. Os testes do grimório e do catálogo de magias passaram novamente após o ajuste de contagem das entradas antigas. Nas próximas rodadas, Sonnet fica reservado ao design de telas. Regras, dados, integração e testes seguem com Codex ou Luna nativo.

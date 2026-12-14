@@ -95,4 +95,25 @@ describe("ClassResourceControls", () => {
     expect(container.textContent).toContain("Ilimitado");
     await unmount();
   });
+
+  it("resume recursos, agrupa a lista e não duplica painéis dedicados", async () => {
+    const ki = state(1, "monk.ki", 1);
+    const sorcery = state(2, "sorcerer.sorcery-points", 0);
+    const wildShape = state(3, "druid.wild-shape", 0);
+    const { container, unmount } = await mount(<ClassResourceControls character={makeCharacter([ki, sorcery, wildShape])} capacities={[capacity("monk.ki", 3), capacity("sorcerer.sorcery-points", 3), capacity("druid.wild-shape", 2)]} canEdit={false} service={undefined} renderLabel={label} />);
+    expect(container.querySelector('[aria-label="Resumo dos recursos de classe"]')?.textContent).toContain("Recursos1");
+    expect([...container.querySelectorAll("h3")].map((heading) => heading.textContent)).toContain("Combate");
+    expect(container.querySelectorAll('[role="progressbar"]').length).toBe(1);
+    expect(container.textContent).not.toContain("sorcerer.sorcery-points");
+    expect(container.textContent).not.toContain("druid.wild-shape");
+    await unmount();
+  });
+
+  it("mostra lembrete assistido de Intervenção Divina a partir do 10º nível", async () => {
+    const character = { ...makeCharacter([]), classes: [{ classId: asEntityId("cleric"), level: 10, choices: [] }] } as unknown as Character;
+    const { container, unmount } = await mount(<ClassResourceControls character={character} capacities={[]} canEdit={false} service={undefined} renderLabel={label} />);
+    expect(container.textContent).toContain("role d100");
+    expect(container.textContent).toContain("7 dias");
+    await unmount();
+  });
 });

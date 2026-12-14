@@ -34,6 +34,7 @@ export function SorceryPanel({ character, resourceStateId, capacity, canEdit, on
   return (
     <section className={styles.sorceryPanel} aria-label="Fonte de Magia">
       <h3 className={styles.spellColumnTitle}>Pontos de Feitiçaria<span>{remaining}/{capacity}</span></h3>
+      <p className={styles.sorceryHint}>Saldo disponível: {remaining} de {capacity}. Recupera no descanso longo; gastos e conversões abaixo são sempre confirmados manualmente.</p>
       {metamagic.length > 0 ? (
         <>
           <h4 className={styles.spellColumnTitle}>Metamagia</h4>

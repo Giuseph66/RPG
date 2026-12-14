@@ -131,6 +131,7 @@ export function WildShapePanel({ character, eligibleBeasts, catalogError, bookBe
   <Panel heading="Forma Selvagem" headingLevel={2} action={sightingsAction} collapse={{ expanded, controls: "wild-shape-body", onToggle: () => setExpanded((value) => !value) }}>
     {transformation ? <span className={styles.active}>Transformado</span> : null}
     <p className={styles.hint}>Escolha apenas uma besta que este personagem registrou como vista.</p>
+    <p className={styles.hint}>{transformation ? "A forma guarda os PV originais e o equipamento para a reversão; efeitos situacionais ficam para decisão da mesa." : "A transformação substitui temporariamente o bloco de atributos da ficha; a mesa confirma o custo de ação antes de salvar."}</p>
     {catalogError ? <InlineStatus tone="error" assertive>{catalogError}</InlineStatus> : null}
     {message ? <InlineStatus tone={message.tone} assertive={message.tone === "error"}>{message.text}</InlineStatus> : null}
 

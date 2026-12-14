@@ -7,8 +7,9 @@ import type { CreatureRecord, CreatureSighting, CreatureSightingRevealed, Creatu
 import { CREATURE_SIZES, CREATURE_TYPES, type CreatureStatBlock } from "@domain/creatures";
 import { ABILITIES, SKILLS, SKILL_ABILITY } from "@domain/rules/core/modifiers";
 
-type CreatureSort = "hitPoints" | "armorClass" | "challengeRating" | "experiencePoints" | "passivePerception" | "walkSpeed" | "flySpeed" | "swimSpeed" | "climbSpeed" | "name" | Ability | Skill;
-export const CREATURE_SORTS = ["hitPoints", "armorClass", "challengeRating", "experiencePoints", "passivePerception", "walkSpeed", "flySpeed", "swimSpeed", "climbSpeed", "name", ...ABILITIES, ...SKILLS] as readonly CreatureSort[];
+type CreatureSort = "hitPoints" | "armorClass" | "challengeRating" | "experiencePoints" | "passivePerception" | "walkSpeed" | "flySpeed" | "swimSpeed" | "climbSpeed" | "burrowSpeed" | "name" | Ability | Skill;
+export const CREATURE_SORTS = ["hitPoints", "armorClass", "challengeRating", "experiencePoints", "passivePerception", "walkSpeed", "flySpeed", "swimSpeed", "climbSpeed", "burrowSpeed", "name", ...ABILITIES, ...SKILLS] as readonly CreatureSort[];
+const ACTION_KINDS = ["trait", "action", "bonusAction", "reaction", "legendaryAction", "lairAction", "regionalEffect"] as const;
 export const SPELL_CLASSES = ["bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock", "wizard", "artificer"] as const;
 
 type Input = Record<string, unknown>;
@@ -35,6 +36,8 @@ const challenge = (block: { readonly challengeRating?: CreatureStatBlock["challe
 const challengeLabel = (block: { readonly challengeRating?: CreatureStatBlock["challengeRating"] }) => !block.challengeRating ? "—" : block.challengeRating.denominator === 1 ? String(block.challengeRating.numerator) : `${block.challengeRating.numerator}/${block.challengeRating.denominator}`;
 const modifier = (score: number) => Math.floor((score - 10) / 2);
 const isOneOf = <T extends string>(values: readonly T[], value: unknown): value is T => values.includes(value as T);
+const rangeMatches = (value: number | undefined, min: number | undefined, max: number | undefined) =>
+  min === undefined && max === undefined ? true : value !== undefined && (min === undefined || value >= min) && (max === undefined || value <= max);
 
 function text(input: Input, key: string): string {
   if (input[key] === undefined) return "";
@@ -59,18 +62,38 @@ function measure(entry: CreatureEntry, sort: CreatureSort): number | undefined {
   if (sort === "hitPoints") return entry.hitPoints;
   if (sort === "armorClass") return entry.armorClass;
   if (sort === "challengeRating") return entryChallenge(entry);
-  if (!block) return undefined;
-  if (isOneOf<Ability>(ABILITIES, sort)) return block.abilityScores[sort];
-  if (isOneOf<Skill>(SKILLS, sort)) return block.skills?.[sort] ?? modifier(block.abilityScores[SKILL_ABILITY[sort]]);
+  if (isOneOf<Ability>(ABILITIES, sort)) return block?.abilityScores[sort] ?? entry.expanded?.abilityScores?.[sort];
+  if (isOneOf<Skill>(SKILLS, sort)) return block ? block.skills?.[sort] ?? modifier(block.abilityScores[SKILL_ABILITY[sort]]) : undefined;
   switch (sort) {
-    case "experiencePoints": return block.experiencePoints;
-    case "passivePerception": return block.passivePerception;
-    case "walkSpeed": return block.speeds.walkCm;
-    case "flySpeed": return block.speeds.flyCm;
-    case "swimSpeed": return block.speeds.swimCm;
-    case "climbSpeed": return block.speeds.climbCm;
+    case "experiencePoints": return block?.experiencePoints;
+    case "passivePerception": return block?.passivePerception;
+    case "walkSpeed": return block?.speeds.walkCm ?? entry.expanded?.speeds?.walkCm;
+    case "flySpeed": return block?.speeds.flyCm ?? entry.expanded?.speeds?.flyCm;
+    case "swimSpeed": return block?.speeds.swimCm ?? entry.expanded?.speeds?.swimCm;
+    case "climbSpeed": return block?.speeds.climbCm ?? entry.expanded?.speeds?.climbCm;
+    case "burrowSpeed": return block?.speeds.burrowCm ?? entry.expanded?.speeds?.burrowCm;
     default: return undefined;
   }
+}
+
+type ActionKind = (typeof ACTION_KINDS)[number];
+interface SearchAction { readonly kind: ActionKind; readonly name: string; readonly description: string }
+function actionsOf(block: CreatureStatBlock): readonly SearchAction[] {
+  return [
+    ...(block.traits ?? []).map((item) => ({ ...item, kind: "trait" as const })),
+    ...(block.actions ?? []).map((item) => ({ ...item, kind: "action" as const })),
+    ...(block.bonusActions ?? []).map((item) => ({ ...item, kind: "bonusAction" as const })),
+    ...(block.reactions ?? []).map((item) => ({ ...item, kind: "reaction" as const })),
+    ...(block.legendaryActions?.actions ?? []).map((item) => ({ ...item, kind: "legendaryAction" as const })),
+    ...(block.lairActions ?? []).map((item) => ({ ...item, kind: "lairAction" as const })),
+    ...(block.regionalEffects ?? []).map((item) => ({ ...item, kind: "regionalEffect" as const })),
+  ];
+}
+function matchingActions(entry: CreatureEntry, query: string, kind: ActionKind | undefined): readonly SearchAction[] {
+  if (!query && !kind) return [];
+  const terms = query.split(" ").filter(Boolean);
+  const actions = entry.statBlock ? actionsOf(entry.statBlock) : (entry.expanded?.actionSearch ?? []).map((action) => ({ kind: action.kind, name: action.name, description: action.searchText }));
+  return actions.filter((action) => (!kind || action.kind === kind) && terms.every((term) => normalizeSearchText(`${action.name} ${action.description}`).includes(term)));
 }
 
 export function expandedCreature(entry: CreatureIndexEntry, statBlock?: CreatureStatBlock): CreatureEntry {
@@ -115,15 +138,41 @@ const entryChallengeLabel = (entry: CreatureEntry) => facts(entry) ? challengeLa
 export function searchCreatures(visible: readonly CreatureEntry[], input: Input, omitted: { readonly expanded?: number } = {}): CreatureListing {
   const query = text(input, "query"), type = choice(input, "type", CREATURE_TYPES), size = choice(input, "size", CREATURE_SIZES);
   const wanted = choice(input, "origin", ["all", "book", "campaign", "expanded"] as const) ?? "all";
-  const minChallenge = amount(input, "minChallenge"), maxChallenge = amount(input, "maxChallenge"), minHitPoints = amount(input, "minHitPoints");
+  const minChallenge = amount(input, "minChallenge"), maxChallenge = amount(input, "maxChallenge");
+  const minHitPoints = amount(input, "minHitPoints"), maxHitPoints = amount(input, "maxHitPoints");
+  const minArmorClass = amount(input, "minArmorClass"), maxArmorClass = amount(input, "maxArmorClass");
+  const abilityRanges: Readonly<Record<Ability, { readonly min: number | undefined; readonly max: number | undefined }>> = {
+    str: { min: amount(input, "minStrength"), max: amount(input, "maxStrength") },
+    dex: { min: amount(input, "minDexterity"), max: amount(input, "maxDexterity") },
+    con: { min: amount(input, "minConstitution"), max: amount(input, "maxConstitution") },
+    int: { min: amount(input, "minIntelligence"), max: amount(input, "maxIntelligence") },
+    wis: { min: amount(input, "minWisdom"), max: amount(input, "maxWisdom") },
+    cha: { min: amount(input, "minCharisma"), max: amount(input, "maxCharisma") },
+  };
+  const speedRanges = {
+    walkSpeed: { min: amount(input, "minWalkSpeed"), max: amount(input, "maxWalkSpeed") },
+    flySpeed: { min: amount(input, "minFlySpeed"), max: amount(input, "maxFlySpeed") },
+    swimSpeed: { min: amount(input, "minSwimSpeed"), max: amount(input, "maxSwimSpeed") },
+    climbSpeed: { min: amount(input, "minClimbSpeed"), max: amount(input, "maxClimbSpeed") },
+    burrowSpeed: { min: amount(input, "minBurrowSpeed"), max: amount(input, "maxBurrowSpeed") },
+  } as const;
+  const actionQuery = text(input, "actionQuery"), actionKind = choice(input, "actionKind", ACTION_KINDS);
+  if (input.hover !== undefined && typeof input.hover !== "boolean") throw new Error("Valor inválido para hover.");
+  const hover = input.hover as boolean | undefined;
   const sort = choice(input, "sortBy", CREATURE_SORTS) ?? (query || wanted === "campaign" ? "name" : "challengeRating");
+  const abilityOutput = ABILITIES.some((ability) => abilityRanges[ability].min !== undefined || abilityRanges[ability].max !== undefined) || isOneOf<Ability>(ABILITIES, sort);
+  const speedOutput = (["walkSpeed", "flySpeed", "swimSpeed", "climbSpeed", "burrowSpeed"] as const).some((speed) => speedRanges[speed].min !== undefined || speedRanges[speed].max !== undefined) || ["walkSpeed", "flySpeed", "swimSpeed", "climbSpeed", "burrowSpeed"].includes(sort);
   const ascending = input.order === "asc" || (input.order !== "desc" && sort === "name");
   const limit = limitOf(input), terms = query.split(" ").filter(Boolean);
   const all = visible.filter((entry) => wanted === "all" || entry.origin === (wanted === "book" ? "livro" : wanted === "expanded" ? "ampliado" : "campanha"));
   const candidates = all.filter((entry) => (!type || matchesType(entry, type)) && (!size || facts(entry)?.size === size) &&
     (input.includeSwarms !== false || !facts(entry)?.isSwarm) &&
-    (minChallenge === undefined || (entryChallenge(entry) ?? -1) >= minChallenge) && (maxChallenge === undefined || (entryChallenge(entry) ?? Infinity) <= maxChallenge) &&
-    (minHitPoints === undefined || (entry.hitPoints ?? -1) >= minHitPoints) &&
+    rangeMatches(entryChallenge(entry), minChallenge, maxChallenge) && rangeMatches(entry.hitPoints, minHitPoints, maxHitPoints) &&
+    rangeMatches(entry.armorClass, minArmorClass, maxArmorClass) &&
+    ABILITIES.every((ability) => rangeMatches(entry.statBlock?.abilityScores[ability] ?? entry.expanded?.abilityScores?.[ability], abilityRanges[ability].min, abilityRanges[ability].max)) &&
+    (["walkSpeed", "flySpeed", "swimSpeed", "climbSpeed", "burrowSpeed"] as const).every((speed) => rangeMatches(measure(entry, speed), speedRanges[speed].min, speedRanges[speed].max)) &&
+    (hover === undefined || (entry.statBlock?.speeds.hover ?? entry.expanded?.speeds?.hover) === hover) &&
+    (!actionQuery && !actionKind || matchingActions(entry, actionQuery, actionKind).length > 0) &&
     (!terms.length || terms.every((term) => normalizeSearchText([entry.name, ...(entry.expanded?.aliases ?? [])].join(" ")).includes(term))));
   // Without the value there is no place in the ranking; saying so is better than guessing one.
   const unranked = sort === "name" ? [] : candidates.filter((entry) => measure(entry, sort) === undefined);
@@ -147,10 +196,15 @@ export function searchCreatures(visible: readonly CreatureEntry[], input: Input,
   const detail = input.detail === true && shown.length <= 3;
   const rows = shown.map((entry) => {
     const block = entry.statBlock, known = facts(entry);
+    const foundActions = matchingActions(entry, actionQuery, actionKind);
+    const attributes = block?.abilityScores ?? entry.expanded?.abilityScores;
+    const speeds = block?.speeds ?? entry.expanded?.speeds;
     return {
       nome: entry.name, origem: entry.origin, ...(entry.kind ? { categoria: entry.kind } : {}), ...(known ? { tipo: known.creatureType, ...(known.isSwarm ? { enxame: true } : {}), tamanho: known.size, nd: challengeLabel(known) } : {}), ...(block ? { dados: block.hitPoints.hitDice } : {}),
       pv: entry.hitPoints ?? "não informado", ca: entry.armorClass ?? "não informada",
+      ...(abilityOutput && attributes ? { atributos: attributes } : {}), ...(speedOutput && speeds ? { deslocamento: speeds } : {}),
       ...(sort !== "name" && sort !== "hitPoints" && sort !== "armorClass" && sort !== "challengeRating" ? { [sort]: measure(entry, sort) } : {}), fonte: origin(entry),
+      ...((actionQuery || actionKind) ? { acoes: foundActions.map(({ kind, name, description }) => ({ tipo: kind, nome: name, ...(input.detail === true ? { descricao: description } : {}) })) } : {}),
       ...(detail ? { ...(block ? { ficha: block } : {}), ...(entry.details ? { detalhes: entry.details } : {}) } : {}),
     };
   });
@@ -158,7 +212,8 @@ export function searchCreatures(visible: readonly CreatureEntry[], input: Input,
   const unrankedCampaign = unranked.filter((entry) => entry.origin === "campanha");
   // Imported creatures that matched in the catalog but were not brought over still count.
   const extra = wanted === "all" || wanted === "expanded" ? omitted.expanded ?? 0 : 0;
-  const note = `${matched + extra} de ${all.length + extra} criaturas visíveis para esta pessoa atendem ao filtro; ${shown.length} listadas.${tied ? ` ${tied} empate(s) omitido(s).` : ""}${hidden.length ? ` Empatadas com a última listada e fora da lista: ${names(hidden)}.` : ""}${unrankedCampaign.length ? ` Da campanha, sem valor conhecido para ${sort} e por isso fora da ordem: ${names(unrankedCampaign)}.` : ""} Indique a origem (livro, ampliado ou campanha); "ampliado" é o catálogo importado, com material oficial e de fãs (a fonte diz qual). Só afirme o que está aqui.${matched ? "" : " Nada encontrado no livro nem no que esta pessoa pode ver da campanha: diga exatamente isso, sem concluir que não existe; não tente nomes ao acaso."}`;
+  const scope = wanted === "book" ? "livro" : wanted === "expanded" ? "catálogo ampliado" : wanted === "campaign" ? "campanha" : "livro, catálogo ampliado e campanha";
+  const note = `${matched + extra} de ${all.length + extra} criaturas visíveis para esta pessoa atendem ao filtro; ${shown.length} listadas.${tied ? ` ${tied} empate(s) omitido(s).` : ""}${hidden.length ? ` Empatadas com a última listada e fora da lista: ${names(hidden)}.` : ""}${unrankedCampaign.length ? ` Da campanha, sem valor conhecido para ${sort} e por isso fora da ordem: ${names(unrankedCampaign)}.` : ""} Indique a origem (livro, ampliado ou campanha); "ampliado" é o catálogo importado, com material oficial e de fãs (a fonte diz qual). Só afirme o que está aqui.${matched ? "" : ` Nada encontrado no ${scope} visível nesta consulta: diga exatamente isso, sem concluir que não existe; não tente nomes ao acaso.`}`;
   const line = (entry: CreatureEntry) => `${entry.name}: ${facts(entry) ? `ND ${entryChallengeLabel(entry)}, ` : ""}PV ${entry.hitPoints ?? "não informado"}, CA ${entry.armorClass ?? "não informada"} (${origin(entry)})`;
   const book = shown.filter((entry) => entry.origin !== "campanha");
   return { content: JSON.stringify({ observacao: note, ordenadoPor: sort, criaturas: rows }), title: "Criaturas do catálogo", locator: `${book.some((entry) => entry.expanded) ? "Livro e catálogo ampliado" : "Livro"} · ordem: ${sort}${input.topPerChallenge === true ? " · melhor de cada ND" : ""}`,

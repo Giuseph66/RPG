@@ -11,7 +11,7 @@ import { allotmentsOf, castingSourcesOf, CLASS_CASTING, preparedLimitFor, projec
 
 import { ABILITY_LABELS, formatRef, LANGUAGE_LABELS, PROFICIENCY_LABELS, SKILL_LABELS, TOOL_PROFICIENCY_OPTIONS } from "../creation/mapping";
 import { OptionList, SpellPicker } from "./ChoiceViews";
-import { guideFor } from "./guides";
+import { guideFor, supplementChoiceTitle } from "./guides";
 import { DRUIDIC_SWAP_PATTERN, hitPointGainFor, missingChoiceMessage, missingChoices, projectHitPoints, pruneObsoleteSelections, reviewIssues, type HpMode } from "./review";
 import { SubclassPicker } from "./SubclassPicker";
 import { spellBrief } from "../spell-info";
@@ -97,7 +97,7 @@ export function LevelUpWizard({ character, derived, pack: characterPack, spellIn
   const blocking = issues.filter((entry) => entry.blocking);
   const needsSubclass = Boolean(definition) && !existing?.subclassId && targetLevel >= (definition?.subclassSelectionLevel ?? 99);
 
-  const labelFor = (id: string): string => (SKILL_LABELS as Record<string, string>)[id] ?? (ABILITY_LABELS as Record<string, string>)[id] ?? LANGUAGE_LABELS[id] ?? PROFICIENCY_LABELS[id] ?? pack.features.get(asEntityId(id))?.name ?? formatRef(id);
+  const labelFor = (id: string): string => (SKILL_LABELS as Record<string, string>)[id] ?? (ABILITY_LABELS as Record<string, string>)[id] ?? LANGUAGE_LABELS[id] ?? PROFICIENCY_LABELS[id] ?? pack.features.get(asEntityId(id))?.name ?? pack.equipment.get(asEntityId(id))?.name ?? formatRef(id);
   const nameOf = (id: string): string => pack.features.get(asEntityId(id))?.name ?? labelFor(id);
   const setChoice = (choiceId: string, ids: readonly string[]) => setSelections((current) => ({ ...current, [choiceId]: ids }));
   const chooseClass = (id: string) => { setClassId(id); setSubclassId(undefined); setSelections({}); setSwapDraft({}); setOptionalPicks([]); setHpMode("average"); setHpAmount(undefined); setRollId(undefined); setMessage(undefined); };
@@ -123,7 +123,7 @@ export function LevelUpWizard({ character, derived, pack: characterPack, spellIn
     const flavor = choiceFlavor(choice);
     const selected = selections[choice.id] ?? [];
     const max = choice.count.max;
-    const title = choiceTitle(choice.id);
+    const title = supplementChoiceTitle(choice.id) ?? choiceTitle(choice.id);
     const guide = guideFor(choice.id);
     const heading = <><h3>{title}</h3>{guide ? <details className={styles.guide} open><summary>O que é e como escolher</summary><p>{guide.what}</p><ul>{guide.how.map((line) => <li key={line}>{line}</li>)}</ul></details> : null}</>;
     if (flavor === "asi") {
@@ -295,12 +295,12 @@ export function LevelUpWizard({ character, derived, pack: characterPack, spellIn
     if (step === "choices") return <SectionCard heading="Escolhas da classe" headingLevel={2}>{otherChoices.map(renderChoice)}</SectionCard>;
     if (step === "spells") return <SectionCard heading="Magias" headingLevel={2}>{spellChoices.map(renderChoice)}</SectionCard>;
     const spellNameOr = (id: string): string => pack.spells.get(asEntityId(id))?.name ?? nameOf(id);
-    const summaryLines = choiceArray.map((entry) => ({ title: choiceTitle(entry.choiceId), names: entry.selectedIds.map((ref) => spellNameOr(String(ref.entityId))) }));
+    const summaryLines = choiceArray.map((entry) => ({ title: supplementChoiceTitle(entry.choiceId) ?? choiceTitle(entry.choiceId), names: entry.selectedIds.map((ref) => spellNameOr(String(ref.entityId))) }));
     // Avisos de escolhas faltantes: informam, nunca bloqueiam. A mesa decide o que completar depois.
     const reviewView: EvolutionViewContext = { ...view, selections: choiceArray };
     const isSwapId = (choiceId: string) => /swap/.test(choiceId);
     const missing = missingChoices(choices, choiceArray, {
-      titleOf: choiceTitle,
+      titleOf: (id: string) => supplementChoiceTitle(id) ?? choiceTitle(id),
       isSwap: (choice) => choiceFlavor(choice) === "swap" || isSwapId(choice.id),
       isAlternative: (choice) => ["asi", "feat"].includes(choiceFlavor(choice)),
       hasOptions: (choice) => {

@@ -244,6 +244,8 @@ export interface SpellbookEntry {
   readonly id: Uuid;
   readonly spellRef: DefinitionRef;
   readonly castingSourceId: Uuid;
+  /** Fichas anteriores podem ter entradas sem origem registrada. */
+  readonly origin?: "learned" | "copied";
 }
 
 export interface PreparedSelection {

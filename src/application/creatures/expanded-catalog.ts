@@ -1,4 +1,5 @@
 import { isCreatureStatBlock, isSafeCreatureImageSource, type CreatureImageReference, type CreatureStatBlock, type CreatureType } from "@domain/creatures";
+import type { Ability } from "@domain/contracts/primitives";
 import { CREATURE_IMAGE_MANIFEST } from "@data/creatures/image-manifest";
 
 /** Public location emitted by the creature catalogue generator. */
@@ -9,6 +10,14 @@ export const DEFAULT_CREATURE_RESULT_LIMIT = 48;
 
 export type CreatureCatalogSource = "existing" | "expanded";
 export type CreatureCatalogEntryStatus = "ready" | "metadata" | "dynamic";
+export type CreatureActionIndexKind = "trait" | "action" | "bonusAction" | "reaction" | "legendaryAction" | "lairAction" | "regionalEffect";
+
+export interface CreatureActionIndex {
+  readonly kind: CreatureActionIndexKind;
+  readonly name: string;
+  /** Normalized name + description used for text search; full action data stays lazy in detail chunks. */
+  readonly searchText: string;
+}
 
 export interface CreatureReferenceSummary {
   readonly status: "metadata" | "dynamic";
@@ -43,6 +52,10 @@ export interface CreatureIndexEntry {
   readonly challengeRating?: CreatureStatBlock["challengeRating"];
   readonly hitPoints?: number;
   readonly armorClass?: number;
+  /** Lightweight combat metadata; complete stat blocks remain in lazy chunks. */
+  readonly abilityScores?: Partial<Readonly<Record<Ability, number>>>;
+  readonly speeds?: Readonly<{ readonly walkCm?: number; readonly climbCm?: number; readonly swimCm?: number; readonly flyCm?: number; readonly burrowCm?: number; readonly hover?: boolean }>;
+  readonly actionSearch?: readonly CreatureActionIndex[];
   /** URL HTTPS (or same-origin path) kept as metadata; bytes are loaded by the UI only. */
   readonly image?: CreatureImageReference;
   readonly tags?: readonly string[];
@@ -94,6 +107,33 @@ export interface CreatureSearchFilters {
   readonly maxChallenge?: number;
   readonly minHitPoints?: number;
   readonly maxHitPoints?: number;
+  readonly minArmorClass?: number;
+  readonly maxArmorClass?: number;
+  readonly minStrength?: number;
+  readonly maxStrength?: number;
+  readonly minDexterity?: number;
+  readonly maxDexterity?: number;
+  readonly minConstitution?: number;
+  readonly maxConstitution?: number;
+  readonly minIntelligence?: number;
+  readonly maxIntelligence?: number;
+  readonly minWisdom?: number;
+  readonly maxWisdom?: number;
+  readonly minCharisma?: number;
+  readonly maxCharisma?: number;
+  readonly minWalkSpeed?: number;
+  readonly maxWalkSpeed?: number;
+  readonly minFlySpeed?: number;
+  readonly maxFlySpeed?: number;
+  readonly minSwimSpeed?: number;
+  readonly maxSwimSpeed?: number;
+  readonly minClimbSpeed?: number;
+  readonly maxClimbSpeed?: number;
+  readonly minBurrowSpeed?: number;
+  readonly maxBurrowSpeed?: number;
+  readonly hover?: boolean;
+  readonly actionQuery?: string;
+  readonly actionKind?: CreatureActionIndexKind;
   readonly includeSwarms?: boolean;
   /** Defaults to true; false limits results to validated combat-ready fichas. */
   readonly includeReferences?: boolean;
@@ -102,7 +142,7 @@ export interface CreatureSearchFilters {
   /** "relevance" (padrão): nomes que batem com a busca primeiro, fichas prontas antes de referências. "name": só ordem alfabética. */
   readonly order?: "relevance" | "name";
   /** Ordena pelo valor do índice; entradas sem o valor ficam de fora. */
-  readonly sortBy?: "challengeRating" | "hitPoints" | "armorClass";
+  readonly sortBy?: "challengeRating" | "hitPoints" | "armorClass" | "walkSpeed" | "flySpeed" | "swimSpeed" | "climbSpeed" | "burrowSpeed" | Ability;
   readonly descending?: boolean;
   /** Com `sortBy`, mantém só as primeiras N de cada ND. */
   readonly perChallenge?: number;
@@ -176,6 +216,9 @@ interface RawIndexEntry {
   readonly challengeRating?: unknown;
   readonly hitPoints?: unknown;
   readonly armorClass?: unknown;
+  readonly abilityScores?: unknown;
+  readonly speeds?: unknown;
+  readonly actionSearch?: unknown;
   readonly tags?: unknown;
   readonly image?: unknown;
   readonly sourceId?: unknown;
@@ -216,6 +259,34 @@ const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(v
 const asText = (value: unknown): string | undefined => typeof value === "string" && value.trim() ? value.trim() : undefined;
 const asTextArray = (value: unknown): readonly string[] | undefined => Array.isArray(value) && value.every((item) => typeof item === "string") ? value : undefined;
 const asSha256 = (value: unknown): string | undefined => typeof value === "string" && /^[a-f0-9]{64}$/i.test(value.trim()) ? value.trim().toLowerCase() : undefined;
+const ABILITY_KEYS = ["str", "dex", "con", "int", "wis", "cha"] as const;
+const SPEED_KEYS = ["walkCm", "flyCm", "swimCm", "climbCm", "burrowCm"] as const;
+const ACTION_KINDS: readonly CreatureActionIndexKind[] = ["trait", "action", "bonusAction", "reaction", "legendaryAction", "lairAction", "regionalEffect"];
+
+function abilityScoresIndex(value: unknown): Partial<Readonly<Record<Ability, number>>> | undefined {
+  if (!isRecord(value)) return undefined;
+  const result: Partial<Record<Ability, number>> = {};
+  for (const key of ABILITY_KEYS) if (typeof value[key] === "number" && Number.isFinite(value[key])) result[key] = value[key] as number;
+  return Object.keys(result).length ? result : undefined;
+}
+
+function speedsIndex(value: unknown): CreatureIndexEntry["speeds"] {
+  if (!isRecord(value)) return undefined;
+  const result: Record<string, number> = {};
+  for (const key of SPEED_KEYS) if (typeof value[key] === "number" && Number.isFinite(value[key])) result[key] = value[key] as number;
+  if (typeof value.hover === "boolean") return { ...result, hover: value.hover };
+  return Object.keys(result).length ? result as CreatureIndexEntry["speeds"] : undefined;
+}
+
+function actionSearchIndex(value: unknown): readonly CreatureActionIndex[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const result = value.flatMap((item): CreatureActionIndex[] => {
+    if (!isRecord(item) || typeof item.name !== "string" || !item.name.trim() || typeof item.searchText !== "string") return [];
+    if (!ACTION_KINDS.includes(item.kind as CreatureActionIndexKind)) return [];
+    return [{ kind: item.kind as CreatureActionIndexKind, name: item.name.trim(), searchText: normalizeCreatureSearchText(item.searchText) }];
+  });
+  return result.length ? result : undefined;
+}
 
 function canonicalReferenceUrl(sourceId: string, sourceEntryId?: string): string | undefined {
   if (!sourceId.startsWith("dm-toolkit-legacy-details-") || !sourceEntryId || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(sourceEntryId)) return undefined;
@@ -291,6 +362,10 @@ function challengeNumber(value: CreatureStatBlock["challengeRating"] | undefined
   return value === null || value === undefined ? undefined : value.numerator / value.denominator;
 }
 
+function rangeMatches(value: number | undefined, min: number | undefined, max: number | undefined): boolean {
+  return min === undefined && max === undefined ? true : value !== undefined && (min === undefined || value >= min) && (max === undefined || value <= max);
+}
+
 function asChallenge(value: unknown): CreatureStatBlock["challengeRating"] | undefined {
   if (value === null) return null;
   if (!isRecord(value)) return undefined;
@@ -314,6 +389,9 @@ function asIndexEntry(value: unknown, source: CreatureCatalogSource): CreatureIn
   const referenceChunkSha256 = asSha256(raw.referenceChunkSha256);
   const referenceChunkContentSha256 = asSha256(raw.referenceChunkContentSha256);
   const reference = status === "ready" ? undefined : referenceSummary(raw.reference, status, sourceId ?? "", sourceEntryId);
+  const abilityScores = abilityScoresIndex(raw.abilityScores);
+  const speeds = speedsIndex(raw.speeds);
+  const actionSearch = actionSearchIndex(raw.actionSearch);
   if (!id || !name || !sourceId || (status === "ready" && (!creatureType || !size || challengeRating === undefined)) || (status !== "ready" && !reference && !referenceChunk)) return undefined;
   const chunk = asText(raw.chunk) ?? asText(raw.chunkPath) ?? asText(raw.detailChunk);
   const image = imageReference(raw.image, sourceId);
@@ -323,6 +401,9 @@ function asIndexEntry(value: unknown, source: CreatureCatalogSource): CreatureIn
     ...(raw.isSwarm === true ? { isSwarm: true } : {}),
     ...(typeof raw.hitPoints === "number" && Number.isFinite(raw.hitPoints) ? { hitPoints: raw.hitPoints } : {}),
     ...(typeof raw.armorClass === "number" && Number.isFinite(raw.armorClass) ? { armorClass: raw.armorClass } : {}),
+    ...(abilityScores ? { abilityScores } : {}),
+    ...(speeds ? { speeds } : {}),
+    ...(actionSearch ? { actionSearch } : {}),
     ...(image ? { image } : {}),
     ...(asTextArray(raw.tags) ? { tags: asTextArray(raw.tags) } : {}),
     ...(sourceEntryId ? { sourceEntryId } : {}),
@@ -359,6 +440,7 @@ function existingIndex(existing: readonly CreatureStatBlock[]): readonly Creatur
     ...(CREATURE_IMAGE_MANIFEST[String(creature.id)]?.apiName ? { aliases: [CREATURE_IMAGE_MANIFEST[String(creature.id)]!.apiName] } : {}), creatureType: creature.creatureType, size: creature.size,
     ...(creature.isSwarm ? { isSwarm: true } : {}), challengeRating: creature.challengeRating, hitPoints: creature.hitPoints.average,
     armorClass: creature.armorClass, ...(creature.tags ? { tags: creature.tags } : {}),
+    abilityScores: creature.abilityScores, speeds: { walkCm: creature.speeds.walkCm, climbCm: creature.speeds.climbCm, swimCm: creature.speeds.swimCm, flyCm: creature.speeds.flyCm, burrowCm: creature.speeds.burrowCm, ...(typeof creature.speeds.hover === "boolean" ? { hover: creature.speeds.hover } : {}) },
     ...(creature.image ? { image: creature.image } : {}),
     sourceId: String(creature.sourceRefs[0]?.sourceId ?? "existing"), source: "existing" as const,
   }));
@@ -745,6 +827,23 @@ export function createExpandedCreatureCatalog(options: ExpandedCreatureCatalogOp
       const query = normalizeCreatureSearchText(filters.query ?? "");
       const terms = query.split(" ").filter(Boolean);
       const minChallenge = filters.minChallenge, maxChallenge = filters.maxChallenge;
+      const abilityRanges: Readonly<Record<Ability, { readonly min: number | undefined; readonly max: number | undefined }>> = {
+        str: { min: filters.minStrength, max: filters.maxStrength },
+        dex: { min: filters.minDexterity, max: filters.maxDexterity },
+        con: { min: filters.minConstitution, max: filters.maxConstitution },
+        int: { min: filters.minIntelligence, max: filters.maxIntelligence },
+        wis: { min: filters.minWisdom, max: filters.maxWisdom },
+        cha: { min: filters.minCharisma, max: filters.maxCharisma },
+      };
+      const speedRanges = {
+        walkCm: { min: filters.minWalkSpeed, max: filters.maxWalkSpeed },
+        flyCm: { min: filters.minFlySpeed, max: filters.maxFlySpeed },
+        swimCm: { min: filters.minSwimSpeed, max: filters.maxSwimSpeed },
+        climbCm: { min: filters.minClimbSpeed, max: filters.maxClimbSpeed },
+        burrowCm: { min: filters.minBurrowSpeed, max: filters.maxBurrowSpeed },
+      } as const;
+      const actionQuery = normalizeCreatureSearchText(filters.actionQuery ?? "");
+      const actionTerms = actionQuery.split(" ").filter(Boolean);
       const index = loaded.value;
       const keys = searchKeysFor(index);
       // "Carregar mais" repete a mesma busca com outro offset: a lista já filtrada e ordenada é reaproveitada.
@@ -766,20 +865,34 @@ export function createExpandedCreatureCatalog(options: ExpandedCreatureCatalogOp
         const challenge = challengeNumber(entry.challengeRating);
         const challengeFilterMatches = (minChallenge === undefined && maxChallenge === undefined) || (challenge !== undefined && (minChallenge === undefined || challenge >= minChallenge) && (maxChallenge === undefined || challenge <= maxChallenge));
         const hitPointFilterMatches = (filters.minHitPoints === undefined && filters.maxHitPoints === undefined) || (entry.hitPoints !== undefined && (filters.minHitPoints === undefined || entry.hitPoints >= filters.minHitPoints) && (filters.maxHitPoints === undefined || entry.hitPoints <= filters.maxHitPoints));
+        const abilityFilterMatches = ABILITY_KEYS.every((ability) => rangeMatches(entry.abilityScores?.[ability], abilityRanges[ability].min, abilityRanges[ability].max));
+        const speedFilterMatches = SPEED_KEYS.every((speed) => rangeMatches(entry.speeds?.[speed], speedRanges[speed].min, speedRanges[speed].max));
+        const hoverFilterMatches = filters.hover === undefined || entry.speeds?.hover === filters.hover;
+        const actionFilterMatches = !actionTerms.length && !filters.actionKind || Boolean(entry.actionSearch?.some((action) => (!filters.actionKind || action.kind === filters.actionKind) && actionTerms.every((term) => action.searchText.includes(term))));
         return (!terms.length || terms.every((term) => searchable.includes(term))) &&
           (!filters.creatureType || entry.creatureType === filters.creatureType) &&
           (!filters.creatureTypes?.length || (entry.creatureType !== undefined && filters.creatureTypes.includes(entry.creatureType))) &&
           (!filters.challenges?.length || (challenge !== undefined && filters.challenges.includes(challenge))) &&
           (!filters.size || entry.size === filters.size) &&
           (filters.includeSwarms !== false || entry.isSwarm !== true) &&
-          challengeFilterMatches && hitPointFilterMatches;
+          challengeFilterMatches && hitPointFilterMatches &&
+          rangeMatches(entry.armorClass, filters.minArmorClass, filters.maxArmorClass) && abilityFilterMatches && speedFilterMatches && hoverFilterMatches && actionFilterMatches;
       });
       // Fichas prontas sempre antes das referências (que só aparecem no fim da lista).
       // "relevance": dentro de cada bloco, nomes que batem com a busca primeiro; "name": só ordem alfabética.
       const statusRank: Record<CreatureCatalogEntryStatus, number> = { ready: 0, dynamic: 1, metadata: 2 };
       const sortBy = filters.sortBy;
       if (sortBy) {
-        const value = (entry: CreatureIndexEntry) => sortBy === "challengeRating" ? challengeNumber(entry.challengeRating) : entry[sortBy];
+        const value = (entry: CreatureIndexEntry): number | undefined => {
+          if (sortBy === "challengeRating") return challengeNumber(entry.challengeRating);
+          if (sortBy === "hitPoints" || sortBy === "armorClass") return entry[sortBy];
+          if (sortBy === "walkSpeed") return entry.speeds?.walkCm;
+          if (sortBy === "flySpeed") return entry.speeds?.flyCm;
+          if (sortBy === "swimSpeed") return entry.speeds?.swimCm;
+          if (sortBy === "climbSpeed") return entry.speeds?.climbCm;
+          if (sortBy === "burrowSpeed") return entry.speeds?.burrowCm;
+          return entry.abilityScores?.[sortBy];
+        };
         const direction = filters.descending ? -1 : 1;
         const sorted = filtered.filter((entry) => value(entry) !== undefined)
           .sort((left, right) => (value(left)! - value(right)!) * direction || keys.get(left)!.name.localeCompare(keys.get(right)!.name));

@@ -38,8 +38,39 @@ function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
+const ACTION_GROUPS = [
+  ["trait", "traits"], ["action", "actions"], ["bonusAction", "bonusActions"], ["reaction", "reactions"],
+  ["lairAction", "lairActions"], ["regionalEffect", "regionalEffects"],
+];
+const ABILITY_KEYS = ["str", "dex", "con", "int", "wis", "cha"];
+const SPEED_KEYS = ["walkCm", "flyCm", "swimCm", "climbCm", "burrowCm"];
+
+function lightweightAbilities(stat) {
+  const values = Object.fromEntries(ABILITY_KEYS.filter((key) => Number.isFinite(stat?.abilityScores?.[key])).map((key) => [key, stat.abilityScores[key]]));
+  return Object.keys(values).length ? values : undefined;
+}
+
+function lightweightSpeeds(stat) {
+  const values = Object.fromEntries(SPEED_KEYS.filter((key) => Number.isFinite(stat?.speeds?.[key])).map((key) => [key, stat.speeds[key]]));
+  if (typeof stat?.speeds?.hover === "boolean") values.hover = stat.speeds.hover;
+  return Object.keys(values).length ? values : undefined;
+}
+
+function lightweightActions(stat) {
+  const groups = ACTION_GROUPS.flatMap(([kind, field]) => Array.isArray(stat?.[field]) ? stat[field].map((action) => ({ kind, action })) : []);
+  if (stat?.legendaryActions && Array.isArray(stat.legendaryActions.actions)) groups.push(...stat.legendaryActions.actions.map((action) => ({ kind: "legendaryAction", action })));
+  const actions = groups.flatMap(({ kind, action }) => {
+    const name = typeof action?.name === "string" ? action.name.trim() : "";
+    if (!name) return [];
+    const description = typeof action.description === "string" ? action.description : "";
+    return [{ kind, name, searchText: normalizeName(`${name} ${description}`) }];
+  });
+  return actions.length ? actions : undefined;
+}
+
 function indexRecord(record, chunk) {
   const stat = record.statBlock ?? {};
+  const abilityScores = lightweightAbilities(stat), speeds = lightweightSpeeds(stat), actionSearch = lightweightActions(stat);
   return {
     id: record.id,
     name: record.name,
@@ -51,6 +82,9 @@ function indexRecord(record, chunk) {
     ...(stat.isSwarm === true ? { isSwarm: true } : {}),
     ...(typeof stat.hitPoints?.average === "number" && Number.isFinite(stat.hitPoints.average) ? { hitPoints: stat.hitPoints.average } : {}),
     ...(typeof stat.armorClass === "number" && Number.isFinite(stat.armorClass) ? { armorClass: stat.armorClass } : {}),
+    ...(abilityScores ? { abilityScores } : {}),
+    ...(speeds ? { speeds } : {}),
+    ...(actionSearch ? { actionSearch } : {}),
     ...(stat.challengeRating !== undefined ? { challengeRating: stat.challengeRating } : {}),
     ...(Array.isArray(stat.tags) && stat.tags.length ? { tags: stat.tags } : {}),
     ...(Array.isArray(record.aliases) && record.aliases.length ? { aliases: record.aliases } : {}),

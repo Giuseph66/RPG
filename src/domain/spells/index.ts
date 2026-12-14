@@ -9,8 +9,51 @@ import { type Duration, type DurationExpiryTrigger, type SourceRef } from "@doma
 import { applyDamage, applyHealing, type DamageDefense } from "@domain/rules/combat";
 import { applyCondition } from "@domain/rules/conditions";
 import { spendResource } from "@domain/rules/resources";
+import { appError, err, ok, type AppError, type Result } from "@domain/contracts/errors";
 
 export * from "./sorcery";
+
+export interface ArcaneRecoveryRequest {
+  readonly poolIds: readonly Uuid[];
+  readonly shortRestConfirmed: boolean;
+  readonly capacity?: number;
+}
+
+/** Recupera espaços após confirmação explícita de descanso curto; não toca pools de pacto. */
+export function restoreArcaneRecovery(character: Character, request: ArcaneRecoveryRequest): Result<Character, AppError> {
+  if (!request.shortRestConfirmed) return err(appError.validation("shortRestConfirmed", "Recuperação Arcana exige confirmação do descanso curto pelo mestre."));
+  const wizardLevel = Math.max(0, ...character.classes.filter((entry) => entry.classId === ("wizard" as EntityId)).map((entry) => entry.level));
+  if (wizardLevel < 1) return err(appError.validation("classes", "Recuperação Arcana exige pelo menos um nível de Mago."));
+  const capacity = Math.max(1, Math.ceil(wizardLevel / 2));
+  if (request.poolIds.length === 0) return err(appError.validation("poolIds", "Selecione ao menos um espaço para recuperar."));
+  const keys = new Set<string>();
+  let total = 0;
+  const slots = request.poolIds.map((poolId) => {
+    const candidates = character.spellSlots.filter((candidate) => candidate.poolId === poolId && candidate.kind !== "pact" && candidate.temporarySorcery !== true && candidate.spent > 0).sort((left, right) => right.slotLevel - left.slotLevel);
+    return candidates[0];
+  });
+  for (const slot of slots) {
+    if (!slot) return err(appError.validation("poolIds", "Espaço não encontrado, já cheio ou pertencente a pacto."));
+    if (slot.slotLevel >= 6) return err(appError.validation("poolIds", "Recuperação Arcana não recupera espaços de 6º círculo ou superior."));
+    const key = `${slot.poolId}:${slot.slotLevel}`;
+    if (keys.has(key)) return err(appError.validation("slots", "O mesmo espaço foi selecionado mais de uma vez."));
+    keys.add(key);
+    total += slot.slotLevel;
+  }
+  if (total > capacity) return err(appError.validation("slots", `A Recuperação Arcana permite no máximo ${capacity} círculos somados neste descanso.`));
+  const recoveryRef = { rulesetId: character.rulesetRef.id, entityId: "wizard.arcane-recovery" as EntityId };
+  const resource = character.resources.find((candidate) => candidate.definitionRef.rulesetId === recoveryRef.rulesetId && candidate.definitionRef.entityId === recoveryRef.entityId);
+  if (!resource) return err(appError.validation("resources", "Recurso de Recuperação Arcana não encontrado."));
+  if (resource.spent >= 1) return err(appError.validation("resources", "Recuperação Arcana já foi usada desde o último descanso longo."));
+  return ok({
+    ...character,
+    resources: character.resources.map((candidate) => candidate.id === resource.id ? { ...candidate, spent: candidate.spent + 1 } : candidate),
+    spellSlots: character.spellSlots.map((candidate) => slots.some((slot) => slot?.poolId === candidate.poolId && slot.slotLevel === candidate.slotLevel) ? { ...candidate, spent: candidate.spent - 1 } : candidate),
+  });
+}
+
+/** Alias de domínio mantido para consumidores que já usam o nome curto. */
+export const arcaneRecovery = restoreArcaneRecovery;
 
 export interface SpellResolutionContext {
   readonly classId?: EntityId;
@@ -380,7 +423,7 @@ export function castSpell(character: Character, spell: SpellDefinition, request:
   const ritualAllowed = classDescriptor?.ritualCasting ?? classId === "wizard";
   if (!known && !prepared && !inSpellbook) return reject(spell, "Magia não está conhecida, preparada ou no grimório da fonte escolhida.");
   if (accessKind === "known" && !known) return reject(spell, "A fonte exige uma magia conhecida.");
-  if ((accessKind === "prepared" || accessKind === "spellbook-prepared") && !prepared && !(request.mode === "ritual" && accessKind === "spellbook-prepared" && inSpellbook)) return reject(spell, "A fonte exige uma magia preparada.");
+  if (spell.level > 0 && (accessKind === "prepared" || accessKind === "spellbook-prepared") && !prepared && !(request.mode === "ritual" && accessKind === "spellbook-prepared" && inSpellbook)) return reject(spell, "A fonte exige uma magia preparada.");
   if (request.mode === "ritual") {
     if (!spell.ritual) return reject(spell, "Esta magia não possui marca ritual.");
     if (!ritualAllowed) return reject(spell, "A fonte escolhida não concede capacidade de conjuração ritual.");
@@ -465,10 +508,16 @@ export function previewCast(character: Character, spell: SpellDefinition, reques
     && spell.targetType.manualResolution === true
     && spell.pendingDecisionIds.length > 0
     && spell.pendingDecisionIds.every((decisionId) => decisionId === "PEND-SPELL-STRUCTURE");
+  const ritualTime = request.mode === "ritual" ? (() => {
+    const base = spell.castingTime;
+    if (base.kind === "minutes") return { kind: "minutes" as const, amount: (base.amount ?? 0) + 10, unit: "minute" as const };
+    if (base.kind === "hours") return { kind: "minutes" as const, amount: (base.amount ?? 0) * 60 + 10, unit: "minute" as const };
+    return { kind: "minutes" as const, amount: 10, unit: "minute" as const };
+  })() : spell.castingTime;
   const preview: CastPreview = {
     ...(request.mode === "normal" && spell.level > 0 && request.resourcePoolId && request.slotLevel !== undefined ? { slotCost: { poolId: request.resourcePoolId, slotLevel: request.slotLevel } } : {}),
     resourceCosts: [],
-    actionCost: request.mode === "ritual" ? { kind: "minutes", amount: 10, unit: "minute" } : spell.castingTime,
+    actionCost: ritualTime,
     componentsConsumed: sourceFor(character, request)?.featureSpellOverrides?.some((entry) => sameRef(entry.spellRef, request.spellRef) && entry.ignoreMaterialComponents === true) ? [] : spell.components.material?.consumed && spell.components.material.requiredItemKind ? [spell.components.material.requiredItemKind] : [],
     ...(character.concentration && spell.concentration && !request.featureCastingOption ? { concentrationReplaced: { priorEffectSourceRef: character.concentration.sourceRef } } : {}),
     interventionsRequired: spell.pendingDecisionIds
