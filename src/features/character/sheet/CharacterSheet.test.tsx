@@ -258,7 +258,7 @@ describe("CharacterSheet", () => {
     await mounted.unmount();
   });
 
-  it("mantém chaves distintas para a mesma magia concedida por origens diferentes", async () => {
+  it("consolida uma única linha para a mesma magia concedida por origens diferentes", async () => {
     const rulesetId = minimalCharacter.rulesetRef.id;
     const ref = (id: string) => ({ rulesetId, entityId: asEntityId(id) });
     const spellRef = ref("druidismo");
@@ -269,9 +269,114 @@ describe("CharacterSheet", () => {
     const spellOptions = [{ ref: spellRef, name: "Druidismo", level: 0, school: "transmutation", ritual: false, concentration: false }];
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const mounted = await mount(<CharacterSheet character={withCharacter({ castingSources })} derived={derived} spellOptions={spellOptions} />);
-    expect(mounted.container.querySelectorAll('section[aria-label="Truques"] ul > li')).toHaveLength(2);
+    expect(mounted.container.querySelectorAll('section[aria-label="Truques"] ul > li')).toHaveLength(1);
     expect(error.mock.calls.some(([message]) => String(message).includes("same key"))).toBe(false);
     await mounted.unmount();
     error.mockRestore();
   });
+
+  it("consolida a ficha de Bromm multiclasse sem perder magias fixas do Domínio da Vida", async () => {
+    const rulesetId = minimalCharacter.rulesetRef.id;
+    const ref = (id: string) => ({ rulesetId, entityId: asEntityId(id) });
+    const sourceOf = (id: string, grantingId: string) => ({ id: asUuid(id), grantingRef: ref(grantingId), ability: "wis" as const, knownSpellRefs: [], preparedSpellRefs: [], spellbookRefs: [], resourcePoolIds: [] });
+    const clericId = "88888888-8888-4888-8888-888888888888";
+    const druidId = "77777777-7777-4777-8777-777777777777";
+    const cleric = { ...sourceOf(clericId, "cleric"), id: asUuid(clericId), knownSpellRefs: [ref("cleric-cantrip-1"), ref("cleric-cantrip-2"), ref("shared-cantrip")], preparedSpellRefs: [ref("cleric-prep-1"), ref("cleric-prep-2"), ref("cleric-prep-3"), ref("cleric-prep-4")] };
+    const druid = { ...sourceOf(druidId, "druid"), id: asUuid(druidId), knownSpellRefs: [ref("druid-cantrip-1"), ref("druid-cantrip-2"), ref("shared-cantrip")], preparedSpellRefs: [ref("druid-prep-1"), ref("druid-prep-2"), ref("druid-prep-3"), ref("druid-prep-4"), ref("druid-prep-5")] };
+    const fixed = [{ id: "bencao", name: "Bênção" }, { id: "cure-wounds", name: "Curar Ferimentos" }];
+    const spellOptions = [
+      ["cleric-cantrip-1", "Luz", 0], ["cleric-cantrip-2", "Orientação", 0], ["druid-cantrip-1", "Chicote de Espinhos", 0], ["druid-cantrip-2", "Rajada de Veneno", 0], ["shared-cantrip", "Resistência", 0],
+      ["cleric-prep-1", "Comando", 1], ["cleric-prep-2", "Santuário", 1], ["cleric-prep-3", "Infligir Ferimentos", 1], ["cleric-prep-4", "Detectar o Bem e o Mal", 1],
+      ["druid-prep-1", "Falar com Animais", 1], ["druid-prep-2", "Fogo das Fadas", 1], ["druid-prep-3", "Névoa Obscurecente", 1], ["druid-prep-4", "Enredar", 1], ["druid-prep-5", "Bênção da Natureza", 1],
+      ["bencao", "Bênção", 1], ["cure-wounds", "Curar Ferimentos", 1],
+    ].map(([id, name, level]) => ({ ref: ref(String(id)), name: String(name), level: Number(level), school: "evocation" as const, ritual: false, concentration: false })).concat({ ref: ref("wizard-only-second"), name: "Lâmina Flamejante", level: 2, school: "evocation" as const, ritual: false, concentration: false, classes: ["wizard"] });
+    const brommDerived: CharacterDerived = {
+      ...derived,
+      abilityScores: [...derived.abilityScores.filter((entry) => entry.ability !== "wis"), { ability: "wis", score: explanation(16), modifier: explanation(3) }],
+    };
+    const character = withCharacter({
+      name: "Bromm",
+      classes: [{ classId: asEntityId("cleric"), subclassId: asEntityId("life-domain"), level: 1, choices: [] }, { classId: asEntityId("druid"), level: 2, choices: [] }],
+      castingSources: [cleric, druid],
+      spellSlots: [{ poolId: asUuid("55555555-5555-4555-8555-555555555555"), kind: "spellcasting", slotLevel: 1, spent: 0 }, { poolId: asUuid("66666666-6666-4666-8666-666666666666"), kind: "spellcasting", slotLevel: 2, spent: 0 }],
+      preparedSelections: fixed.map(({ id }) => ({ castingSourceId: cleric.id, spellRef: ref(id), alwaysPrepared: true })),
+    });
+    const service = { update: vi.fn(() => ({ ok: true as const, value: character })), save: vi.fn(async () => ({ ok: true as const, value: character.revision })), retry: vi.fn(), flush: vi.fn() };
+    const mounted = await mount(<CharacterSheet character={character} derived={brommDerived} spellOptions={spellOptions} service={service} />);
+    expect(mounted.container.querySelector('section[aria-label="Truques"] h3')?.textContent).toContain("5/5");
+    expect(mounted.container.querySelector('section[aria-label="Magias"] h3')?.textContent).toContain("11/11");
+    expect(mounted.container.querySelectorAll('section[aria-label="Truques"] ul > li')).toHaveLength(5);
+    expect(mounted.container.querySelectorAll('section[aria-label="Magias"] ul > li')).toHaveLength(11);
+    expect([...mounted.container.querySelectorAll('section[aria-label="Truques"] li')].filter((li) => li.textContent?.includes("Resistência"))).toHaveLength(1);
+    const manage = [...mounted.container.querySelectorAll("button")].find((button) => button.textContent?.includes("Gerenciar"));
+    expect(manage).toBeDefined();
+    await click(manage as HTMLElement);
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    expect(dialog).toBeTruthy();
+    const fixedLabels = [...dialog.querySelectorAll("label")].filter((label) => fixed.some(({ name }) => label.querySelector("input")?.nextElementSibling?.textContent === name));
+    expect(fixedLabels).toHaveLength(2);
+    expect(fixedLabels.every((label) => label.querySelector("input")?.hasAttribute("disabled"))).toBe(true);
+    expect(dialog.textContent).toContain("Sempre preparada");
+    expect(dialog.textContent).toContain("2º círculo");
+    const secondLevelOption = [...dialog.querySelectorAll("label")].find((label) => label.querySelector("input")?.nextElementSibling?.textContent === "Lâmina Flamejante");
+    expect(secondLevelOption === undefined || secondLevelOption.querySelector("input")?.hasAttribute("disabled")).toBe(true);
+    const levelOneSummary = [...dialog.querySelectorAll("details > summary")].find((summary) => summary.textContent?.includes("1º círculo"));
+    expect(levelOneSummary).toBeDefined();
+    const levelTwoSummary = [...dialog.querySelectorAll("details > summary")].find((summary) => summary.textContent?.includes("2º círculo"));
+    expect(levelTwoSummary).toBeDefined();
+    expect(levelTwoSummary?.parentElement?.textContent).toContain("Este espaço pode elevar magias de círculos inferiores.");
+    await mounted.unmount();
+  });
+
+  it("realoca compartilhada ao liberar uma exclusiva sem mover fixas do clérigo", async () => {
+    const rulesetId = minimalCharacter.rulesetRef.id;
+    const ref = (id: string) => ({ rulesetId, entityId: asEntityId(id) });
+    const clericId = asUuid("88888888-8888-4888-8888-888888888888");
+    const druidId = asUuid("77777777-7777-4777-8777-777777777777");
+    const cleric = { id: clericId, grantingRef: ref("cleric"), ability: "wis" as const, knownSpellRefs: [ref("cleric-cantrip-1"), ref("cleric-cantrip-2"), ref("cleric-cantrip-3")], preparedSpellRefs: [ref("cleric-exclusive-1"), ref("cleric-exclusive-2"), ref("cleric-exclusive-3"), ref("healing-word")], spellbookRefs: [], resourcePoolIds: [] };
+    const druid = { id: druidId, grantingRef: ref("druid"), ability: "wis" as const, knownSpellRefs: [ref("druid-cantrip-1"), ref("druid-cantrip-2")], preparedSpellRefs: [ref("druid-exclusive-1"), ref("druid-exclusive-2"), ref("druid-exclusive-3"), ref("druid-exclusive-4")], spellbookRefs: [], resourcePoolIds: [] };
+    const options = [
+      ["protecao-contra-o-bem-e-mal", "Proteção contra o Bem e o Mal", ["cleric"]], ["cleric-exclusive-1", "Detectar Magia", ["cleric"]], ["cleric-exclusive-2", "Comando", ["cleric"]], ["cleric-exclusive-3", "Raio Guiador", ["cleric"]], ["cleric-exclusive-4", "Santuário", ["cleric"]],
+      ["healing-word", "Palavra Curativa", ["cleric", "druid"]], ["druid-exclusive-1", "Enredar", ["druid"]], ["druid-exclusive-2", "Fogo das Fadas", ["druid"]], ["druid-exclusive-3", "Névoa Obscurecente", ["druid"]], ["druid-exclusive-4", "Salto", ["druid"]],
+      ["bencao", "Bênção", ["cleric"]], ["cure-wounds", "Curar Ferimentos", ["cleric", "druid"]],
+    ].map(([id, name, classes]) => ({ ref: ref(String(id)), name: String(name), level: 1, school: "abjuration", ritual: false, concentration: false, classes: classes as string[] }));
+    const character = withCharacter({
+      classes: [{ classId: asEntityId("cleric"), subclassId: asEntityId("life-domain"), level: 1, choices: [] }, { classId: asEntityId("druid"), level: 2, choices: [] }],
+      castingSources: [cleric, druid],
+      preparedSelections: [{ castingSourceId: clericId, spellRef: ref("bencao"), alwaysPrepared: true }, { castingSourceId: clericId, spellRef: ref("cure-wounds"), alwaysPrepared: true }],
+    });
+    const updates: Character[] = [];
+    let state = character;
+    const service = { update: vi.fn((mutator: (current: Character) => Character) => { state = mutator(state); updates.push(state); return { ok: true as const, value: state }; }), save: vi.fn(async () => ({ ok: true as const, value: state.revision })), retry: vi.fn(), flush: vi.fn() };
+    const mounted = await mount(<CharacterSheet character={state} derived={brommDerivedForTest(derived)} spellOptions={options} service={service} />);
+    await click([...mounted.container.querySelectorAll("button")].find((button) => button.textContent?.includes("Gerenciar")) as HTMLElement);
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    expect(dialog.textContent).toContain("10/11");
+    const protection = [...dialog.querySelectorAll("label")].find((label) => label.querySelector("input")?.nextElementSibling?.textContent === "Proteção contra o Bem e o Mal");
+    expect(protection).toBeDefined();
+    await click(protection?.querySelector("input") as HTMLElement);
+    expect(updates).toHaveLength(1);
+    const clericAfter = state.castingSources.find((source) => String(source.grantingRef.entityId) === "cleric")!;
+    const druidAfter = state.castingSources.find((source) => String(source.grantingRef.entityId) === "druid")!;
+    expect(clericAfter.preparedSpellRefs.map((spell) => String(spell.entityId))).toContain("protecao-contra-o-bem-e-mal");
+    expect(clericAfter.preparedSpellRefs.filter((spell) => String(spell.entityId) === "healing-word")).toHaveLength(1);
+    expect(druidAfter.preparedSpellRefs.filter((spell) => String(spell.entityId) === "healing-word")).toHaveLength(0);
+    expect([...clericAfter.preparedSpellRefs, ...druidAfter.preparedSpellRefs].filter((spell) => String(spell.entityId) === "healing-word")).toHaveLength(1);
+    expect(clericAfter.preparedSpellRefs.filter((spell) => ["bencao", "cure-wounds"].includes(String(spell.entityId)))).toHaveLength(2);
+    expect(clericAfter.preparedSpellRefs.filter((spell) => !["bencao", "cure-wounds"].includes(String(spell.entityId))).length).toBe(5);
+    expect(druidAfter.preparedSpellRefs.length).toBe(4);
+    expect([...clericAfter.preparedSpellRefs, ...druidAfter.preparedSpellRefs].filter((spell) => !["bencao", "cure-wounds"].includes(String(spell.entityId))).length).toBe(9);
+    expect(state.preparedSelections.filter((selection) => selection.alwaysPrepared)).toHaveLength(2);
+    expect(dialog.textContent).toContain("11/11");
+    const sanctuary = [...dialog.querySelectorAll("label")].find((label) => label.querySelector("input")?.nextElementSibling?.textContent === "Santuário");
+    expect(sanctuary).toBeDefined();
+    await click(sanctuary?.querySelector("input") as HTMLElement);
+    expect(service.update).toHaveBeenCalledTimes(1);
+    expect((sanctuary?.querySelector("input") as HTMLInputElement).checked).toBe(false);
+    await mounted.unmount();
+  });
 });
+
+function brommDerivedForTest(base: CharacterDerived): CharacterDerived {
+  return { ...base, abilityScores: [...base.abilityScores.filter((entry) => entry.ability !== "wis"), { ability: "wis", score: explanation(16), modifier: explanation(3) }] };
+}

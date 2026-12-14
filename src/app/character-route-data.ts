@@ -20,6 +20,7 @@ import type { SpellDefinition } from "@domain/contracts/definitions/spell";
 import { composeCharacterRuleContent } from "@domain/character/creation/optional-rules";
 import { EXTRACTED_PHB_SPELLS } from "@data/spells/spells-book-catalog";
 import { OPTION_GROUPS } from "@data/evolution/options";
+import { SUBCLASS_CASTING } from "@domain/character/evolution/spell-tables";
 import type { FeatureInfo, FeatureInfoLookup, RacialUnlock, SubclassInfo, SubclassInfoLookup } from "@features/character/evolution";
 
 /** Itens concretos do catálogo (sem escolhas abstratas como "símbolo sagrado à escolha"). */
@@ -72,22 +73,43 @@ function schoolKey(schoolPtBr: string): string {
  */
 export function spellOptionsFor(character: Character, pack: RulePack | undefined): readonly SheetSpellOption[] {
   if (!pack) return [];
+  const possessed = character.castingSources.flatMap((source) => [
+    ...source.knownSpellRefs,
+    ...source.preparedSpellRefs,
+    ...source.spellbookRefs,
+  ]);
+  const preparedSelections = character.preparedSelections ?? [];
+  const possessedIds = new Set([
+    ...possessed.map((ref) => String(ref.entityId)),
+    ...preparedSelections.map((selection) => String(selection.spellRef.entityId)),
+  ]);
   const classIds = new Set(character.castingSources.map((source) => String(source.grantingRef.entityId)));
-  if (classIds.size === 0) return [];
-  const maxSlot = character.spellSlots.reduce((max, slot) => Math.max(max, slot.slotLevel), 0);
-  // Lista expandida do patrono (bruxo): magias de outras listas que entram na da classe.
-  const expanded = new Set(character.classes.flatMap((entry) => {
+  const hasWizardSource = character.castingSources.some((source) => String(source.grantingRef.entityId) === "wizard");
+  const extractedById = new Map(EXTRACTED_PHB_SPELLS.map((spell) => [spell.id, spell]));
+  const expanded = new Map<string, Set<string>>();
+  const addExpanded = (id: string, owner: string) => expanded.set(id, new Set([...(expanded.get(id) ?? []), owner]));
+  character.classes.forEach((entry) => {
     const subclass = entry.subclassId ? pack.subclasses.get(entry.subclassId) : undefined;
-    return (subclass?.spellGrants ?? []).filter((grant) => !grant.alwaysPrepared && grant.level <= entry.level).map((grant) => String(grant.spellRef.entityId));
-  }));
+    const listOwner = SUBCLASS_CASTING[String(entry.subclassId)]?.spellListClassId ?? String(entry.classId);
+    for (const grant of (subclass?.spellGrants ?? []).filter((candidate) => !candidate.alwaysPrepared && candidate.level <= entry.level)) addExpanded(String(grant.spellRef.entityId), listOwner);
+  });
+  // Cavaleiro Místico e Trapaceiro Arcano usam a lista de Mago, embora sua
+  // concessão seja identificada pela subclasse em grantingRef.
+  if (["eldritch-knight", "arcane-trickster"].some((id) => classIds.has(id))) classIds.add("wizard");
+  const maxSlot = character.spellSlots.reduce((max, slot) => Math.max(max, slot.slotLevel), 0);
   // Magias Adicionais de Mago (Tasha p. 68): só com o pack ligado e só a allowlist; "wizard" é acrescentado a `classes` apenas nelas.
   // Opt-in vale por `selectedSupplementIds` (mesmo sem registro de opção automática) ou por seleção de opção do pack.
-  const tashaWizard = classIds.has("wizard") && ((character.selectedSupplementIds ?? []).some((id) => String(id) === TASHA_WIZARD_OPTIONAL_PACK_ID) || (character.optionalRuleSelections ?? []).some((selection) => String(selection.supplementId) === TASHA_WIZARD_OPTIONAL_PACK_ID));
+  const tashaWizard = hasWizardSource && ((character.selectedSupplementIds ?? []).some((id) => String(id) === TASHA_WIZARD_OPTIONAL_PACK_ID) || (character.optionalRuleSelections ?? []).some((selection) => String(selection.supplementId) === TASHA_WIZARD_OPTIONAL_PACK_ID));
   const tashaIds = new Set<string>(tashaWizard ? TASHA_ADDITIONAL_WIZARD_SPELL_IDS : []);
   const base = EXTRACTED_PHB_SPELLS
-    .filter((spell) => (spell.classes.some((classId) => classIds.has(classId)) || tashaIds.has(spell.id) || expanded.has(spell.id) || expanded.has(String(pack.spells.get(spell.id as never)?.id ?? ""))) && spell.level <= maxSlot)
+    .filter((spell) => (spell.classes.some((classId) => classIds.has(classId)) || tashaIds.has(spell.id) || expanded.has(spell.id) || expanded.has(String(pack.spells.get(spell.id as never)?.id ?? "")) || possessedIds.has(spell.id)) && (spell.level <= maxSlot || possessedIds.has(spell.id)))
     .map((spell) => {
       const structured = pack.spells.get(spell.id as never);
+      const id = String(structured?.id ?? spell.id);
+      const classes = [...spell.classes.map(String)];
+      const expandedOwners = new Set([...(expanded.get(spell.id) ?? []), ...(expanded.get(id) ?? [])]);
+      for (const owner of expandedOwners) if (!classes.includes(owner)) classes.push(owner);
+      if (tashaIds.has(spell.id) && !classes.includes("wizard")) classes.push("wizard");
       return {
         ref: { rulesetId: pack.manifest.id, entityId: (structured?.id ?? spell.id) as never },
         name: structured?.name ?? spell.name,
@@ -95,9 +117,19 @@ export function spellOptionsFor(character: Character, pack: RulePack | undefined
         school: structured?.school ?? schoolKey(spell.schoolPtBr),
         ritual: spell.ritual,
         concentration: structured?.concentration ?? /concentra/i.test(spell.duration),
-        classes: [...spell.classes.map(String), ...(tashaIds.has(spell.id) && !spell.classes.some((classId) => String(classId) === "wizard") ? ["wizard"] : [])],
+        classes,
       };
     });
+  const legacy = [...possessedIds]
+    .filter((id) => !extractedById.has(id))
+    .map((id) => {
+      const definition = pack.spells.get(id as never);
+      if (!definition) return undefined;
+      return {
+        ref: { rulesetId: pack.manifest.id, entityId: definition.id }, name: definition.name, level: definition.level,
+        school: definition.school, ritual: definition.ritual, concentration: definition.concentration, classes: definition.classes.map(String),
+      };
+    }).filter((option): option is NonNullable<typeof option> => option !== undefined);
   // Sete magias publicadas pelo pack Tasha (fora de EXTRACTED_PHB_SPELLS): só com opt-in; sem duplicar ids já listados.
   const published: SheetSpellOption[] = [];
   if (tashaWizard) {
@@ -112,7 +144,9 @@ export function spellOptionsFor(character: Character, pack: RulePack | undefined
       }
     }
   }
-  return [...base, ...published].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "pt-BR"));
+  const unique = new Map<string, SheetSpellOption>();
+  for (const option of [...base, ...legacy, ...published]) unique.set(String(option.ref.entityId), option);
+  return [...unique.values()].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "pt-BR"));
 }
 
 /** Junta as linhas quebradas do PDF; parágrafo novo só após frase encerrada em linha curta. */

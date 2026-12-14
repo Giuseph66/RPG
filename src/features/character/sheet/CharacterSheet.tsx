@@ -49,14 +49,12 @@ import { asEntityId, asUuid, type EntityType } from "@domain/contracts/ids";
 import type { AppError, Result } from "@domain/contracts/errors";
 import { ArcaneRecoveryControl } from "./ArcaneRecoveryControl";
 import { WizardBookManagerModal, WizardGrimoire } from "./WizardBook";
-import wizardStyles from "./wizard-book.module.css";
 import { CantripFormulaControl } from "./CantripFormulaControl";
 import { hasWizardlyQuill, restoreArcaneRecovery, specialistSchool, swapWizardCantrip, summarizeWizardBook, updateWizardBook, wizardSourceOf, type ArcaneRecoveryRequest, type WizardBookOperationKind } from "./wizard-book-adapter";
 
 import {
   ABILITY_LABELS,
   EQUIPMENT_CATEGORY_LABELS,
-  KNOWN_SPELL_CLASSES,
   SKILL_ABILITY,
   SKILL_LABELS,
   SPELL_SCHOOL_LABELS,
@@ -69,7 +67,7 @@ import {
   preparedSpellCount,
 } from "./mapping";
 import { bonusCantripCount } from "@domain/character/evolution/spell-rules";
-import { spellsKnownAt } from "@domain/character/evolution/spell-tables";
+import { CLASS_CASTING, SUBCLASS_CASTING, cantripsKnownAt, ownSlots, spellsKnownAt } from "@domain/character/evolution/spell-tables";
 import { EditCharacterModal, PortraitModal, SpellManagerModal } from "./SheetEditors";
 import { SpellIcon } from "./SpellIcon";
 import { useRuleHint, type RuleHintProps, type RuleQuery } from "@features/compendium";
@@ -229,7 +227,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
   const [skillsExpanded, setSkillsExpanded] = useState(false);
   const [inventoryExpanded, setInventoryExpanded] = useState(false);
   const [managingSpells, setManagingSpells] = useState(false);
-  const [managedSourceId, setManagedSourceId] = useState<string>();
+  const [managingWizardBook, setManagingWizardBook] = useState(false);
   const [viewingPortrait, setViewingPortrait] = useState(false);
   const [hpAmount, setHpAmount] = useState("");
   const [conditionToAdd, setConditionToAdd] = useState("");
@@ -406,56 +404,212 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
     || categoryRank(equipmentInfo?.(String(a.equipmentRef.entityId))?.category) - categoryRank(equipmentInfo?.(String(b.equipmentRef.entityId))?.category));
   const visibleInventory = inventoryExpanded ? sortedInventory : sortedInventory.slice(0, ITEMS_COMPACT_COUNT);
 
-  // Magias: conhecidas + preparadas + grimório, sem duplicatas.
+  // Magias: conhecidas + preparadas + grimório, com uma única linha por ID.
   const spellById = new Map((spellOptions ?? []).map((option) => [String(option.ref.entityId), option]));
   // A gestão de magias é só das fontes de classe (ou de subclasse de terço); fontes raciais são fixas.
   const isClassSource = (entry: (typeof castingSources)[number]): boolean => character.classes.some((owned) => String(owned.classId) === String(entry.grantingRef.entityId) || (owned.subclassId !== undefined && String(owned.subclassId) === String(entry.grantingRef.entityId)));
   const classSources = castingSources.filter(isClassSource);
-  // Multiclasse: o jogador escolhe qual fonte "Gerenciar" abre (ex.: Mago ao lado de outra conjuradora).
-  const source = classSources.find((entry) => entry.id === managedSourceId) ?? classSources[0];
+  const source = classSources[0];
   const sourceClassId = source ? String(source.grantingRef.entityId) : undefined;
-  // O grimório do Mago aparece na seção própria; só o que ele conhece/preparou entra nas colunas, para o contador não misturar livro e preparo.
-  const spellEntries = castingSources.flatMap((entry) => [...new Map((String(entry.grantingRef.entityId) === "wizard" && isClassSource(entry) ? [...entry.knownSpellRefs, ...entry.preparedSpellRefs] : [...entry.knownSpellRefs, ...entry.preparedSpellRefs, ...entry.spellbookRefs]).map((ref) => [String(ref.entityId), ref])).values()].map((ref) => ({
-    castingSourceId: entry.id,
-    ref,
-    ability: entry.ability,
-    option: spellById.get(String(ref.entityId)),
-    prepared: preparedSelections.some((selection) => selection.castingSourceId === entry.id && selection.spellRef.entityId === ref.entityId),
-  }))).sort((a, b) => (a.option?.level ?? 0) - (b.option?.level ?? 0));
-  const cantripEntries = spellEntries.filter((entry) => (entry.option?.level ?? 0) === 0);
-  const leveledEntries = spellEntries.filter((entry) => (entry.option?.level ?? 0) > 0);
-  const selectedSpellIds = new Set(spellEntries.map((entry) => String(entry.ref.entityId)));
-  const sourceLevel = character.classes.find((entry) => String(entry.classId) === sourceClassId)?.level ?? totalLevel;
-  const sourceModifier = source ? abilityMap.get(source.ability)?.modifier.value ?? 0 : 0;
-  const knownCaster = sourceClassId ? KNOWN_SPELL_CLASSES.has(sourceClassId) : false;
+  const sourceProfile = (entry: (typeof castingSources)[number]) => {
+    const key = String(entry.grantingRef.entityId);
+    return CLASS_CASTING[key] ?? SUBCLASS_CASTING[key];
+  };
+  const sourceListId = (entry: (typeof castingSources)[number]): string => sourceProfile(entry)?.spellListClassId ?? String(entry.grantingRef.entityId);
+  const sourceParentClassId = (entry: (typeof castingSources)[number]): string => {
+    const profile = sourceProfile(entry);
+    return profile && "classId" in profile ? String(profile.classId) : String(entry.grantingRef.entityId);
+  };
+  const sourceLevelOf = (entry: (typeof castingSources)[number]): number => {
+    const profile = sourceProfile(entry);
+    const classId = profile && "classId" in profile ? profile.classId : String(entry.grantingRef.entityId);
+    return character.classes.find((owned) => String(owned.classId) === classId)?.level ?? 0;
+  };
+  const sourceMaxCircleOf = (entry: (typeof castingSources)[number]): number => {
+    const profile = sourceProfile(entry);
+    return profile ? ownSlots(profile.profile, sourceLevelOf(entry)).length : Number.POSITIVE_INFINITY;
+  };
+  const sourceIsKnown = (entry: (typeof castingSources)[number]): boolean => sourceProfile(entry)?.kind === "known";
+  const refsForSource = (entry: (typeof castingSources)[number]) => [
+    ...entry.knownSpellRefs,
+    ...entry.preparedSpellRefs,
+    ...(String(entry.grantingRef.entityId) === "wizard" && isClassSource(entry) ? [] : entry.spellbookRefs),
+    ...preparedSelections.filter((selection) => selection.castingSourceId === entry.id).map((selection) => selection.spellRef),
+  ];
+  const spellEntries = (() => {
+    const grouped = new Map<string, { castingSourceIds: string[]; ref: (typeof castingSources)[number]["knownSpellRefs"][number]; abilities: string[]; option?: SheetSpellOption; prepared: boolean; alwaysPrepared: boolean }>();
+    for (const entry of castingSources) {
+      for (const ref of new Map(refsForSource(entry).map((item) => [String(item.entityId), item])).values()) {
+        const id = String(ref.entityId);
+        const selections = preparedSelections.filter((item) => item.castingSourceId === entry.id && String(item.spellRef.entityId) === id);
+        const current = grouped.get(id) ?? { castingSourceIds: [], ref, abilities: [], option: spellById.get(id), prepared: false, alwaysPrepared: false };
+        if (!current.castingSourceIds.includes(entry.id)) current.castingSourceIds.push(entry.id);
+        if (!current.abilities.includes(entry.ability)) current.abilities.push(entry.ability);
+        current.prepared ||= entry.preparedSpellRefs.some((item) => String(item.entityId) === id) || selections.length > 0;
+        current.alwaysPrepared ||= selections.some((item) => item.alwaysPrepared);
+        grouped.set(id, current);
+      }
+    }
+    return [...grouped.values()].sort((a, b) => (a.option?.level ?? 0) - (b.option?.level ?? 0));
+  })();
+  const cantripEntries = spellEntries.filter((entry) => (entry.option?.level ?? 1) === 0);
+  const leveledEntries = spellEntries.filter((entry) => (entry.option?.level ?? 1) > 0);
+  const managedEntries = spellEntries.filter((entry) => entry.castingSourceIds.some((id) => classSources.some((sourceEntry) => sourceEntry.id === id)));
+  const selectedSpellIds = new Set(managedEntries.map((entry) => String(entry.ref.entityId)));
+  const alwaysPreparedIds = new Set(managedEntries.filter((entry) => entry.alwaysPrepared).map((entry) => String(entry.ref.entityId)));
+  const optionEligibleForSource = (entry: (typeof castingSources)[number], option: SheetSpellOption): boolean => {
+    const id = String(option.ref.entityId);
+    const list = sourceListId(entry);
+    const listEligible = option.classes === undefined || option.classes.includes(list) || option.classes.includes(String(entry.grantingRef.entityId));
+    if (!listEligible || (option.level > 0 && option.level > sourceMaxCircleOf(entry))) return false;
+    // No seletor conjunto, o Mago só pode preparar o que já está no próprio grimório.
+    if (String(entry.grantingRef.entityId) === "wizard" && option.level > 0 && !entry.spellbookRefs.some((ref) => String(ref.entityId) === id) && !entry.preparedSpellRefs.some((ref) => String(ref.entityId) === id)) return false;
+    return true;
+  };
+  const manageableSpellOptions = (spellOptions ?? []).filter((option) => classSources.some((entry) => optionEligibleForSource(entry, option) || refsForSource(entry).some((ref) => String(ref.entityId) === String(option.ref.entityId))));
+  const exclusiveSpellOwners = new Map<string, string>();
+  const sharedSpellParticipants = new Map<string, readonly string[]>();
+  for (const option of manageableSpellOptions) {
+    const owners = [...new Map(classSources.filter((entry) => optionEligibleForSource(entry, option)).map((entry) => {
+      const classId = sourceParentClassId(entry);
+      return [classId, name("class", classId)] as const;
+    })).entries()];
+    const id = String(option.ref.entityId);
+    if (owners.length === 1) exclusiveSpellOwners.set(id, owners[0]![1]);
+    else if (owners.length > 1) sharedSpellParticipants.set(id, owners.map(([, label]) => label));
+  }
+  const showExclusiveOwnerHeaders = new Set(classSources.map(sourceParentClassId)).size > 1;
+  const nonClassLeveledIds = new Set(spellEntries.filter((entry) => (entry.option?.level ?? 1) > 0 && !entry.castingSourceIds.some((id) => classSources.some((sourceEntry) => sourceEntry.id === id))).map((entry) => String(entry.ref.entityId)));
   // Truques que a subclasse concede além da tabela da classe (Domínio da Natureza, Círculo da Terra).
   // Truques raciais (ex.: Alto Elfo) não contam no limite de truques da classe.
-  const racialCantrips = castingSources.filter((entry) => !isClassSource(entry)).flatMap((entry) => entry.knownSpellRefs).filter((ref) => (spellById.get(String(ref.entityId))?.level ?? 1) === 0).length;
-  const bonusCantrips = bonusCantripCount(character.classes) + racialCantrips;
-  const cantripTotalLimit = sourceClassId && cantripsKnown(sourceClassId, sourceLevel) !== undefined ? (cantripsKnown(sourceClassId, sourceLevel) as number) + bonusCantrips : undefined;
-  const leveledTotalLimit = sourceClassId ? (preparedSpellCount(sourceClassId, sourceLevel, sourceModifier) ?? (knownCaster ? spellsKnownAt(sourceClassId, sourceLevel) : undefined)) : undefined;
+  const bonusCantrips = bonusCantripCount(character.classes);
+  const cantripLimits = classSources.map((entry) => {
+    const key = String(entry.grantingRef.entityId);
+    return cantripsKnown(key, sourceLevelOf(entry)) ?? cantripsKnownAt(key, sourceLevelOf(entry));
+  }).filter((limit): limit is number => limit > 0);
+  const cantripSelectableLimit = classSources.length > 0 ? cantripLimits.reduce((sum, limit) => sum + limit, 0) + bonusCantrips : undefined;
+  const nonManagedCantripIds = new Set(spellEntries.filter((entry) => entry.option?.level === 0 && !entry.castingSourceIds.some((id) => classSources.some((sourceEntry) => sourceEntry.id === id))).map((entry) => String(entry.ref.entityId)));
+  const cantripTotalLimit = cantripSelectableLimit === undefined ? undefined : cantripSelectableLimit + nonManagedCantripIds.size;
+  const leveledLimits = classSources.map((entry) => {
+    const key = String(entry.grantingRef.entityId);
+    const level = sourceLevelOf(entry);
+    const modifier = abilityMap.get(entry.ability)?.modifier.value ?? 0;
+    return preparedSpellCount(key, level, modifier) ?? (sourceIsKnown(entry) ? spellsKnownAt(key, level) : undefined);
+  }).filter((limit): limit is number => limit !== undefined);
+  const leveledDailyLimit = classSources.length > 0 ? leveledLimits.reduce((sum, limit) => sum + limit, 0) : undefined;
+  const leveledTotalLimit = leveledDailyLimit === undefined ? undefined : leveledDailyLimit + new Set([...alwaysPreparedIds, ...nonClassLeveledIds]).size;
+  const leveledModalLimit = leveledDailyLimit === undefined ? undefined : leveledDailyLimit + alwaysPreparedIds.size;
+  const knownCaster = classSources.length > 0 && classSources.every(sourceIsKnown);
+  const spellSelectionLabel = knownCaster ? "Magias conhecidas" : classSources.every((entry) => !sourceIsKnown(entry)) ? "Magias preparadas" : "Magias conhecidas/preparadas";
   const slotGroups = [...character.spellSlots.reduce((groups, slot) => {
     const key = `${slot.kind}:${slot.slotLevel}`;
     const group = groups.get(key) ?? { kind: slot.kind, level: slot.slotLevel, total: 0, spent: 0 };
     groups.set(key, { ...group, total: group.total + 1, spent: group.spent + (slot.spent > 0 ? 1 : 0) });
     return groups;
   }, new Map<string, { kind: string; level: number; total: number; spent: number }>()).values()].sort((a, b) => a.level - b.level);
+  const spellSlotLevels = new Set(slotGroups.map((group) => group.level));
+  const classAccessibleSpellLevels = new Set<number>(classSources.length > 0 ? [0] : []);
+  for (const level of new Set([...spellSlotLevels, ...manageableSpellOptions.map((option) => option.level)])) {
+    if (level > 0 && classSources.some((entry) => level <= sourceMaxCircleOf(entry))) classAccessibleSpellLevels.add(level);
+  }
 
   const updateSpells = (ids: ReadonlySet<string>) => {
-    if (!source) return;
-    const options = [...ids].map((id) => spellById.get(id)).filter((option): option is SheetSpellOption => option !== undefined);
-    const cantrips = options.filter((option) => option.level === 0).map((option) => option.ref);
-    const leveled = options.filter((option) => option.level > 0).map((option) => option.ref);
-    const nextSource = knownCaster
-      ? { ...source, knownSpellRefs: [...cantrips, ...leveled], preparedSpellRefs: [] }
-      : { ...source, knownSpellRefs: cantrips, preparedSpellRefs: leveled };
+    if (classSources.length === 0) return;
+    const fixedIds = new Set(preparedSelections.filter((selection) => selection.alwaysPrepared && classSources.some((entry) => entry.id === selection.castingSourceId)).map((selection) => String(selection.spellRef.entityId)));
+    const sourcePlans = classSources.map((entry) => {
+      const fixed = new Set(preparedSelections.filter((selection) => selection.castingSourceId === entry.id && selection.alwaysPrepared).map((selection) => String(selection.spellRef.entityId)));
+      const existing = new Set(refsForSource(entry).map((ref) => String(ref.entityId)));
+      const assigned = new Set<string>(fixed);
+      return { entry, fixed, existing, assigned };
+    });
+    const canUse = (plan: (typeof sourcePlans)[number], id: string, option: SheetSpellOption): boolean => {
+      if (plan.fixed.has(id)) return true;
+      return optionEligibleForSource(plan.entry, option);
+    };
+    const selectable = [...ids].map((id) => ({ id, option: spellById.get(id) })).filter((item): item is { id: string; option: SheetSpellOption } => item.option !== undefined);
+    const originalOwners = new Map<string, (typeof sourcePlans)[number][]>();
+    for (const plan of sourcePlans) for (const id of plan.existing) originalOwners.set(id, [...(originalOwners.get(id) ?? []), plan]);
+    // Legados selecionados não têm opção para alocação, mas ainda ocupam sua categoria.
+    for (const id of ids) if (!spellById.has(id)) originalOwners.get(id)?.[0]?.assigned.add(id);
+    const assign = (id: string): boolean => {
+      const option = spellById.get(id);
+      if (!option || fixedIds.has(id)) return fixedIds.has(id);
+      const eligible = sourcePlans.filter((plan) => canUse(plan, id, option));
+      const owner = eligible.find((plan) => plan.existing.has(id)) ?? eligible[0];
+      if (!owner) return false;
+      owner.assigned.add(id);
+      return true;
+    };
+    const rejectionMessage = (id: string): string => {
+      const option = spellById.get(id);
+      if (!option) return `A magia ${id} não está disponível para esta ficha; a seleção não foi gravada.`;
+      return `${option.name} não está disponível na lista, no círculo ou no grimório de nenhuma classe conjuradora desta ficha.`;
+    };
+    for (const { id } of selectable) {
+      if (fixedIds.has(id) || assign(id)) continue;
+      const owners = originalOwners.get(id) ?? [];
+      if (owners.length > 0) owners[0]!.assigned.add(id);
+      else { setMessage(rejectionMessage(id)); return; }
+    }
+    for (const id of ids) {
+      if (fixedIds.has(id) || spellById.has(id)) continue;
+      const owners = originalOwners.get(id) ?? [];
+      if (owners.length > 0) owners[0]!.assigned.add(id);
+      else { setMessage(`A magia ${id} não está disponível para esta ficha; a seleção não foi gravada.`); return; }
+    }
+    const legacyCategory = (id: string): 0 | 1 => {
+      const owners = originalOwners.get(id) ?? [];
+      if (owners.some((plan) => plan.entry.preparedSpellRefs.some((ref) => String(ref.entityId) === id) || preparedSelections.some((selection) => selection.castingSourceId === plan.entry.id && String(selection.spellRef.entityId) === id))) return 1;
+      if (owners.some((plan) => !sourceIsKnown(plan.entry) && plan.entry.knownSpellRefs.some((ref) => String(ref.entityId) === id))) return 0;
+      return 1;
+    };
+    const categoryCount = (level: number): number => selectable.filter(({ id, option }) => !fixedIds.has(id) && (level === 0 ? option.level === 0 : option.level > 0)).length
+      + [...ids].filter((id) => !fixedIds.has(id) && !spellById.has(id) && legacyCategory(id) === level).length;
+    const categoryNewCount = (level: number): number => selectable.filter(({ id, option }) => !fixedIds.has(id) && !originalOwners.has(id) && (level === 0 ? option.level === 0 : option.level > 0)).length;
+    const cantripCount = categoryCount(0);
+    const leveledCount = categoryCount(1);
+    const cantripAdded = categoryNewCount(0);
+    const leveledAdded = categoryNewCount(1);
+    if ((cantripSelectableLimit !== undefined && cantripAdded > 0 && cantripCount > cantripSelectableLimit)
+      || (leveledDailyLimit !== undefined && leveledAdded > 0 && leveledCount > leveledDailyLimit)) {
+      const level = cantripAdded > 0 && cantripSelectableLimit !== undefined && cantripCount > cantripSelectableLimit ? 0 : 1;
+      setMessage(level === 0
+        ? `Você chegou ao limite de ${cantripSelectableLimit} truques. Desmarque um truque escolhido para trocar.`
+        : alwaysPreparedIds.size > 0
+          ? `Você chegou ao limite de ${leveledDailyLimit! + alwaysPreparedIds.size} magias (${leveledDailyLimit} escolhas e ${alwaysPreparedIds.size} sempre preparadas). Desmarque uma magia escolhida para trocar.`
+          : `Você chegou ao limite de ${leveledDailyLimit} magias. Desmarque uma magia escolhida para trocar.`);
+      return;
+    }
+    const nextSources = castingSources.map((entry) => {
+      const plan = sourcePlans.find((candidate) => candidate.entry.id === entry.id);
+      if (!plan) return entry;
+      const unknown = (refs: ReadonlyArray<(typeof entry.knownSpellRefs)[number]>) => refs.filter((ref) => !spellById.has(String(ref.entityId)));
+      const unknownKnown = unknown(entry.knownSpellRefs);
+      const unknownPrepared = unknown(entry.preparedSpellRefs);
+      const assignedRefs = [...plan.assigned].map((id) => spellById.get(id)?.ref).filter((ref): ref is SheetSpellOption["ref"] => ref !== undefined);
+      const knownRefs = assignedRefs.filter((ref) => (spellById.get(String(ref.entityId))?.level ?? 1) === 0);
+      const leveledRefs = assignedRefs.filter((ref) => (spellById.get(String(ref.entityId))?.level ?? 1) > 0);
+      if (sourceIsKnown(entry)) {
+        const fixedPrepared = entry.preparedSpellRefs.filter((ref) => plan.fixed.has(String(ref.entityId)));
+        return { ...entry, knownSpellRefs: [...new Map([...unknownKnown, ...assignedRefs].map((ref) => [String(ref.entityId), ref])).values()], preparedSpellRefs: [...new Map([...unknownPrepared, ...fixedPrepared].map((ref) => [String(ref.entityId), ref])).values()] };
+      }
+      return { ...entry, knownSpellRefs: [...new Map([...unknownKnown, ...knownRefs].map((ref) => [String(ref.entityId), ref])).values()], preparedSpellRefs: [...new Map([...unknownPrepared, ...leveledRefs].map((ref) => [String(ref.entityId), ref])).values()] };
+    });
+    const fixedSelections = preparedSelections.filter((selection) => {
+      const owner = classSources.find((entry) => entry.id === selection.castingSourceId);
+      return !owner || !spellById.has(String(selection.spellRef.entityId)) || (selection.alwaysPrepared && sourceIsKnown(owner));
+    });
+    const nextPrepared = [...fixedSelections];
+    for (const plan of sourcePlans) {
+      if (sourceIsKnown(plan.entry)) continue;
+      for (const id of plan.assigned) {
+        if ((spellById.get(id)?.level ?? 1) === 0) continue;
+        nextPrepared.push({ castingSourceId: plan.entry.id, spellRef: spellById.get(id)?.ref ?? refsForSource(plan.entry).find((ref) => String(ref.entityId) === id)!, alwaysPrepared: plan.fixed.has(id) });
+      }
+    }
     updatePatch({
-      // Substitui a fonte gerenciada pelo id: em multiclasse ela nem sempre é a primeira.
-      castingSources: castingSources.map((entry) => (entry.id === source.id ? nextSource : entry)),
-      preparedSelections: [
-        ...preparedSelections.filter((selection) => selection.castingSourceId !== source.id || selection.alwaysPrepared),
-        ...(knownCaster ? [] : leveled.map((spellRef) => ({ castingSourceId: source.id, spellRef, alwaysPrepared: false }))),
-      ],
+      castingSources: nextSources,
+      preparedSelections: [...new Map(nextPrepared.map((selection) => [`${selection.castingSourceId}:${selection.spellRef.rulesetId}:${selection.spellRef.entityId}`, selection])).values()],
     });
   };
 
@@ -604,14 +758,6 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
           </Panel>
         ) : null}
         <Panel heading="Magias" headingLevel={2} className={styles.spellPanel} hint={rule({ category: "rules", title: "Conjurando Uma Magia" })} action={spellOptions && source && canEdit ? <PanelLink label="Gerenciar" onClick={() => setManagingSpells(true)} /> : undefined}>
-          {classSources.length > 1 && canEdit ? (
-            <label className={wizardStyles.sourcePicker}>
-              <span>Gerenciar magias de</span>
-              <select value={source?.id ?? ""} onChange={(event) => setManagedSourceId(event.currentTarget.value)}>
-                {classSources.map((entry) => <option key={entry.id} value={entry.id}>{name("class", entry.grantingRef)}</option>)}
-              </select>
-            </label>
-          ) : null}
           {source && slotGroups.length > 0 ? (
             <ul className={styles.slotList} aria-label="Espaços de magia">
               {slotGroups.map((group) => (
@@ -637,11 +783,11 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
                     <ul className={styles.spellList}>{entries.map((entry) => {
                       const spellName = entry.option?.name ?? name("spell", entry.ref);
                       return (
-                        <li {...rule({ category: "spell", title: spellName, entityId: String(entry.ref.entityId) })} className={styles.spellRow} key={`${entry.castingSourceId}-${entry.ref.entityId}`}>
+                        <li {...rule({ category: "spell", title: spellName, entityId: String(entry.ref.entityId) })} className={styles.spellRow} key={String(entry.ref.entityId)}>
                           <span className={[styles.spellIcon, styles[`school_${entry.option?.school ?? "none"}`] ?? ""].join(" ")} aria-hidden="true"><SpellIcon spellId={String(entry.ref.entityId)} fallback={<GiSparkles />} /></span>
                           <span className={styles.spellRowInfo}>
                             <span className={styles.spellRowName}>{spellName}</span>
-                            <span className={styles.spellRowMeta}>{entry.option ? `${entry.option.level > 0 ? `${entry.option.level}º · ` : ""}${SPELL_SCHOOL_LABELS[entry.option.school] ?? entry.option.school}` : ABILITY_LABELS[entry.ability].short}</span>
+                            <span className={styles.spellRowMeta}>{entry.option ? `${entry.option.level > 0 ? `${entry.option.level}º · ` : ""}${SPELL_SCHOOL_LABELS[entry.option.school] ?? entry.option.school}` : entry.abilities.map((ability) => ABILITY_LABELS[ability as keyof typeof ABILITY_LABELS]?.short ?? ability).join(" / ")}</span>
                           </span>
                         </li>
                       );
@@ -651,7 +797,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
               ))}
             </div>
           )}
-          {wizardSummary ? <WizardGrimoire summary={wizardSummary} options={spellById} spellInfo={spellInfo} /> : null}
+          {wizardSummary ? <WizardGrimoire summary={wizardSummary} options={spellById} spellInfo={spellInfo} onManage={classSources.length > 1 ? () => setManagingWizardBook(true) : undefined} /> : null}
           {wizardSummary ? <div id="recuperacao-arcana"><ArcaneRecoveryControl character={character} capacity={derived?.resourceCapacities.find((item) => String(item.definitionRef.entityId) === "wizard.arcane-recovery")?.capacity.value} canEdit={canEdit && !transformation} onRestore={restoreArcane} /></div> : null}
           {wizardSummary ? <CantripFormulaControl character={{ ...character, castingSources }} options={spellById} canEdit={canEdit && !transformation} onSwap={swapCantrip} /> : null}
         </Panel>
@@ -738,7 +884,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
         </section>
       </EditCharacterModal>
       <PortraitModal open={viewingPortrait} onClose={() => setViewingPortrait(false)} src={heroImage.src} alt={portraitUrl ? `Retrato de ${displayName}` : heroImage.alt} name={displayName} />
-      {spellOptions && source && sourceClassId === "wizard" && wizardSummary ? (
+      {spellOptions && source && sourceClassId === "wizard" && wizardSummary && classSources.length === 1 ? (
         <WizardBookManagerModal
           open={managingSpells}
           onClose={() => setManagingSpells(false)}
@@ -754,13 +900,34 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
         <SpellManagerModal
           open={managingSpells}
           onClose={() => setManagingSpells(false)}
-          options={spellOptions}
+          options={manageableSpellOptions}
           spellInfo={spellInfo}
           selected={selectedSpellIds}
           onChange={updateSpells}
-          cantripLimit={cantripTotalLimit}
-          leveledLimit={leveledTotalLimit}
-          leveledLabel={knownCaster ? "Magias conhecidas" : "Magias preparadas"}
+          statusMessage={message}
+          cantripLimit={cantripSelectableLimit}
+          leveledLimit={leveledModalLimit}
+          leveledSelectableLimit={leveledDailyLimit}
+          alwaysPreparedIds={alwaysPreparedIds}
+          exclusiveOwners={exclusiveSpellOwners}
+          sharedParticipants={sharedSpellParticipants}
+          showExclusiveOwnerHeaders={showExclusiveOwnerHeaders}
+          slotLevels={spellSlotLevels}
+          accessibleLevels={classAccessibleSpellLevels}
+          leveledLabel={spellSelectionLabel}
+        />
+      ) : null}
+      {spellOptions && wizardSummary && classSources.length > 1 ? (
+        <WizardBookManagerModal
+          open={managingWizardBook}
+          onClose={() => setManagingWizardBook(false)}
+          summary={wizardSummary}
+          wizardOptions={wizardOptions}
+          spellInfo={spellInfo}
+          specialistSchool={specialistSchool(character)}
+          wizardlyQuill={hasWizardlyQuill(character)}
+          canEdit={canEdit}
+          onOperate={operateWizardBook}
         />
       ) : null}
     </section>

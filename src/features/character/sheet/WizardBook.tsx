@@ -68,10 +68,11 @@ export interface WizardGrimoireProps {
   readonly summary: WizardBookSummary;
   readonly options: ReadonlyMap<string, SheetSpellOption>;
   readonly spellInfo?: SpellInfoLookup;
+  readonly onManage?: () => void;
 }
 
 /** Seção "Grimório" da ficha: lista legível e filtrável; rituais aparecem mesmo sem estar preparados. */
-export function WizardGrimoire({ summary, options, spellInfo }: WizardGrimoireProps) {
+export function WizardGrimoire({ summary, options, spellInfo, onManage }: WizardGrimoireProps) {
   const [filter, setFilter] = useState<BookFilterState>(INITIAL_FILTER);
   const entries = useMemo(() => [...summary.learned, ...summary.legacy, ...summary.copied].sort((a, b) => a.level - b.level), [summary]);
   const nameOf = (id: string) => options.get(id)?.name ?? id;
@@ -79,7 +80,7 @@ export function WizardGrimoire({ summary, options, spellInfo }: WizardGrimoirePr
   const levels = [...new Set(visible.map((entry) => entry.level))].sort((a, b) => a - b);
   return (
     <section className={styles.grimoire} aria-label="Grimório">
-      <h3 className={styles.title}>Grimório<span>{entries.length} magias · {summary.rituals.length} rituais</span></h3>
+      <h3 className={styles.title}>Grimório<span>{entries.length} magias · {summary.rituals.length} rituais</span>{onManage ? <Button size="sm" variant="secondary" onClick={onManage}>Gerenciar grimório</Button> : null}</h3>
       <p className={styles.counters}>
         <span>Aprendidas <strong>{summary.learnQuota.used}/{summary.learnQuota.max}</strong></span>
         {summary.legacy.length > 0 ? <span>Origem anterior <strong>{summary.legacy.length}</strong></span> : null}
