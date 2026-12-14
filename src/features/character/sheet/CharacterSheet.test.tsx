@@ -289,7 +289,7 @@ describe("CharacterSheet", () => {
       ["cleric-prep-1", "Comando", 1], ["cleric-prep-2", "Santuário", 1], ["cleric-prep-3", "Infligir Ferimentos", 1], ["cleric-prep-4", "Detectar o Bem e o Mal", 1],
       ["druid-prep-1", "Falar com Animais", 1], ["druid-prep-2", "Fogo das Fadas", 1], ["druid-prep-3", "Névoa Obscurecente", 1], ["druid-prep-4", "Enredar", 1], ["druid-prep-5", "Bênção da Natureza", 1],
       ["bencao", "Bênção", 1], ["cure-wounds", "Curar Ferimentos", 1],
-    ].map(([id, name, level]) => ({ ref: ref(String(id)), name: String(name), level: Number(level), school: "evocation" as const, ritual: false, concentration: false })).concat({ ref: ref("wizard-only-second"), name: "Lâmina Flamejante", level: 2, school: "evocation" as const, ritual: false, concentration: false, classes: ["wizard"] });
+    ].map(([id, name, level]) => ({ ref: ref(String(id)), name: String(name), level: Number(level), school: "evocation" as const, ritual: false, concentration: false, classes: undefined as string[] | undefined })).concat({ ref: ref("wizard-only-second"), name: "Lâmina Flamejante", level: 2, school: "evocation" as const, ritual: false, concentration: false, classes: ["wizard"] });
     const brommDerived: CharacterDerived = {
       ...derived,
       abilityScores: [...derived.abilityScores.filter((entry) => entry.ability !== "wis"), { ability: "wis", score: explanation(16), modifier: explanation(3) }],
