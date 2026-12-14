@@ -19,6 +19,8 @@ export interface AppModalProps {
   describedById?: string;
   /** Extra class on the dialog surface, for feature-specific skins. */
   className?: string;
+  /** Ocupa a tela inteira no celular (cobre barra e navegação); no desktop fica um diálogo alto. */
+  fullScreen?: boolean;
   /** Optional actions rendered immediately before the close control. */
   headerActions?: ReactNode;
   /** Optional action rendered before the title, at the leading (left) edge of the header. */
@@ -53,6 +55,7 @@ export function AppModal({
   footer,
   describedById,
   className,
+  fullScreen = false,
   headerActions,
   leadingAction,
   closeClassName,
@@ -84,7 +87,7 @@ export function AppModal({
         aria-labelledby={titleId}
         aria-describedby={describedById}
         tabIndex={-1}
-        className={[styles.dialog, className].filter(Boolean).join(" ")}
+        className={[styles.dialog, fullScreen ? styles.dialogFull : "", className].filter(Boolean).join(" ")}
       >
         <div className={styles.header}>
           {leadingAction ? <div className={styles.leadingAction}>{leadingAction}</div> : null}
@@ -102,7 +105,7 @@ export function AppModal({
   );
 
   return (
-    <div className={styles.backdrop} onClick={handleBackdropClick}>
+    <div className={[styles.backdrop, fullScreen ? styles.backdropFull : ""].filter(Boolean).join(" ")} onClick={handleBackdropClick}>
       {aside ? (
         <div ref={stageRef} className={styles.stage}>
           {dialog}

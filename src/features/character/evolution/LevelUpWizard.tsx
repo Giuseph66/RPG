@@ -4,15 +4,15 @@ import { Info } from "@phosphor-icons/react";
 
 import { AppModal, Button, IconButton, InlineStatus, ProgressBar, SectionCard, Select } from "@components/ui";
 import type { Ability, ChoiceDefinition, ChoiceSelection } from "@domain/contracts/primitives";
-import type { ProgressionHitPointGain } from "@domain/contracts/character";
 import { asEntityId, asIsoTimestamp, type DefinitionRef, type Uuid } from "@domain/contracts/ids";
 import { buildLevelUpPreview, type LevelUpRequest } from "@domain/character/progression";
 import { composeOptionalRuleContent, optionalRuleOptionsForLevel } from "@domain/character/creation";
-import { allotmentsOf, castingSourcesOf, CLASS_CASTING, preparedLimitFor, projectClasses, choiceFlavor, choiceTitle, evolveCharacter, explicitOptionsFor, featOptionsFor, spellOptionsForChoice, type ChoiceOptionView, type EvolutionViewContext } from "@domain/character/evolution";
+import { allotmentsOf, castingSourcesOf, CLASS_CASTING, preparedLimitFor, projectClasses, choiceFlavor, choiceTitle, evolveCharacter, explicitOptionsFor, chosenOptionIds, featOptionsFor, prerequisiteContextFor, prerequisiteMet, spellOptionsForChoice, type ChoiceOptionView, type EvolutionViewContext } from "@domain/character/evolution";
 
 import { ABILITY_LABELS, formatRef, LANGUAGE_LABELS, PROFICIENCY_LABELS, SKILL_LABELS, TOOL_PROFICIENCY_OPTIONS } from "../creation/mapping";
 import { OptionList, SpellPicker } from "./ChoiceViews";
 import { guideFor } from "./guides";
+import { DRUIDIC_SWAP_PATTERN, hitPointGainFor, missingChoiceMessage, missingChoices, projectHitPoints, pruneObsoleteSelections, reviewIssues, type HpMode } from "./review";
 import { SubclassPicker } from "./SubclassPicker";
 import { spellBrief } from "../spell-info";
 import type { LevelUpWizardProps } from "./types";
@@ -22,15 +22,15 @@ type StepId = "class" | "level" | "ability" | "choices" | "spells" | "review";
 const STEP_LABELS: Readonly<Record<StepId, string>> = { class: "Classe", level: "Nível", ability: "Atributos ou talento", choices: "Escolhas da classe", spells: "Magias", review: "Revisão" };
 const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"] as const satisfies readonly Ability[];
 
-type HpMode = "average" | "rolled" | "manual";
-
-export function LevelUpWizard({ character, derived, pack: characterPack, spellInfo, featureInfo, subclassInfo, racialTraits = [], newId, onConfirm, onCancel }: LevelUpWizardProps) {
+export function LevelUpWizard({ character, derived, pack: characterPack, spellInfo, featureInfo, subclassInfo, racialTraits = [], advancementMethod, newId, onConfirm, onCancel }: LevelUpWizardProps) {
   const totalLevel = character.classes.reduce((sum, entry) => sum + entry.level, 0);
   const [classId, setClassId] = useState<string>(String(character.classes[0]?.classId ?? ""));
   const [subclassId, setSubclassId] = useState<string>();
   const [hpMode, setHpMode] = useState<HpMode>("average");
   const [hpAmount, setHpAmount] = useState<number>();
   const [rollId, setRollId] = useState<Uuid>();
+  const [historyId] = useState<Uuid>(() => newId());
+  const [swapDraft, setSwapDraft] = useState<Readonly<Record<string, readonly [string, string]>>>({});
   const [selections, setSelections] = useState<Readonly<Record<string, readonly string[]>>>({});
   const [step, setStep] = useState<StepId>("class");
   const [infoId, setInfoId] = useState<string>();
@@ -58,24 +58,36 @@ export function LevelUpWizard({ character, derived, pack: characterPack, spellIn
   const definition = classId ? pack.classes.get(asEntityId(classId)) : undefined;
   const hitDie = definition?.hitDie ?? 8;
   const averageGain = Math.floor(hitDie / 2) + 1;
-  const hpGain = hpMode === "average" ? averageGain : Math.min(hitDie, Math.max(1, hpAmount ?? averageGain));
-  const hitPointGain: ProgressionHitPointGain = hpMode === "rolled" && rollId ? { kind: "rolled", amount: hpGain, rollId } : hpMode === "manual" ? { kind: "fixed-average", amount: hpGain } : { kind: "fixed-average", amount: averageGain };
+  // Valor fixo grava média; rolado no app grava "rolled" com rollId; informado à mão grava "manual" (sem rollId).
+  const { amount: hpGain, gain: hitPointGain } = hitPointGainFor(hpMode, hitDie, hpAmount ?? averageGain, rollId);
   const scores = useMemo(() => Object.fromEntries((derived?.abilityScores ?? []).map((entry) => [entry.ability, entry.score.value])) as Partial<Record<Ability, number>>, [derived]);
   const conModifier = derived?.abilityScores.find((entry) => entry.ability === "con")?.modifier.value ?? 0;
 
   const owner: DefinitionRef = { rulesetId: pack.manifest.id, entityId: asEntityId(classId || "unknown") };
-  const choiceArray: readonly ChoiceSelection[] = useMemo(() => Object.entries(selections).filter(([, ids]) => ids.length > 0).map(([choiceId, ids]) => ({
+  const rawChoiceArray: readonly ChoiceSelection[] = useMemo(() => Object.entries(selections).filter(([, ids]) => ids.length > 0).map(([choiceId, ids]) => ({
     choiceId, selectedIds: ids.map((id) => ({ rulesetId: pack.manifest.id, entityId: asEntityId(id) })), grantedAtLevel: targetLevel, grantingRef: owner,
   })), [selections, pack.manifest.id, targetLevel, classId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Ao trocar a Dádiva do Pacto ou limpar uma troca de invocação, truques do Tomo, invocações e rituais que dependiam
+  // deles saem do envio (continuam marcados na tela se a pessoa voltar; o histórico da ficha não é tocado).
+  const choiceArray: readonly ChoiceSelection[] = useMemo(() => pruneObsoleteSelections(rawChoiceArray, (invocationId, current) => {
+    const feature = pack.features.get(asEntityId(invocationId));
+    const context = prerequisiteContextFor({ character: working, pack, classId, targetLevel, ...(subclassId ? { subclassId } : {}), selections: current, abilityScores: scores });
+    return !(feature?.eligibility ?? []).some((prerequisite) => prerequisiteMet(prerequisite, context) === false);
+  }, chosenOptionIds(character.choices)), [rawChoiceArray, pack, working, character.choices, classId, targetLevel, subclassId, scores]);
 
   const request: LevelUpRequest = useMemo(() => ({
     classId: asEntityId(classId || "unknown"), targetClassLevel: targetLevel, ...(subclassId ? { subclassId: asEntityId(subclassId) } : {}),
-    hitPointGain, choices: choiceArray, mode: "milestone", abilityScores: scores,
-  }), [classId, targetLevel, subclassId, hitPointGain.kind, hitPointGain.amount, rollId, choiceArray, scores]); // eslint-disable-line react-hooks/exhaustive-deps
+    hitPointGain, choices: choiceArray, mode: advancementMethod ?? "milestone", abilityScores: scores,
+  }), [classId, targetLevel, subclassId, hitPointGain.kind, hitPointGain.amount, rollId, choiceArray, scores, advancementMethod]); // eslint-disable-line react-hooks/exhaustive-deps
   const preview = useMemo(() => (definition ? buildLevelUpPreview(working, request, pack) : undefined), [working, request, pack, definition]);
 
   const view: EvolutionViewContext = { character: working, pack, classId, targetLevel, ...(subclassId ? { subclassId } : {}), selections: choiceArray, abilityScores: scores };
+  // O domínio só propõe truques e rituais do Tomo quando o pacto (e a invocação) existem; aqui só exibimos o que ele propõe.
   const choices: readonly ChoiceDefinition[] = preview?.ok ? preview.value.choices : [];
+  // PV reais: diferença do máximo derivado antes/depois, já com as escolhas deste nível (ex.: talento Robusto).
+  const projection = useMemo(() => (definition ? projectHitPoints(working, pack, { classId, targetLevel, ...(subclassId ? { subclassId } : {}), gain: hitPointGain, historyId, choices: choiceArray }) : undefined), [working, pack, definition, classId, targetLevel, subclassId, hitPointGain.kind, hitPointGain.amount, historyId, choiceArray]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hpTotalGain = projection ? projection.gained : Math.max(1, hpGain + conModifier);
+  const xpMode = advancementMethod === "xp";
   const abilityChoices = choices.filter((entry) => ["asi", "feat"].includes(choiceFlavor(entry)));
   const spellChoices = choices.filter((entry) => ["spells", "swap"].includes(choiceFlavor(entry)));
   const otherChoices = choices.filter((entry) => !["asi", "feat", "spells", "swap"].includes(choiceFlavor(entry)));
@@ -88,8 +100,15 @@ export function LevelUpWizard({ character, derived, pack: characterPack, spellIn
   const labelFor = (id: string): string => (SKILL_LABELS as Record<string, string>)[id] ?? (ABILITY_LABELS as Record<string, string>)[id] ?? LANGUAGE_LABELS[id] ?? PROFICIENCY_LABELS[id] ?? pack.features.get(asEntityId(id))?.name ?? formatRef(id);
   const nameOf = (id: string): string => pack.features.get(asEntityId(id))?.name ?? labelFor(id);
   const setChoice = (choiceId: string, ids: readonly string[]) => setSelections((current) => ({ ...current, [choiceId]: ids }));
-  const chooseClass = (id: string) => { setClassId(id); setSubclassId(undefined); setSelections({}); setOptionalPicks([]); setHpMode("average"); setMessage(undefined); };
-  const toggleOptional = (key: string, on: boolean) => { setOptionalPicks((current) => (on ? [...current.filter((entry) => entry !== key), key] : current.filter((entry) => entry !== key))); setSelections({}); };
+  const chooseClass = (id: string) => { setClassId(id); setSubclassId(undefined); setSelections({}); setSwapDraft({}); setOptionalPicks([]); setHpMode("average"); setHpAmount(undefined); setRollId(undefined); setMessage(undefined); };
+  const rollHitDie = () => { setRollId(newId()); setHpAmount(Math.floor(Math.random() * hitDie) + 1); };
+  const chooseHpMode = (mode: HpMode) => {
+    setHpMode(mode);
+    if (mode === "rolled") rollHitDie();
+    // Informado: começa na média e é gravado como "manual", sem rollId.
+    if (mode === "manual") { setRollId(undefined); setHpAmount((current) => current ?? averageGain); }
+  };
+  const toggleOptional = (key: string, on: boolean) => { setOptionalPicks((current) => (on ? [...current.filter((entry) => entry !== key), key] : current.filter((entry) => entry !== key))); setSelections({}); setSwapDraft({}); };
 
   const skillOptions = (choice: ChoiceDefinition): readonly ChoiceOptionView[] => {
     const derivedSkills = new Map((derived?.skills ?? []).map((entry) => [entry.skill, entry]));
@@ -112,8 +131,30 @@ export function LevelUpWizard({ character, derived, pack: characterPack, spellIn
       return <div key={choice.id} className={styles.choice}>{heading}<p className={styles.hint}>Um atributo recebe +2; dois atributos recebem +1 cada. Ou escolha um talento abaixo, no lugar do aumento.</p><OptionList options={options} selected={selected} max={2} onChange={(ids) => setChoice(choice.id, ids)} /></div>;
     }
     if (flavor === "feat") return <div key={choice.id} className={styles.choice}>{heading}<OptionList options={featOptionsFor(view)} selected={selected} max={1} onChange={(ids) => setChoice(choice.id, ids)} /></div>;
+    if (DRUIDIC_SWAP_PATTERN.test(choice.id)) {
+      // Guerreiro Druídico: troca opcional de um dos dois truques. Em branco = manter os dois; senão, manter 1 e aprender 1.
+      const current = (character.choices.find((entry) => entry.choiceId === "ranger.cantrips.2")?.selectedIds ?? []).map((ref) => String(ref.entityId));
+      const candidates = choice.optionSet.kind === "explicit" ? choice.optionSet.options.map((ref) => String(ref.entityId)).filter((id) => !current.includes(id)) : [];
+      const spellName = (id: string) => pack.spells.get(asEntityId(id))?.name ?? formatRef(id);
+      const [kept, incoming] = selected.length === 2 ? [selected[0], selected[1]] : swapDraft[choice.id] ?? ["", ""];
+      // O rascunho guarda o lado já escolhido; só a troca completa (manter 1 + aprender 1) segue para o domínio.
+      const update = (nextKept: string, nextIncoming: string) => { setSwapDraft((draft) => ({ ...draft, [choice.id]: [nextKept, nextIncoming] })); setChoice(choice.id, nextKept && nextIncoming ? [nextKept, nextIncoming] : []); };
+      const half = Boolean(kept) !== Boolean(incoming);
+      return <div key={choice.id} className={styles.choice}>{heading}<p className={styles.hint}>Opcional · deixe em branco para manter os dois truques, ou escolha qual manter e qual aprender no lugar do outro.</p>
+        <div className={styles.swap}>
+          <Select label="Manter" value={kept} onChange={(event) => update(event.currentTarget.value, incoming)}><option value="">Manter os dois</option>{current.map((id) => <option key={id} value={id}>{spellName(id)}</option>)}</Select>
+          <Select label="Aprender no lugar do outro" value={incoming} onChange={(event) => update(kept, event.currentTarget.value)}><option value="">Nenhum</option>{candidates.map((id) => <option key={id} value={id}>{spellName(id)}</option>)}</Select>
+        </div>
+        {half ? <InlineStatus tone="info">Escolha também o outro lado da troca, ou deixe os dois em branco.</InlineStatus> : null}
+      </div>;
+    }
     if (flavor === "spells") {
       const options = spellOptionsForChoice(choice, view);
+      if (options.length === 0 && choice.optionSet.kind === "explicit") {
+        // Escolha de magia com lista fixa publicada (não parametrizada pela tabela da classe).
+        const explicit = choice.optionSet.options.map((ref) => ({ id: String(ref.entityId), label: pack.spells.get(asEntityId(String(ref.entityId)))?.name ?? labelFor(String(ref.entityId)) }));
+        return <div key={choice.id} className={styles.choice}>{heading}<p className={styles.hint}>Opcional · até {max} {max === 1 ? "magia" : "magias"}.</p><OptionList options={explicit} selected={selected} max={max} onChange={(ids) => setChoice(choice.id, ids)} /></div>;
+      }
       return <div key={choice.id} className={styles.choice}>{heading}<p className={styles.hint}>Opcional · até {max} {max === 1 ? "magia" : "magias"}.</p><SpellPicker options={options} selected={selected} max={max} onChange={(ids) => setChoice(choice.id, ids)} {...(spellInfo ? { spellInfo } : {})} /></div>;
     }
     if (flavor === "swap") {
@@ -199,16 +240,24 @@ export function LevelUpWizard({ character, derived, pack: characterPack, spellIn
     if (step === "level") return (
       <SectionCard heading={`${definition?.name ?? "Classe"} ${currentLevel} → ${targetLevel}`} headingLevel={2}>
         <p className={styles.summary}>Nível total {totalLevel} → {totalLevel + 1}{preview?.ok ? ` · Bônus de proficiência +${preview.value.proficiencyBonus}` : ""}</p>
+        {xpMode && preview?.ok ? <InlineStatus tone={character.xp >= preview.value.xpRequired ? "success" : "warning"}>Esta campanha usa XP: {character.xp} de {preview.value.xpRequired} XP para o nível {totalLevel + 1}.{character.xp >= preview.value.xpRequired ? "" : " Sem o XP o avanço fica bloqueado: peça ao mestre para registrar o XP na ficha."}</InlineStatus> : null}
         <fieldset className={styles.hp}>
           <legend>Pontos de vida (d{hitDie} + CON {conModifier >= 0 ? `+${conModifier}` : conModifier})</legend>
-          <label><input type="radio" name="hp" checked={hpMode === "average"} onChange={() => setHpMode("average")} /> Valor fixo ({averageGain})</label>
-          <label><input type="radio" name="hp" checked={hpMode === "rolled"} onChange={() => { setHpMode("rolled"); setRollId(newId()); setHpAmount(Math.floor(Math.random() * hitDie) + 1); }} /> Rolar d{hitDie}</label>
-          <label><input type="radio" name="hp" checked={hpMode === "manual"} onChange={() => setHpMode("manual")} /> Informar o resultado</label>
-          {hpMode !== "average" ? <input className={styles.number} type="number" min={1} max={hitDie} aria-label="Resultado do dado de vida" value={hpAmount ?? averageGain} onChange={(event) => { setHpAmount(Number(event.currentTarget.value)); if (hpMode === "rolled") setRollId(newId()); }} /> : null}
-          <p className={styles.hint}>Você ganha {hpGain + conModifier} PV neste nível (mínimo 1 pelas regras).</p>
+          <label><input type="radio" name="hp" checked={hpMode === "average"} onChange={() => chooseHpMode("average")} /> Valor fixo ({averageGain})</label>
+          <label><input type="radio" name="hp" checked={hpMode === "rolled"} onChange={() => chooseHpMode("rolled")} /> Rolar d{hitDie} aqui</label>
+          <label><input type="radio" name="hp" checked={hpMode === "manual"} onChange={() => chooseHpMode("manual")} /> Informar o resultado (rolei na mesa)</label>
+          {hpMode === "rolled" ? <p className={styles.summary}>Resultado do d{hitDie}: <strong>{hpGain}</strong> <Button variant="ghost" onClick={rollHitDie}>Rolar de novo</Button></p> : null}
+          {hpMode === "manual" ? <input className={styles.number} type="number" inputMode="numeric" min={1} max={hitDie} aria-label="Resultado do dado de vida" value={hpAmount ?? averageGain} onChange={(event) => setHpAmount(Number(event.currentTarget.value))} /> : null}
+          <p className={styles.hint}>
+            {projection
+              ? `Você ganha +${hpTotalGain} PV neste nível (máximo ${projection.before} → ${projection.after}): dado ${hpGain} ${conModifier >= 0 ? "+" : "−"} CON ${Math.abs(conModifier)}${projection.gained - (hpGain + conModifier) !== 0 ? `, mais ${projection.gained - (hpGain + conModifier) > 0 ? "+" : ""}${projection.gained - (hpGain + conModifier)} de bônus da ficha` : ""}.`
+              : `Estimativa: +${hpTotalGain} PV (dado ${hpGain} + CON ${conModifier}). Não foi possível derivar o máximo desta ficha; bônus extras não entram na conta.`}
+            {projection && projection.gained < 1 ? " O livro garante ao menos 1 PV por nível: confirme o valor com o mestre." : ""}
+          </p>
+          <p className={styles.hint}>{hpMode === "average" ? "Fica registrado como valor fixo." : hpMode === "rolled" ? "Fica registrado como resultado rolado no app." : "Fica registrado como resultado informado por você."}</p>
         </fieldset>
         {needsSubclass ? (
-          <SubclassPicker label={`Subclasse de ${definition?.name ?? "classe"}: escolha o caminho do seu personagem`} options={subclassOptions.map((entry) => ({ id: String(entry.id), name: entry.name }))} value={subclassId} onChange={(id) => { setSubclassId(id); setSelections({}); setOptionalPicks([]); }} {...(subclassInfo ? { info: subclassInfo } : {})} />
+          <SubclassPicker label={`Subclasse de ${definition?.name ?? "classe"}: ${currentLevel + 1 > (definition?.subclassSelectionLevel ?? 99) ? "escolha pendente de um nível anterior" : "escolha o caminho do seu personagem"}`} options={subclassOptions.map((entry) => ({ id: String(entry.id), name: entry.name }))} value={subclassId} onChange={(id) => { setSubclassId(id); setSelections({}); setOptionalPicks([]); }} {...(subclassInfo ? { info: subclassInfo } : {})} />
         ) : null}
         {optionalOptions.length ? (
           <fieldset className={styles.optionalRules}>
@@ -247,12 +296,37 @@ export function LevelUpWizard({ character, derived, pack: characterPack, spellIn
     if (step === "spells") return <SectionCard heading="Magias" headingLevel={2}>{spellChoices.map(renderChoice)}</SectionCard>;
     const spellNameOr = (id: string): string => pack.spells.get(asEntityId(id))?.name ?? nameOf(id);
     const summaryLines = choiceArray.map((entry) => ({ title: choiceTitle(entry.choiceId), names: entry.selectedIds.map((ref) => spellNameOr(String(ref.entityId))) }));
+    // Avisos de escolhas faltantes: informam, nunca bloqueiam. A mesa decide o que completar depois.
+    const reviewView: EvolutionViewContext = { ...view, selections: choiceArray };
+    const isSwapId = (choiceId: string) => /swap/.test(choiceId);
+    const missing = missingChoices(choices, choiceArray, {
+      titleOf: choiceTitle,
+      isSwap: (choice) => choiceFlavor(choice) === "swap" || isSwapId(choice.id),
+      isAlternative: (choice) => ["asi", "feat"].includes(choiceFlavor(choice)),
+      hasOptions: (choice) => {
+        const flavor = choiceFlavor(choice);
+        if (flavor === "spells") return choice.optionSet.kind === "explicit" ? choice.optionSet.options.length > 0 : spellOptionsForChoice(choice, reviewView).some((option) => !option.disabledReason);
+        if (flavor === "options") return explicitOptionsFor(choice, reviewView, labelFor).some((option) => !option.disabledReason);
+        if (flavor === "skills" || flavor === "expertise") return skillOptions(choice).some((option) => !option.disabledReason);
+        return true;
+      },
+    });
+    // Avisos do domínio ficam como estão (exceto troca omitida, que nunca avisa); os nossos não repetem uma escolha que ele já apontou.
+    const shownIssues = reviewIssues(issues, [], isSwapId);
+    const flaggedByDomain = new Set(shownIssues.map((entry) => entry.field));
+    const warnings = [
+      ...missing.filter((entry) => !flaggedByDomain.has(`choices.${entry.choiceId}`)).map(missingChoiceMessage),
+      ...(projection && projection.gained < 1 ? ["O ganho de PV derivado ficou abaixo de 1; o livro garante ao menos 1 por nível."] : []),
+    ];
     return (
       <SectionCard heading="Revise antes de confirmar" headingLevel={2}>
-        <p className={styles.summary}><strong>{definition?.name}</strong> nível {targetLevel} · nível total {totalLevel + 1} · +{hpGain + conModifier} PV</p>
+        <p className={styles.summary}><strong>{definition?.name}</strong> nível {targetLevel} · nível total {totalLevel + 1} · +{hpTotalGain} PV{projection ? ` (máximo ${projection.before} → ${projection.after})` : ""} · {hitPointGain.kind === "fixed-average" ? "PV: valor fixo" : hitPointGain.kind === "rolled" ? "PV: rolado" : "PV: informado"}</p>
+        {xpMode && preview?.ok ? <p className={styles.summary}>XP: {character.xp} de {preview.value.xpRequired}</p> : null}
         {subclassId ? <p className={styles.summary}>Subclasse: {pack.subclasses.get(asEntityId(subclassId))?.name}</p> : null}
         {summaryLines.length ? <ul className={styles.gains}>{summaryLines.map((line) => <li key={line.title}><span>{line.title}</span><small>{line.names.join(", ")}</small></li>)}</ul> : <p className={styles.muted}>Nenhuma escolha feita. Dá para voltar e escolher.</p>}
-        {issues.length ? <ul className={styles.issues} role={blocking.length ? "alert" : undefined}>{issues.map((entry, index) => <li key={`${entry.field}-${index}`} className={entry.blocking ? undefined : styles.warning}>{entry.message}</li>)}</ul> : <InlineStatus tone="success">Tudo pronto para subir de nível.</InlineStatus>}
+        {shownIssues.length ? <ul className={styles.issues} role={blocking.length ? "alert" : undefined}>{shownIssues.map((entry, index) => <li key={`${entry.field}-${index}`} className={entry.blocking ? undefined : styles.warning}>{entry.message}</li>)}</ul> : null}
+        {warnings.length ? <><h3>Avisos (não bloqueiam)</h3><ul className={styles.issues}>{warnings.map((line) => <li key={line} className={styles.warning}>{line}</li>)}</ul><p className={styles.hint}>Dá para confirmar assim e ajustar com o mestre depois, ou voltar e completar agora.</p></> : null}
+        {!shownIssues.length && !warnings.length ? <InlineStatus tone="success">Tudo pronto para subir de nível.</InlineStatus> : null}
       </SectionCard>
     );
   };
@@ -262,7 +336,7 @@ export function LevelUpWizard({ character, derived, pack: characterPack, spellIn
   return (
     <section className={styles.wizard} aria-labelledby="levelup-title">
       <header className={styles.header}>
-        <div><p className={styles.eyebrow}>EVOLUÇÃO</p><h1 id="levelup-title">Subir de nível</h1><p className={styles.subtitle}>{character.name} · Etapa {stepIndex + 1} de {steps.length}: {STEP_LABELS[step]}</p></div>
+        <div><p className={styles.eyebrow}>EVOLUÇÃO</p><h1 id="levelup-title">Subir de nível</h1><p className={styles.subtitle}>{character.name} · {STEP_LABELS[step]}</p></div>
         <Button variant="ghost" onClick={onCancel}>Cancelar</Button>
       </header>
       <ProgressBar value={stepIndex + 1} max={steps.length} label={`Etapa ${stepIndex + 1} de ${steps.length}`} />

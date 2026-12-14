@@ -70,6 +70,11 @@ const specs: readonly SubclassSpec[] = ([
 
 export const subclasses: readonly SubclassDefinition[] = specs.map((spec) => {
   const src = source(spec.page, spec.pdfPage, "Subclasses");
+  const resourceChanges: SubclassDefinition["resourceChanges"] = spec.id === "battle-master"
+    ? [{ resourceRef: ref("battle-master.superiority-dice"), capacityRule: { kind: "by-class-level", classRef: ref("fighter"), amountsByLevel: [{ level: 3, count: 4 }, { level: 7, count: 5 }, { level: 15, count: 6 }] } }]
+    : ["oath-of-devotion", "oath-of-the-ancients", "oath-of-vengeance"].includes(spec.id)
+      ? [{ resourceRef: ref("paladin.channel-divinity"), capacityRule: { kind: "fixed", amount: 1 } }]
+      : [];
   return {
     id: asEntityId(spec.id),
     name: spec.name,
@@ -79,7 +84,7 @@ export const subclasses: readonly SubclassDefinition[] = specs.map((spec) => {
     selectionLevel: spec.selectionLevel,
     featureGrants: spec.levels.map((level) => ({ level, featureRef: featureRef(`${spec.id}-feature-level-${level}`) })),
     spellGrants: expandedSpellGrants(spec.id),
-    resourceChanges: [],
+    resourceChanges,
     choices: [],
     ...(SUBCLASS_CASTING[spec.id] ? { spellcasting: {
       ability: SUBCLASS_CASTING[spec.id].ability,

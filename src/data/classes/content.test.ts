@@ -7,6 +7,8 @@ import { backgrounds } from "@data/backgrounds/backgrounds";
 import { feats, FEAT_PENDING_DECISIONS } from "@data/feats/feats";
 import { characterTemplates } from "@data/character-templates/templates";
 import { progression } from "@data/progression/progression";
+import { OPTION_GROUPS } from "@data/evolution/options";
+import { SUBCLASS_FEATURE_CHOICES } from "@data/evolution/choices";
 
 describe("catálogo DATA-005", () => {
   it("Magia de Pacto do bruxo: círculo dos espaços sobe de 1º a 5º e a quantidade segue a tabela", () => {
@@ -118,5 +120,57 @@ describe("catálogo DATA-005", () => {
     expect(FEATURE_PENDING_DECISIONS["warlock.eldritch-invocations"]).toEqual(["PEND-006"]);
     expect(FEAT_PENDING_DECISIONS.grappler).toEqual(["PEND-018"]);
     expect(FEAT_PENDING_DECISIONS["medium-armor-master"]).toEqual(["PEND-019"]);
+  });
+
+  it("mantém referências de opções na página da classe dona", () => {
+    const metamagia = features.find((entry) => entry.id === "metamagic.quickened-spell");
+    const manobra = features.find((entry) => entry.id === "maneuver.parry");
+    const disciplina = features.find((entry) => entry.id === "elemental-discipline.water-whip");
+    expect(metamagia?.sourceRefs[0]).toMatchObject({ printedPage: 77, pdfPage: 76 });
+    expect(manobra?.sourceRefs[0]).toMatchObject({ printedPage: 85, pdfPage: 84 });
+    expect(disciplina?.sourceRefs[0]).toMatchObject({ printedPage: 104, pdfPage: 103 });
+    expect([metamagia, manobra, disciplina].every((entry) => entry?.sourceRefs[0]?.printedPage !== 46)).toBe(true);
+  });
+
+  it("registra as concessões fixas e referências do nível 3 do Monge", () => {
+    const elements = SUBCLASS_FEATURE_CHOICES["way-of-the-four-elements-feature-level-3"] ?? [];
+    expect(elements.find((choice) => choice.id.endsWith("disciplines.3"))?.count).toEqual({ min: 0, max: 1 });
+    expect(SUBCLASS_FEATURE_CHOICES["way-of-shadow-feature-level-3"]).toEqual([]);
+    expect(features.find((entry) => entry.id === "way-of-shadow-feature-level-3")?.effects).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "grants-spell", spellRef: expect.objectContaining({ entityId: "ilusao-menor" }) }),
+    ]));
+    expect(features.find((entry) => entry.id === "way-of-the-open-hand-feature-level-3")?.effects[0]).toMatchObject({ kind: "narrative" });
+    expect(OPTION_GROUPS.find((group) => group.id === "beast-companion")?.options.every((option) => option.creatureRef?.startsWith("appendix-a-"))).toBe(true);
+  });
+
+  it("publica recursos de nível 3 do Mestre de Batalha e dos juramentos", () => {
+    const superiorityDice = resources.find((entry) => entry.id === "battle-master.superiority-dice");
+    expect(superiorityDice).toMatchObject({
+      unit: "dice",
+      capacityRule: {
+        kind: "by-class-level",
+        classRef: { entityId: "fighter" },
+        amountsByLevel: [{ level: 3, count: 4 }, { level: 7, count: 5 }, { level: 15, count: 6 }],
+      },
+      recoveryTriggers: [{ kind: "short-rest" }, { kind: "long-rest" }],
+    });
+    const channelDivinity = resources.find((entry) => entry.id === "paladin.channel-divinity");
+    expect(channelDivinity).toMatchObject({
+      unit: "uses",
+      capacityRule: { kind: "fixed", amount: 1 },
+      recoveryTriggers: [{ kind: "short-rest" }, { kind: "long-rest" }],
+    });
+    expect(subclasses.find((entry) => entry.id === "battle-master")?.resourceChanges).toEqual([
+      expect.objectContaining({ resourceRef: expect.objectContaining({ entityId: "battle-master.superiority-dice" }) }),
+    ]);
+    for (const id of ["oath-of-devotion", "oath-of-the-ancients", "oath-of-vengeance"]) {
+      expect(subclasses.find((entry) => entry.id === id)?.resourceChanges).toEqual([
+        expect.objectContaining({ resourceRef: expect.objectContaining({ entityId: "paladin.channel-divinity" }) }),
+      ]);
+    }
+    expect(SUBCLASS_FEATURE_CHOICES["battle-master-feature-level-3"]).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "battle-master.maneuvers.3", count: { min: 0, max: 3 } }),
+      expect.objectContaining({ id: "battle-master.student-of-war.3", optionSet: { kind: "selector", selector: { kind: "any-tool-proficiency" } } }),
+    ]));
   });
 });

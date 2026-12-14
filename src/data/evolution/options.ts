@@ -38,6 +38,8 @@ export interface OptionSpec {
   /** Chave em PHB_FEATURE_DESCRIPTIONS quando o texto da opção está separado. */
   readonly descKey?: string;
   readonly prerequisites?: OptionPrerequisites;
+  /** Bloco do Apêndice A correspondente quando a opção representa uma besta. */
+  readonly creatureRef?: string;
 }
 
 export interface OptionGroup {
@@ -180,8 +182,10 @@ export const OPTION_GROUPS: readonly OptionGroup[] = [
   {
     id: "beast-companion", ownerId: "beast-conclave", label: "Companheiro Animal",
     options: [
-      o("giant-weasel", "Arminho Gigante"), o("boar", "Javali"), o("ape", "Gorila"), o("wolf", "Lobo"),
-      o("mule", "Mula"), o("panther", "Pantera"), o("giant-badger", "Texugo Gigante"), o("black-bear", "Urso Negro"),
+      o("giant-weasel", "Arminho Gigante", { creatureRef: "appendix-a-arminho-gigante" }), o("boar", "Javali", { creatureRef: "appendix-a-javali" }),
+      o("ape", "Gorila", { creatureRef: "appendix-a-gorila" }), o("wolf", "Lobo", { creatureRef: "appendix-a-lobo" }),
+      o("mule", "Mula", { creatureRef: "appendix-a-mula" }), o("panther", "Pantera", { creatureRef: "appendix-a-pantera" }),
+      o("giant-badger", "Texugo Gigante", { creatureRef: "appendix-a-texugo-gigante" }), o("black-bear", "Urso Negro", { creatureRef: "appendix-a-urso-negro" }),
     ],
   },
   {

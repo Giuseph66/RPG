@@ -169,8 +169,14 @@ function longRest(character: Character, input: RestInput): RuleResult {
   const exhaustion = input.ateAndDrank !== true ? character.conditions : character.conditions.map((condition) => condition.definitionRef.entityId === "exhaustion" && (condition.severity ?? 0) > 0 ? { ...condition, severity: (condition.severity ?? 0) - 1 } : condition);
   const hp: Character["hp"] = { current: input.maximumHitPoints, temp: 0 };
   // Conjuração (cap. 10): todos os espaços de magia gastos voltam ao terminar um descanso longo.
-  const spellSlots = character.spellSlots.map((slot) => slot.spent > 0 ? { ...slot, spent: 0 } : slot);
-  const slotsRecovered = spellSlots.some((slot, index) => slot !== character.spellSlots[index]);
+  // Espaços temporários de feiticeiro desaparecem no descanso longo.
+  const temporaryPoolIds = new Set(character.spellSlots.filter((slot) => slot.temporarySorcery).map((slot) => slot.poolId));
+  const keptSlots = character.spellSlots.filter((slot) => !slot.temporarySorcery);
+  const spellSlots = keptSlots.map((slot) => slot.spent > 0 ? { ...slot, spent: 0 } : slot);
+  const slotsRecovered = temporaryPoolIds.size > 0 || spellSlots.some((slot, index) => slot !== keptSlots[index]);
+  const castingSources = temporaryPoolIds.size === 0
+    ? character.castingSources
+    : character.castingSources.map((source) => ({ ...source, resourcePoolIds: source.resourcePoolIds.filter((id) => !temporaryPoolIds.has(id)) }));
   const nextState: Character = {
     ...character,
     ...(character.transformation
@@ -180,6 +186,7 @@ function longRest(character: Character, input: RestInput): RuleResult {
     resources: resourceRecovery.resources,
     conditions: exhaustion,
     spellSlots,
+    castingSources,
   };
   const effects: Effect[] = [{ kind: "hp-changed", targetCharacterId: character.id, sourceRef: SOURCE, payload: { delta: input.maximumHitPoints - activeHp.current, newCurrent: input.maximumHitPoints, newTemp: 0 } }];
   return success(character, nextState, effects, ["Descanso longo recuperou todos os PV até o máximo efetivo e expirou PV temporários sem duração própria.", `Dados de Vida recuperados: ${requested} de no máximo ${recoverable} (arredondamento para baixo).`, ...(slotsRecovered ? ["Espaços de magia gastos recuperados."] : []), ...(input.ateAndDrank === false ? ["Exaustão foi preservada sem alimentação e hidratação adequadas."] : ["Alimentação/hidratação permitiu remover um nível de exaustão, quando existente."]), ...resourceRecovery.descriptions]);

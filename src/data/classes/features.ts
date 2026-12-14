@@ -51,6 +51,15 @@ const classAndSubclassFeatures: readonly FeatureDefinition[] = featureIds.map((f
       ? [{ kind: "martial-arts", die: { quantity: 1, faces: 4 }, extraMonkWeaponIds: ["shortsword"] }]
       : featureId === "monk.unarmored-movement"
       ? ([[2, 300], [6, 150], [10, 150], [14, 150], [18, 150]] as const).map(([level, amount]) => ({ kind: "modifier" as const, modifier: { id: level === 2 ? "monk.unarmored-movement.walk" : `monk.unarmored-movement.walk.level-${level}`, sourceRef: src, target: { kind: "speed" as const, speedKind: "walk" as const }, operator: "add" as const, value: { kind: "number" as const, amount }, predicate: { kind: "while-not-wearing-armor-categories" as const, armorCategories: ["light", "medium", "heavy", "shield"] as const, ...(level > 2 ? { minClassLevel: { classRef: ref("monk"), level } } : {}) } } }))
+      : featureId === "way-of-the-open-hand-feature-level-3"
+      ? [{ kind: "narrative", description: "Rajada de Golpes: cada golpe desarmado da Rajada pode impor uma escolha assistida: derrubar o alvo, empurrá-lo até 4,5 m ou impedir reações até o fim do próximo turno." }]
+      : featureId === "way-of-shadow-feature-level-3"
+      ? [
+        { kind: "grants-spell", spellRef: ref("ilusao-menor"), alwaysPrepared: false },
+        { kind: "narrative", description: "Recebe Ilusão Menor se ainda não a conhecer. Artes Sombrias concedem Escuridão, Visão no Escuro, Passar sem Deixar Rastros e Silêncio; escolha a magia a cada uso, pagando 2 Chi." },
+      ]
+      : featureId === "way-of-the-four-elements-feature-level-3"
+      ? [{ kind: "narrative", description: "Recebe Sintonia Elemental sem gastar a escolha de disciplina; escolha uma disciplina elegível adicional para a tradição." }]
       // LdJ p. 79: Resiliência Dracônica — +1 PV por nível de feiticeiro e CA 13 + DES sem armadura.
       : featureId === "draconic-bloodline-feature-level-1"
       ? [
@@ -74,12 +83,33 @@ function optionEligibility(groupOwner: string, prerequisites: (typeof OPTION_GRO
   return result;
 }
 
+/** Páginas do Livro do Jogador por dono do grupo de opções.
+ *
+ * Opções são entidades próprias, então não podem herdar a referência genérica
+ * do Bárbaro usada no primeiro catálogo.  Manter a matriz aqui evita que uma
+ * escolha de Guerreiro, Monge ou Patrulheiro seja apresentada como p. 46.
+ */
+const OPTION_SOURCE_PAGES: Readonly<Record<string, readonly [number, number]>> = {
+  barbarian: [46, 45], bard: [51, 50], warlock: [56, 55], cleric: [63, 62], druid: [71, 70],
+  sorcerer: [77, 76], fighter: [83, 82], rogue: [89, 88], wizard: [94, 93], monk: [102, 101],
+  paladin: [108, 107], ranger: [115, 114],
+  "path-of-the-totem-warrior": [49, 48], "battle-master": [85, 84],
+  "way-of-the-four-elements": [104, 103], "way-of-shadow": [104, 103], "beast-conclave": [118, 117], "hunter-conclave": [118, 117],
+  "elemental-discipline": [104, 103],
+  "draconic-bloodline": [79, 78],
+};
+
+function optionSource(group: (typeof OPTION_GROUPS)[number]): ReturnType<typeof source> {
+  const [printedPage, pdfPage] = OPTION_SOURCE_PAGES[group.id] ?? OPTION_SOURCE_PAGES[group.ownerId] ?? OPTION_SOURCE_PAGES.fighter;
+  return source(printedPage, pdfPage, group.label);
+}
+
 /** Opções que o jogador escolhe ao evoluir (estilos de luta, metamagia, invocações…) viram características do pack. */
 const optionFeatures: readonly FeatureDefinition[] = OPTION_GROUPS.flatMap((group) => group.options.map((option) => ({
   id: asEntityId(optionFeatureId(group.id, option.id)),
   name: option.name,
   tags: ["player-handbook", "evolution-option", group.id],
-  sourceRefs: [source(46, 45, group.label)],
+  sourceRefs: [optionSource(group)],
   activation: { kind: "passive" as const },
   eligibility: optionEligibility(group.ownerId, option.prerequisites),
   effects: [{ kind: "narrative" as const, description: option.summary ?? "Regra detalhada no texto da característica." }],
@@ -102,9 +132,11 @@ const RESOURCE_SPECS: readonly [string, string, "charges" | "uses" | "points" | 
   ["wizard.arcane-recovery", "Recuperação Arcana", "uses", { kind: "fixed", amount: 1 }, [{ kind: "long-rest" }], 94, 93],
   ["fighter.second-wind", "Segundo Fôlego", "uses", { kind: "fixed", amount: 1 }, [{ kind: "short-rest" }, { kind: "long-rest" }], 83, 82],
   ["fighter.action-surge", "Surto de Ação", "uses", { kind: "by-class-level", classRef: ref("fighter"), amountsByLevel: [{ level: 2, count: 1 }, { level: 17, count: 2 }] }, [{ kind: "short-rest" }, { kind: "long-rest" }], 83, 82],
+  ["battle-master.superiority-dice", "Dados de Superioridade", "dice", { kind: "by-class-level", classRef: ref("fighter"), amountsByLevel: [{ level: 3, count: 4 }, { level: 7, count: 5 }, { level: 15, count: 6 }] }, [{ kind: "short-rest" }, { kind: "long-rest" }], 85, 84],
   ["fighter.indomitable", "Indomável", "uses", { kind: "by-class-level", classRef: ref("fighter"), amountsByLevel: [{ level: 9, count: 1 }, { level: 13, count: 2 }, { level: 17, count: 3 }] }, [{ kind: "long-rest" }], 83, 82],
   ["druid.wild-shape", "Forma Selvagem", "uses", { kind: "fixed", amount: 2 }, [{ kind: "short-rest" }, { kind: "long-rest" }], 71, 70],
   ["paladin.divine-sense", "Sentido Divino", "uses", { kind: "ability-modifier", ability: "cha", minimum: 0 }, [{ kind: "long-rest" }], 108, 107],
+  ["paladin.channel-divinity", "Canalizar Divindade (Juramento)", "uses", { kind: "fixed", amount: 1 }, [{ kind: "short-rest" }, { kind: "long-rest" }], 111, 110],
   ["rogue.stroke-of-luck", "Golpe de Sorte", "uses", { kind: "fixed", amount: 1 }, [{ kind: "short-rest" }, { kind: "long-rest" }], 89, 88],
 ];
 

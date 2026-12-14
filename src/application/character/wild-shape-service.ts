@@ -46,6 +46,15 @@ export interface MarkBeastSeenInput {
   readonly gameTime?: GameTime;
 }
 
+/** Lista completa de bestas vistas; a revisão vem da ficha em memória no momento do salvamento. */
+export interface SetBeastSightingsInput {
+  readonly characterId: Uuid;
+  readonly beastRefs: readonly DefinitionRef[];
+  /** Blocos das bestas do catálogo ampliado escolhidas agora (ausentes do pack). */
+  readonly definitions?: readonly CreatureStatBlock[];
+  readonly gameTime?: GameTime;
+}
+
 export interface AdvanceWildShapeTimeInput {
   readonly characterId: Uuid;
   readonly expectedRevision: Character["revision"];
@@ -69,6 +78,7 @@ export interface WildShapeApplicationService {
   actionCost(characterId: Uuid, availableActions: readonly AvailableAction[], operation: "enter" | "exit"): Result<"action" | "bonus-action" | undefined, AppError>;
   listSightings(characterId: Uuid): Result<readonly BeastSightingState[], AppError>;
   markSeen(input: MarkBeastSeenInput): Promise<Result<CharacterCommandOutcome, AppError>>;
+  setSightings(input: SetBeastSightingsInput): Promise<Result<CharacterCommandOutcome, AppError>>;
   enter(input: EnterWildShapeInput): Promise<Result<CharacterCommandOutcome, AppError>>;
   exit(input: ExitWildShapeInput): Promise<Result<CharacterCommandOutcome, AppError>>;
   advanceTime(input: AdvanceWildShapeTimeInput): Promise<Result<CharacterCommandOutcome, AppError>>;
@@ -174,6 +184,7 @@ async function resolveCommandContext(
   if (!composed.ok) return composed;
   const activePack = composed.value;
   const definitions = new Map(definitionsFrom(activePack));
+  withSightingDefinitions(definitions, character);
   if (includeCampaignCreatures) {
     const campaign = await campaignDefinitions(character, options.creatureService, options.currentAccountId);
     if (!campaign.ok) return campaign;
@@ -208,12 +219,19 @@ async function resolveCommandContext(
   });
 }
 
+/** Bestas vistas fora do pack levam a cópia do bloco na ficha; o pack e a campanha continuam tendo precedência. */
+function withSightingDefinitions(definitions: Map<EntityId, CreatureStatBlock>, character: Character): void {
+  for (const sighting of character.beastSightings ?? []) {
+    if (sighting.definition && !definitions.has(sighting.definition.id)) definitions.set(sighting.definition.id, sighting.definition);
+  }
+}
+
 export function createWildShapeApplicationService(options: WildShapeApplicationOptions): WildShapeApplicationService {
   const dispatch = async (input: WildShapeDispatchInput): Promise<Result<CharacterCommandOutcome, AppError>> => {
     const character = options.characterService.store.getSnapshot().value;
     if (!character) return err(appError.validation("characterId", "Nenhum personagem ativo para executar o comando."));
     if (character.id !== input.characterId) return notActive(input.characterId);
-    const needsCreatureCatalog = input.command.kind === "mark-beast-seen" || input.command.kind === "enter-wild-shape";
+    const needsCreatureCatalog = input.command.kind === "mark-beast-seen" || input.command.kind === "set-beast-sightings" || input.command.kind === "enter-wild-shape";
     const context = await resolveCommandContext(character, options, options.idGenerator.uuid(), options.idGenerator.uuid(), needsCreatureCatalog, input);
     if (!context.ok) return context;
     return dispatchCharacterCommand({ characterService: options.characterService }, input.command, context.value);
@@ -239,6 +257,7 @@ export function createWildShapeApplicationService(options: WildShapeApplicationO
       const campaign = await campaignDefinitions(character, options.creatureService, options.currentAccountId);
       if (!campaign.ok) return campaign;
       const definitions = new Map(composed.value.creatures ?? []);
+      withSightingDefinitions(definitions, character);
       for (const definition of campaign.value) {
         if (definitions.has(definition.id) && !sameCreatureDefinition(definitions.get(definition.id)!, definition)) {
           return err(appError.validation("creatureCatalog", `A criatura de campanha colide com o catálogo publicado: ${definition.id}.`));
@@ -256,6 +275,15 @@ export function createWildShapeApplicationService(options: WildShapeApplicationO
       const character = options.characterService.store.getSnapshot().value;
       if (!character || character.id !== characterId) return notActive(characterId);
       return ok(character.beastSightings ?? []);
+    },
+    setSightings(input) {
+      const character = options.characterService.store.getSnapshot().value;
+      if (!character || character.id !== input.characterId) return Promise.resolve(notActive(input.characterId));
+      const command: Command = {
+        commandId: options.idGenerator.commandId(), characterId: input.characterId, expectedRevision: character.revision,
+        kind: "set-beast-sightings", payload: { beastRefs: input.beastRefs, ...(input.definitions?.length ? { definitions: input.definitions } : {}) },
+      };
+      return dispatch({ characterId: input.characterId, expectedRevision: character.revision, command, gameTime: input.gameTime });
     },
     markSeen(input) {
       const command: Command = {

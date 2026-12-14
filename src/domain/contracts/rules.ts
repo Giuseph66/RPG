@@ -101,6 +101,13 @@ export interface MarkBeastSeenPayload {
   readonly beastRef: DefinitionRef;
 }
 
+/** Lista completa de bestas vistas da ficha; substitui a anterior (marcar e desmarcar num único salvamento). */
+export interface SetBeastSightingsPayload {
+  readonly beastRefs: readonly DefinitionRef[];
+  /** Blocos das bestas que não estão no pack (catálogo ampliado), para guardar a cópia na ficha. */
+  readonly definitions?: readonly import("@domain/creatures").CreatureStatBlock[];
+}
+
 export interface AdvanceWildShapeTimePayload {
   readonly minutes: number;
 }
@@ -207,6 +214,7 @@ export type Command =
   | CommandEnvelope<"enter-wild-shape", EnterWildShapePayload>
   | CommandEnvelope<"exit-wild-shape", ExitWildShapePayload>
   | CommandEnvelope<"mark-beast-seen", MarkBeastSeenPayload>
+  | CommandEnvelope<"set-beast-sightings", SetBeastSightingsPayload>
   | CommandEnvelope<"advance-wild-shape-time", AdvanceWildShapeTimePayload>
   | CommandEnvelope<"spend-resource", SpendResourcePayload>
   | CommandEnvelope<"use-tireless", UseTirelessPayload>

@@ -79,6 +79,12 @@ export function validateEvolutionChoices(input: EvolutionValidationInput): reado
   };
   const definitionById = new Map(definitions.map((definition) => [definition.id, definition]));
   const expertiseBefore = new Set(character.choices.filter((selection) => selection.choiceId.includes("expertise")).flatMap((selection) => selection.selectedIds.map((ref) => String(ref.entityId))));
+  const allSelections = [...character.choices, ...choices];
+  const pactSelections = allSelections.filter((selection) => /^warlock\.pact-boon\.\d+$/.test(selection.choiceId));
+  const latestPact = pactSelections.at(-1)?.selectedIds[0]?.entityId;
+  const activeOptions = chosenOptionIds(allSelections);
+  const hasTome = latestPact === "pact-boon.tome" || (!pactSelections.length && activeOptions.has("pact-boon.tome"));
+  const hasAncientSecrets = activeOptions.has("invocation.book-of-ancient-secrets");
 
   for (const selection of choices) {
     const field = `choices.${selection.choiceId}`;
@@ -87,6 +93,14 @@ export function validateEvolutionChoices(input: EvolutionValidationInput): reado
     if (parsed) {
       const constraint = spellConstraintFor(parsed, sources, pack);
       if (!constraint) { issues.push(issue("invalid-choice", field, `A escolha "${selection.choiceId}" não se aplica a este personagem.`)); continue; }
+      if (parsed.kind === "tome-cantrips" && !hasTome) {
+        issues.push(issue("invalid-choice", field, "Os três truques extras exigem o Pacto do Tomo."));
+        continue;
+      }
+      if (parsed.kind === "rituals" && (!hasTome || !hasAncientSecrets)) {
+        issues.push(issue("invalid-choice", field, "Os rituais exigem o Pacto do Tomo e a invocação Livro de Segredos Antigos."));
+        continue;
+      }
       if (parsed.kind === "spell-swap") {
         if (ids.length !== 0 && ids.length !== 2) issues.push(issue("invalid-choice", field, "A troca de magia exige a magia que sai e a que entra."));
         if (ids.length === 2) {
@@ -103,8 +117,13 @@ export function validateEvolutionChoices(input: EvolutionValidationInput): reado
       for (const id of ids) {
         const problem = spellProblem(pack, id, constraint);
         if (problem) issues.push(issue("invalid-choice", field, problem));
+        if (parsed.key === "arcane-trickster" && parsed.kind === "cantrips" && id === "maos-magicas") issues.push(issue("invalid-choice", field, "Mãos Mágicas é concedida automaticamente pelo Trapaceiro Arcano; escolha os outros dois truques."));
         if (fromSpellbook && !knownSpellIds(character, "wizard").has(id)) issues.push(issue("invalid-choice", field, `"${pack.spells.get(id as EntityId)?.name ?? id}" precisa estar no seu grimório.`));
-        if (!fromSpellbook && known.has(id)) issues.push(issue("duplicate-choice", field, `Você já conhece "${pack.spells.get(id as EntityId)?.name ?? id}".`));
+        if (!fromSpellbook && parsed.kind !== "rituals" && known.has(id)) issues.push(issue("duplicate-choice", field, `Você já conhece "${pack.spells.get(id as EntityId)?.name ?? id}".`));
+      }
+      if (constraint.maximumOutsideSchoolMatches !== undefined && constraint.schools) {
+        const outsideSchoolCount = ids.reduce((count, id) => count + (pack.spells.has(id as EntityId) && !constraint.schools!.includes(pack.spells.get(id as EntityId)!.school) ? 1 : 0), 0);
+        if (outsideSchoolCount > constraint.maximumOutsideSchoolMatches) issues.push(issue("invalid-choice", field, `Escolha no máximo ${constraint.maximumOutsideSchoolMatches} magia fora das escolas permitidas para esta subclasse.`));
       }
       if (parsed.kind === "spell-mastery" && ids.length === 2) {
         const levels = ids.map((id) => pack.spells.get(id as EntityId)?.level).sort();

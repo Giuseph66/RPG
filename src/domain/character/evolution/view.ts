@@ -64,6 +64,7 @@ export function choiceTitle(choiceId: string): string {
       case "arcanum": return `Arcana Mística (${{ 11: 6, 13: 7, 15: 8, 17: 9 }[parsed.level] ?? "?"}º círculo)`;
       case "magical-secrets": case "additional-secrets": return "Segredos Mágicos (de qualquer classe)";
       case "tome-cantrips": return "Truques do Livro das Sombras";
+      case "rituals": return "Rituais do Livro de Segredos Antigos";
       case "spell-mastery": return "Dominar Magia";
       case "signature-spells": return "Assinatura Mágica";
     }
@@ -177,6 +178,7 @@ export function spellOptionsForChoice(choice: ChoiceDefinition, view: EvolutionV
   const own = knownSpellIds(character, "wizard");
   return [...pack.spells.values()].flatMap((spell) => {
     const id = String(spell.id);
+    if (parsed.key === "arcane-trickster" && parsed.kind === "cantrips" && id === "maos-magicas") return [];
     if (spellProblem(pack, id, constraint)) return [];
     const disabledReason = fromSpellbook ? (own.has(id) ? undefined : "Precisa estar no grimório.") : known.has(id) ? "Você já conhece." : selectedHere.has(id) ? "Já escolhida em outra escolha." : undefined;
     return [{ id, name: spell.name, level: spell.level, school: spell.school, ...(disabledReason ? { disabledReason } : {}) }];

@@ -104,3 +104,11 @@
   max-width: calc(100vw - 2 * var(--spacing-lg));
   max-height: calc(100dvh - max(var(--spacing-lg), env(safe-area-inset-top)) - max(var(--spacing-lg), env(safe-area-inset-bottom)));
 }
+
+/* Tela cheia: alto no desktop; no celular cobre tudo, inclusive barra e navegação. */
+.dialog.dialogFull { height: min(52rem, 100%); max-width: 40rem; }
+@media (max-width: 640px) {
+  .backdrop.backdropFull { top: 0; bottom: 0; padding: 0; align-items: stretch; }
+  .dialog.dialogFull { height: 100%; max-width: none; max-height: 100%; gap: var(--spacing-sm); padding: max(var(--spacing-md), env(safe-area-inset-top)) var(--spacing-md) max(var(--spacing-md), env(safe-area-inset-bottom)); border: 0; border-radius: 0; }
+  .dialogFull .body { flex: 1 1 auto; }
+}

@@ -20,7 +20,7 @@ import { spendResource, useTireless } from "@domain/rules/resources";
 import { castSpell, type SpellResolutionContext } from "@domain/spells";
 import { consumeItem } from "@domain/inventory/operations";
 import { type Command, type Effect, type RuleError, type RuleResult } from "@domain/contracts/rules";
-import { type WildShapeResolutionContext, resolveAdvanceWildShapeTime, resolveEnterWildShape, resolveExitWildShape, resolveMarkBeastSeen, exitReasonFromState } from "@domain/rules/wild-shape";
+import { type WildShapeResolutionContext, resolveAdvanceWildShapeTime, resolveEnterWildShape, resolveExitWildShape, resolveMarkBeastSeen, resolveSetBeastSightings, exitReasonFromState } from "@domain/rules/wild-shape";
 
 const SOURCE: SourceRef = {
   sourceId: "phb-ptbr-local-2017" as SourceRef["sourceId"],
@@ -198,6 +198,10 @@ export function resolveCharacterCommand(character: Character, command: Command, 
       return context.wildShape
         ? resolveMarkBeastSeen(character, command, context.wildShape)
         : rejected("Catálogo e tempo de jogo não foram compostos para registrar o avistamento.", "unresolved-rule");
+    case "set-beast-sightings":
+      return context.wildShape
+        ? resolveSetBeastSightings(character, command, context.wildShape)
+        : rejected("Catálogo e tempo de jogo não foram compostos para registrar as bestas vistas.", "unresolved-rule");
     case "enter-wild-shape":
       return context.wildShape
         ? resolveEnterWildShape(character, command, context.wildShape)

@@ -115,6 +115,44 @@ export function resolveMarkBeastSeen(
   return success(character, { ...character, beastSightings: [...(character.beastSightings ?? []), sighting] }, [], `${definition.name} foi registrada como vista; isso não aprova sugestões nem concede transformação automaticamente.`);
 }
 
+/**
+ * Define a lista completa de bestas vistas (marcar e desmarcar num só salvamento). Bestas do pack não
+ * guardam cópia; bestas do catálogo ampliado guardam o bloco validado. Desmarcar a forma ativa é recusado.
+ */
+export function resolveSetBeastSightings(
+  character: Character,
+  command: Extract<Command, { readonly kind: "set-beast-sightings" }>,
+  context: Pick<WildShapeResolutionContext, "definitions" | "gameTime">,
+): RuleResult {
+  if (command.characterId !== character.id || command.expectedRevision !== character.revision) return reject("Comando de avistamento não corresponde à ficha/revisão atual.", "concurrent-modification");
+  const previous = character.beastSightings ?? [];
+  const provided = new Map((command.payload.definitions ?? []).map((definition) => [String(definition.id), definition] as const));
+  const requestedIds = new Set<string>();
+  const next: BeastSightingState[] = [];
+  for (const beastRef of command.payload.beastRefs) {
+    if (beastRef.rulesetId !== character.rulesetRef.id) return reject("A besta pertence a outro catálogo; ela não foi registrada como vista.", "invalid-context");
+    const key = String(beastRef.entityId);
+    if (requestedIds.has(key)) continue;
+    requestedIds.add(key);
+    const existing = previous.find((sighting) => String(sighting.beastRef.entityId) === key && sighting.beastRef.rulesetId === beastRef.rulesetId);
+    if (existing) { next.push(existing); continue; }
+    const packDefinition = context.definitions.get(beastRef.entityId);
+    const definition = packDefinition ?? provided.get(key);
+    if (!definition || !isBeastDefinition(definition)) return reject("A referência não resolve para uma besta individual do catálogo.", "invalid-context");
+    next.push({
+      beastRef,
+      ...(packDefinition ? {} : { definition }),
+      ...(context.gameTime ? { firstSeenAt: context.gameTime } : {}),
+    });
+  }
+  const removed = previous.filter((sighting) => !requestedIds.has(String(sighting.beastRef.entityId)));
+  const transformedInto = character.transformation ? String(character.transformation.formRef.entityId) : undefined;
+  if (transformedInto && removed.some((sighting) => String(sighting.beastRef.entityId) === transformedInto)) {
+    return reject("Saia da forma atual antes de remover esta besta das vistas.", "invalid-context");
+  }
+  return success(character, { ...character, beastSightings: next }, [], `${next.length} besta(s) registrada(s) como vista(s).`);
+}
+
 /** Valida e aplica Forma Selvagem usando somente bestas individuais vistas. */
 export function resolveEnterWildShape(
   character: Character,
@@ -246,6 +284,12 @@ function validHitPoints(hp: HitPointsState, maximum: number): boolean {
 }
 
 /** Lista determinística de formas possíveis, sempre com explicação da regra aplicada. */
+/** ND máximo da forma para o personagem atual, como número (1/4 = 0.25); ausente abaixo do nível 2. */
+export function maximumBeastChallenge(character: Character): number | undefined {
+  const max = maximumCr(character);
+  return max ? max.numerator / max.denominator : undefined;
+}
+
 export function suggestEligibleBeasts(character: Character, definitions: Iterable<CreatureStatBlock>): readonly EligibleBeastSuggestion[] {
   const max = maximumCr(character);
   if (!max) return [];

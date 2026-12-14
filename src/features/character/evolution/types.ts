@@ -35,6 +35,11 @@ export interface LevelUpWizardProps {
   readonly subclassInfo?: SubclassInfoLookup;
   /** Características raciais com nível mínimo; o wizard mostra as que passam a valer. */
   readonly racialTraits?: readonly RacialUnlock[];
+  /**
+   * Método de avanço registrado na campanha da ficha. Sem campanha (ou sem a informação) vale marco, como antes;
+   * com "xp" o domínio exige o XP acumulado e a tela mostra o quanto falta.
+   */
+  readonly advancementMethod?: "xp" | "milestone";
   /** Gerador de ids novos (espaços de magia, histórico, rolagens). */
   readonly newId: () => Uuid;
   readonly onConfirm: (next: Character) => Promise<EvolutionResult> | EvolutionResult;

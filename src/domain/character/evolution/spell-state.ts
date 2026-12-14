@@ -89,8 +89,36 @@ function swapSpell(next: Mutable, sourceIndex: number, out: DefinitionRef, incom
   if (hasRef(next.sources[sourceIndex].preparedSpellRefs, incoming) && !next.prepared.some((entry) => entry.castingSourceId === source.id && sameRef(entry.spellRef, incoming))) next.prepared.push({ castingSourceId: source.id, spellRef: incoming, alwaysPrepared: false });
 }
 
-function applySelections(pack: RulePack, active: readonly CastingSource[], selections: readonly ChoiceSelection[], next: Mutable, options: SpellSyncOptions, newId: NewId): void {
+function latestPactOption(character: Character, selections: readonly ChoiceSelection[]): string | undefined {
+  return [...character.choices, ...selections]
+    .filter((selection) => /^warlock\.pact-boon\.\d+$/.test(selection.choiceId))
+    .at(-1)?.selectedIds[0]?.entityId as string | undefined;
+}
+
+function effectivePactOption(character: Character, selections: readonly ChoiceSelection[]): string | undefined {
+  const latest = latestPactOption(character, selections);
+  if (latest) return latest;
+  const options = chosenOptionIds([...character.choices, ...selections]);
+  return options.has("pact-boon.chain") ? "pact-boon.chain" : options.has("pact-boon.tome") ? "pact-boon.tome" : undefined;
+}
+
+function activeInvocationIds(character: Character, selections: readonly ChoiceSelection[]): ReadonlySet<string> {
+  return chosenOptionIds([...character.choices, ...selections]);
+}
+
+function applySelections(character: Character, pack: RulePack, active: readonly CastingSource[], selections: readonly ChoiceSelection[], next: Mutable, options: SpellSyncOptions, newId: NewId): void {
   for (const selection of selections) {
+    const rangerCantripSwap = /^ranger\.druidic-warrior-cantrip-swap\.\d+$/.test(selection.choiceId);
+    if (rangerCantripSwap) {
+      const sourceIndex = next.sources.findIndex((entry) => String(entry.grantingRef.entityId) === "ranger");
+      if (sourceIndex >= 0) {
+        const source = next.sources[sourceIndex];
+        const cantrips = source.knownSpellRefs.filter((ref) => pack.spells.get(ref.entityId)?.level === 0);
+        const desired = selection.selectedIds.filter((ref) => pack.spells.get(ref.entityId)?.level === 0);
+        next.sources[sourceIndex] = { ...source, knownSpellRefs: desired.length === 2 ? [...source.knownSpellRefs.filter((ref) => !cantrips.some((old) => sameRef(old, ref))), ...desired.filter((ref) => !hasRef(source.knownSpellRefs, ref))] : source.knownSpellRefs };
+      }
+      continue;
+    }
     const parsed = parseEvolutionChoiceId(selection.choiceId);
     if (!parsed || selection.selectedIds.length === 0) continue;
     const sourceKey = SUBCLASS_BONUS_CANTRIPS[parsed.key]?.classId ?? parsed.key;
@@ -106,6 +134,11 @@ function applySelections(pack: RulePack, active: readonly CastingSource[], selec
     for (const spellRef of selection.selectedIds) {
       if (!pack.spells.has(spellRef.entityId)) continue;
       const isCantrip = (pack.spells.get(spellRef.entityId)?.level ?? 1) === 0;
+      if (parsed.kind === "rituals") {
+        if (pack.spells.get(spellRef.entityId)?.level !== 1 || !pack.spells.get(spellRef.entityId)?.ritual) continue;
+        addSpell(next, sourceIndex, "spellbook", spellRef, false, newId);
+        continue;
+      }
       const kind = parsed.kind === "spells" && !isCantrip ? listKind : "known";
       addSpell(next, sourceIndex, kind, spellRef, options.autoPrepare === true, newId);
     }
@@ -113,7 +146,7 @@ function applySelections(pack: RulePack, active: readonly CastingSource[], selec
 }
 
 /** Magias que características concedem de graça (não contam nos limites): Mãos Mágicas, Luz, Ilusão Menor, Convocar Familiar. */
-function applyAutomaticSpells(character: Character, pack: RulePack, active: readonly CastingSource[], next: Mutable, options: SpellSyncOptions, newId: NewId): void {
+function applyAutomaticSpells(character: Character, pack: RulePack, active: readonly CastingSource[], selections: readonly ChoiceSelection[], next: Mutable, options: SpellSyncOptions, newId: NewId): void {
   const ref = (id: string): DefinitionRef => ({ rulesetId: pack.manifest.id, entityId: asEntityId(id) });
   const grant = (key: string, spellId: string): void => {
     const index = next.sources.findIndex((entry) => String(entry.grantingRef.entityId) === key);
@@ -123,7 +156,60 @@ function applyAutomaticSpells(character: Character, pack: RulePack, active: read
   if (active.some((entry) => entry.key === "arcane-trickster")) grant("arcane-trickster", "maos-magicas");
   if (active.some((entry) => entry.key === "cleric") && subclassOf("cleric") === "light-domain") grant("cleric", "luz");
   if (active.some((entry) => entry.key === "wizard") && subclassOf("wizard") === "school-of-illusion") grant("wizard", "ilusao-menor");
-  if (active.some((entry) => entry.key === "warlock") && chosenOptionIds(character.choices).has("pact-boon.chain")) grant("warlock", "convocar-familiar");
+  const pact = effectivePactOption(character, selections);
+  const warlockIndex = next.sources.findIndex((entry) => String(entry.grantingRef.entityId) === "warlock");
+  if (active.some((entry) => entry.key === "warlock") && pact === "pact-boon.chain") grant("warlock", "convocar-familiar");
+  else if (warlockIndex >= 0) {
+    const familiar = ref("convocar-familiar");
+    const source = next.sources[warlockIndex];
+    next.sources[warlockIndex] = { ...source, knownSpellRefs: withoutRef(source.knownSpellRefs, familiar), preparedSpellRefs: withoutRef(source.preparedSpellRefs, familiar) };
+    next.prepared = next.prepared.filter((entry) => !(entry.castingSourceId === source.id && sameRef(entry.spellRef, familiar)));
+  }
+  const shadowFeature = "way-of-shadow-feature-level-3";
+  const shadowActive = character.classes.some((entry) => String(entry.classId) === "monk" && String(entry.subclassId) === "way-of-shadow" && entry.level >= 3);
+  const shadowRef = ref("ilusao-menor");
+  let shadowIndex = next.sources.findIndex((entry) => String(entry.grantingRef.entityId) === shadowFeature);
+  if (shadowActive && shadowIndex < 0) {
+    next.sources.push({ id: newId("feature-casting-source"), grantingRef: { rulesetId: pack.manifest.id, entityId: asEntityId(shadowFeature) }, sourceKind: "feature", ability: "wis", knownSpellRefs: [], preparedSpellRefs: [], spellbookRefs: [], resourcePoolIds: [], spellListClassId: asEntityId("wizard") });
+    shadowIndex = next.sources.length - 1;
+  }
+  if (shadowIndex >= 0) {
+    const source = next.sources[shadowIndex];
+    if (shadowActive) next.sources[shadowIndex] = { ...source, knownSpellRefs: withRef(source.knownSpellRefs, shadowRef) };
+    else {
+      next.sources.splice(shadowIndex, 1);
+      next.prepared = next.prepared.filter((entry) => entry.castingSourceId !== source.id);
+      next.spellbook = next.spellbook.filter((entry) => entry.castingSourceId !== source.id);
+    }
+  }
+}
+
+/** Reconciles choices whose grants are conditional, so changing a pact does not leave stale spells. */
+function reconcileWarlockBook(character: Character, pack: RulePack, selections: readonly ChoiceSelection[], next: Mutable, newId: NewId): void {
+  const sourceIndex = next.sources.findIndex((entry) => String(entry.grantingRef.entityId) === "warlock");
+  if (sourceIndex < 0) return;
+  const allSelections = [...character.choices, ...selections];
+  const pact = effectivePactOption(character, selections);
+  const options = activeInvocationIds(character, selections);
+  const hasTome = pact === "pact-boon.tome";
+  const hasBook = options.has("invocation.book-of-ancient-secrets");
+  const source = next.sources[sourceIndex];
+  const tomeSelections = allSelections.filter((selection) => selection.choiceId === "warlock.tome-cantrips.3");
+  const ritualSelections = allSelections.filter((selection) => /^warlock\.rituals\.\d+$/.test(selection.choiceId));
+  const tomeIds = new Set(tomeSelections.flatMap((selection) => selection.selectedIds.map((ref) => String(ref.entityId))));
+  const ritualIds = new Set(ritualSelections.flatMap((selection) => selection.selectedIds.map((ref) => String(ref.entityId))));
+  const regularCantrips = new Set(allSelections.filter((selection) => /^warlock\.cantrips\.\d+$/.test(selection.choiceId)).flatMap((selection) => selection.selectedIds.map((ref) => String(ref.entityId))));
+  const staleTomeIds = tomeIds;
+  let knownSpellRefs = source.knownSpellRefs.filter((ref) => !staleTomeIds.has(String(ref.entityId)) || regularCantrips.has(String(ref.entityId)));
+  if (hasTome) for (const selection of tomeSelections.at(-1)?.selectedIds ?? []) if (pack.spells.has(selection.entityId) && !hasRef(knownSpellRefs, selection)) knownSpellRefs = [...knownSpellRefs, selection];
+  const oldRitualIds = new Set([...ritualIds, ...source.spellbookRefs.map((ref) => String(ref.entityId)).filter((id) => ritualIds.has(id))]);
+  let spellbookRefs = source.spellbookRefs.filter((ref) => !oldRitualIds.has(String(ref.entityId)));
+  if (hasTome && hasBook) for (const selection of ritualSelections.at(-1)?.selectedIds ?? []) if (pack.spells.get(selection.entityId)?.level === 1 && pack.spells.get(selection.entityId)?.ritual && !hasRef(spellbookRefs, selection)) spellbookRefs = [...spellbookRefs, selection];
+  next.sources[sourceIndex] = { ...source, knownSpellRefs, spellbookRefs };
+  const sourceId = source.id;
+  const ritualSet = new Set(spellbookRefs.map((ref) => `${ref.rulesetId}:${ref.entityId}`));
+  next.spellbook = next.spellbook.filter((entry) => entry.castingSourceId !== sourceId || ritualSet.has(`${entry.spellRef.rulesetId}:${entry.spellRef.entityId}`));
+  for (const spellRef of spellbookRefs) if (!next.spellbook.some((entry) => entry.castingSourceId === sourceId && sameRef(entry.spellRef, spellRef))) next.spellbook.push({ id: newId("spellbook"), spellRef, castingSourceId: sourceId });
 }
 
 /** Magias da raça: fonte própria, com a habilidade da raça, liberadas pelo nível total do personagem. */
@@ -217,7 +303,10 @@ function applyFeatureSpellChoices(character: Character, pack: RulePack, selectio
   for (const featureId of [...picked.values()].flatMap((selection) => selection.selectedIds.map((ref) => String(ref.entityId)))) {
     if (pack.features.has(asEntityId(featureId))) selectedFeatureIds.add(asEntityId(featureId));
   }
-  const activeFeatureSources = new Set([...selectedFeatureIds].filter((featureId) => pack.features.get(featureId)?.spellcastingSource).map(String));
+  const activeFeatureSources = new Set([...selectedFeatureIds].filter((featureId) => {
+    const feature = pack.features.get(featureId);
+    return feature?.spellcastingSource || feature?.effects.some((effect) => effect.kind === "grants-spell");
+  }).map(String));
   const staleSources = next.sources.filter((source) => source.sourceKind === "feature" && !activeFeatureSources.has(String(source.grantingRef.entityId)));
   if (staleSources.length > 0) {
     const staleIds = new Set(staleSources.map((source) => source.id));
@@ -369,8 +458,9 @@ function attachFeatureSpellSlots(pack: RulePack, next: Mutable): void {
 function syncSlots(active: readonly CastingSource[], next: Mutable, newId: NewId): void {
   const wanted = allotmentsOf(active);
   const rebuilt: SpellSlotState[] = [];
+  const temporarySorcery = next.slots.filter((slot) => (slot as SpellSlotState & { readonly temporarySorcery?: true }).temporarySorcery === true);
   for (const kind of ["spellcasting", "pact"] as const) {
-    const existing = next.slots.filter((slot) => slot.kind === kind);
+    const existing = next.slots.filter((slot) => slot.kind === kind && (slot as SpellSlotState & { readonly temporarySorcery?: true }).temporarySorcery !== true);
     const wantedOfKind = wanted.filter((entry) => entry.kind === kind);
     if (kind === "pact") {
       const spentTotal = existing.reduce((sum, slot) => sum + slot.spent, 0);
@@ -388,20 +478,21 @@ function syncSlots(active: readonly CastingSource[], next: Mutable, newId: NewId
       }
     }
   }
-  next.slots = rebuilt;
+  const finalSlots = [...rebuilt, ...temporarySorcery];
+  next.slots = finalSlots;
   next.sources = next.sources.map((source) => {
     const key = String(source.grantingRef.entityId);
     const active_ = active.find((entry) => entry.key === key);
     if (!active_) return source;
     const kind = active_.profile.profile === "pact" ? "pact" : "spellcasting";
-    return { ...source, resourcePoolIds: rebuilt.filter((slot) => slot.kind === kind).map((slot) => slot.poolId) };
+    return { ...source, resourcePoolIds: finalSlots.filter((slot) => slot.kind === kind).map((slot) => slot.poolId) };
   });
 }
 
 /** Magias do Círculo da Terra: dependem do terreno escolhido e ficam sempre preparadas. */
-function applyTerrainSpells(character: Character, pack: RulePack, active: readonly CastingSource[], next: Mutable): void {
+function applyTerrainSpells(character: Character, pack: RulePack, active: readonly CastingSource[], selections: readonly ChoiceSelection[], next: Mutable): void {
   const druid = character.classes.find((entry) => String(entry.classId) === "druid");
-  const terrain = [...chosenOptionIds(character.choices)].find((id) => id.startsWith("druid-terrain."))?.replace("druid-terrain.", "");
+  const terrain = [...chosenOptionIds([...character.choices, ...selections])].find((id) => id.startsWith("druid-terrain."))?.replace("druid-terrain.", "");
   const sourceIndex = next.sources.findIndex((source) => String(source.grantingRef.entityId) === "druid");
   if (!druid || String(druid.subclassId) !== "circle-of-the-land" || !terrain || sourceIndex < 0 || !active.some((source) => source.key === "druid")) return;
   for (const [level, spellIds] of CIRCLE_TERRAIN_SPELLS[terrain] ?? []) {
@@ -458,10 +549,11 @@ export function syncSpellcasting(character: Character, pack: RulePack, selection
   const next: Mutable = { sources: [...character.castingSources], slots: [...character.spellSlots], spellbook: [...character.spellbookEntries], prepared: [...character.preparedSelections], resources: [...character.resources] };
   const newId = idFactory(character, options);
   ensureSources(pack, active, next, newId);
-  applySelections(pack, active, selections, next, options, newId);
-  applyAutomaticSpells(character, pack, active, next, options, newId);
+  applySelections(character, pack, active, selections, next, options, newId);
+  applyAutomaticSpells(character, pack, active, selections, next, options, newId);
+  reconcileWarlockBook(character, pack, selections, next, newId);
   applySubclassGrants(character, pack, active, next);
-  applyTerrainSpells(character, pack, active, next);
+  applyTerrainSpells(character, pack, active, selections, next);
   applyRacialSpells(character, pack, selections, next, options, newId);
   applyRaceDefinitionSpells(character, pack, selections, next, newId);
   applyFeatureSpellChoices(character, pack, selections, next, newId);

@@ -70,7 +70,9 @@ export interface AbilityGeneration {
 export type ProgressionHitPointGain =
   | { readonly kind: "first-level-max"; readonly amount: number }
   | { readonly kind: "rolled"; readonly amount: number; readonly rollId: Uuid }
-  | { readonly kind: "fixed-average"; readonly amount: number };
+  | { readonly kind: "fixed-average"; readonly amount: number }
+  /** Resultado do dado lançado fora do sistema e informado manualmente. */
+  | { readonly kind: "manual"; readonly amount: number };
 
 export interface ProgressionHistoryEntry {
   readonly id: Uuid;
@@ -162,6 +164,11 @@ export interface TransformationState {
 export interface BeastSightingState {
   readonly beastRef: DefinitionRef;
   readonly firstSeenAt?: GameTime;
+  /**
+   * Cópia do bloco para bestas fora do pack (catálogo ampliado). Sem ela a Forma Selvagem não
+   * resolve a besta offline; bestas do pack não guardam cópia.
+   */
+  readonly definition?: CreatureStatBlock;
 }
 
 /** Seleção persistida de conteúdo de classe opcional sem ativar automaticamente suas opções. */
@@ -229,6 +236,8 @@ export interface SpellSlotState {
   readonly kind: SpellSlotKind;
   readonly slotLevel: number;
   readonly spent: number;
+  /** Espaço temporário de feiticeiro (Livro do Jogador): desaparece ao terminar um descanso longo. */
+  readonly temporarySorcery?: true;
 }
 
 export interface SpellbookEntry {

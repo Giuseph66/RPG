@@ -54,7 +54,15 @@ const GUIDES: readonly (readonly [RegExp, ChoiceGuide])[] = [
   }],
   [/pact-boon/, {
     what: "A Dádiva do Pacto, no 3º nível, é o presente do seu patrono e define como seu bruxo luta ou conjura.",
-    how: ["Pacto da Lâmina: uma arma do pacto para lutar de perto.", "Pacto da Corrente: um familiar especial que ajuda e espiona.", "Pacto do Tomo: um livro com 3 truques de qualquer lista e rituais, para um bruxo mais mago.", "Algumas invocações só funcionam com um pacto específico."],
+    how: ["Pacto da Lâmina: uma arma do pacto para lutar de perto.", "Pacto da Corrente: um familiar especial que ajuda e espiona.", "Pacto do Tomo: um Livro das Sombras com 3 truques de qualquer lista de classe; os rituais só vêm se você tiver também a invocação Livro de Segredos Antigos.", "Algumas invocações só funcionam com um pacto específico. Trocar de pacto tira o que dependia do anterior."],
+  }],
+  [/tome-cantrips/, {
+    what: "Truques do Livro das Sombras: com o Pacto do Tomo, você escolhe 3 truques de qualquer classe para o livro. Eles contam como truques de bruxo.",
+    how: ["Só aparecem com o Pacto do Tomo; se trocar de pacto, esta escolha sai do envio.", "Pegue o que o bruxo ainda não tem: utilidade (Luz, Prestidigitação) ou dano de outra lista."],
+  }],
+  [/\.rituals\.\d+$/, {
+    what: "Rituais do Livro de Segredos Antigos: dois rituais de 1º círculo, de qualquer classe, que ficam no seu Livro das Sombras e podem ser conjurados como ritual.",
+    how: ["Dependem do Pacto do Tomo e da invocação Livro de Segredos Antigos. Sem uma das duas (por exemplo, ao trocar de pacto ou esquecer a invocação), a escolha é descartada.", "Só aparecem magias de 1º círculo com a etiqueta ritual. Escolha utilidades como Detectar Magia ou Alarme."],
   }],
   [/maneuvers/, {
     what: "Manobras gastam dados de superioridade (d8, recuperados em descanso curto ou longo) para dar efeitos especiais a um ataque. Só se usa uma manobra por ataque.",
@@ -81,6 +89,14 @@ const GUIDES: readonly (readonly [RegExp, ChoiceGuide])[] = [
   [/knowledge-domain\.languages/, { what: "Bênçãos do Conhecimento: dois idiomas à sua escolha.", how: ["Escolha idiomas que a campanha deve usar (pergunte ao Mestre)."] }],
   [/knowledge-domain\.skills/, { what: "Bênçãos do Conhecimento: duas dentre Arcanismo, História, Natureza e Religião, com o bônus de proficiência dobrado.", how: ["Escolha as que o Mestre mais cobra nas investigações."] }],
   [/student-of-war/, { what: "Estudioso da Guerra: proficiência em um tipo de ferramenta de artesão.", how: ["Escolha pela história do personagem (ferreiro, carpinteiro…) ou pela utilidade na campanha."] }],
+  [/^(arcane-trickster|eldritch-knight)\.cantrips\.3$/, {
+    what: "No 3º nível a subclasse de conjuração aprende truques da lista de mago, à sua escolha, sem restrição de escola.",
+    how: ["Trapaceiro Arcano: Mãos Mágicas é concedida automaticamente e não conta nesta escolha; você escolhe outros dois truques, totalizando três.", "Cavaleiro Arcano: escolha os dois truques de mago que quiser."],
+  }],
+  [/^(arcane-trickster|eldritch-knight)\.spells\.3$/, {
+    what: "No 3º nível você aprende 3 magias de 1º círculo da lista de mago: 2 delas precisam ser das escolas da sua subclasse e 1 é livre, de qualquer escola.",
+    how: ["Trapaceiro Arcano: 2 magias de Encantamento ou Ilusão e 1 magia livre da lista de mago.", "Cavaleiro Arcano: 2 magias de Abjuração ou Evocação e 1 magia livre da lista de mago.", "A magia livre aceita qualquer escola da lista de mago."],
+  }],
   [/cantrips?\.\d+$|tome-cantrips/, {
     what: "Truques são magias simples que não gastam espaço e podem ser usadas à vontade.",
     how: ["Escolha pelo menos um truque de dano para ataques à distância e alguns utilitários.", "Ao abrir o ⓘ você vê alcance, tempo de conjuração e como o dano cresce com o nível."],

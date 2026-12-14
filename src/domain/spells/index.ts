@@ -10,6 +10,8 @@ import { applyDamage, applyHealing, type DamageDefense } from "@domain/rules/com
 import { applyCondition } from "@domain/rules/conditions";
 import { spendResource } from "@domain/rules/resources";
 
+export * from "./sorcery";
+
 export interface SpellResolutionContext {
   readonly classId?: EntityId;
   readonly classDefinition?: ClassDefinition;

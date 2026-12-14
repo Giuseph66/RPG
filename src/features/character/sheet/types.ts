@@ -2,6 +2,7 @@ import type { Character, EquipmentDisposition } from "@domain/contracts/characte
 import type { CharacterDerived } from "@domain/contracts/derived";
 import type { AppError, Result } from "@domain/contracts/errors";
 import type { DefinitionRef, EntityType } from "@domain/contracts/ids";
+import type { CreatureImageReference, CreatureStatBlock } from "@domain/creatures";
 import type { EligibleBeastSuggestion } from "@domain/rules/wild-shape";
 import type { CharacterCommandOutcome } from "@application/character/commands";
 import type { CharacterApplicationService } from "@application/character/service";
@@ -82,6 +83,38 @@ export interface SheetTraitRow {
   readonly label: string;
   readonly value: string;
   readonly rule?: { readonly category: "race" | "subrace" | "feat"; readonly title: string; readonly entityId?: string };
+  /** Vem da raça (ou sub-raça): some do painel quando a ficha oculta a raça. Talentos não são marcados. */
+  readonly race?: true;
+}
+
+/** Besta do seletor "Bestas vistas"; os campos de resumo vêm do bloco (livro) ou do índice (ampliado). */
+export interface SightingBeast {
+  readonly id: string;
+  readonly name: string;
+  readonly challenge?: { readonly numerator: number; readonly denominator: number } | null;
+  readonly origin: "book" | "supplement" | "expanded";
+  readonly size?: CreatureSize;
+  readonly creatureType?: string;
+  readonly armorClass?: number;
+  readonly hitPoints?: number;
+  /** Arte da criatura (mesma fonte das Regras); ausente quando não há ilustração. */
+  readonly image?: CreatureImageReference;
+}
+
+export type CreatureSize = "tiny" | "small" | "medium" | "large" | "huge" | "gargantuan";
+
+/** Filtros enviados à busca no catálogo ampliado; o ND máximo vem da ficha. */
+export interface BeastSearchInput {
+  readonly query: string;
+  readonly offset: number;
+  readonly size?: CreatureSize;
+  readonly maxChallenge?: number;
+}
+
+/** Uma página da busca no catálogo ampliado, já reduzida ao necessário para a lista. */
+export interface ExpandedBeastPage {
+  readonly entries: readonly SightingBeast[];
+  readonly hasMore: boolean;
 }
 
 export interface CharacterSheetProps {
@@ -92,6 +125,16 @@ export interface CharacterSheetProps {
   readonly wildShape?: {
     readonly eligibleBeasts: readonly EligibleBeastSuggestion[];
     readonly catalogError?: string;
+    /** Bestas do livro (catálogo base) para o seletor "Bestas vistas". */
+    readonly bookBeasts: readonly SightingBeast[];
+    /** Bestas dos suplementos ativados na ficha, que não são do livro. */
+    readonly supplementBeasts: readonly SightingBeast[];
+    readonly searchExpandedBeasts?: (input: BeastSearchInput) => Promise<Result<ExpandedBeastPage, AppError>>;
+    /** ND máximo da forma; bestas acima dele não aparecem no seletor. */
+    readonly maxChallenge?: number;
+    /** Ficha completa de uma besta (para a visão de detalhes). */
+    readonly loadBeast?: (id: string) => Promise<Result<CreatureStatBlock, AppError>>;
+    readonly onSaveSightings?: (beastIds: readonly string[]) => Promise<Result<unknown, AppError>>;
     readonly actionBudget?: {
       readonly tracked: boolean;
       readonly enterCost?: "action" | "bonus-action";
@@ -122,8 +165,6 @@ export interface CharacterSheetProps {
   readonly spellInfo?: SpellInfoLookup;
   /** Abre a evolução (subir de nível); sem ela o botão não aparece. */
   readonly onLevelUp?: () => void;
-  /** Abre o catálogo de bestas para Forma Selvagem; habilitado a partir do nível 2 de druida. */
-  readonly onManageCreatures?: () => void;
   /** Raça, escolhas raciais (atributos, perícia, idioma…) e talentos do personagem; vazio esconde o painel. */
   readonly traitRows?: readonly SheetTraitRow[];
   /** Condições do pack para o seletor "Adicionar condição". */

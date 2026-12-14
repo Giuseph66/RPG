@@ -1,6 +1,6 @@
 import type { Character, ClassLevel, ProgressionHitPointGain } from "@domain/contracts/character";
 import { asEntityId, asUuid, isUuid, type EntityId } from "@domain/contracts/ids";
-import type { ChoiceDefinition, ChoiceSelection, Prerequisite } from "@domain/contracts/primitives";
+import type { Ability, ChoiceDefinition, ChoiceSelection, Prerequisite } from "@domain/contracts/primitives";
 import type { ClassDefinition, SubclassDefinition } from "@domain/contracts/definitions/class";
 import type { RulePack } from "@domain/contracts/definitions/rulepack";
 import { err, ok } from "@domain/contracts/errors";
@@ -8,10 +8,13 @@ import { generatedChoices } from "@domain/character/evolution/choices";
 import { validateEvolutionChoices } from "@domain/character/evolution/validate";
 import { asProgressionCatalog, type LevelUpPreview, type LevelUpRequest, type ProgressionApplyOptions, type ProgressionCatalogInput, type ProgressionIssue, type ProgressionResourcePreview, type ProgressionResult, type ProgressionStatus } from "./model";
 import { composeCharacterRuleContent } from "@domain/character/creation/optional-rules";
+import { deriveCharacter } from "@domain/rules/derived";
 
 const SKILLS = new Set(["athletics", "acrobatics", "sleight-of-hand", "stealth", "arcana", "history", "investigation", "nature", "religion", "animal-handling", "insight", "medicine", "perception", "survival", "performance", "deception", "intimidation", "persuasion"]);
 
-const issue = (code: ProgressionIssue["code"], field: string, message: string, sourceRefs?: ProgressionIssue["sourceRefs"]): ProgressionIssue => ({ code, field, message, blocking: true, ...(sourceRefs?.length ? { sourceRefs } : {}) });
+const issue = (code: ProgressionIssue["code"], field: string, message: string, sourceRefs?: ProgressionIssue["sourceRefs"], blocking = true): ProgressionIssue => ({ code, field, message, blocking, ...(sourceRefs?.length ? { sourceRefs } : {}) });
+
+const DERIVATION_CONTEXT = { gameTime: { day: 0, hour: 0, minute: 0 }, availableActions: [], tablePolicies: [] } as const;
 
 function levelFor(character: Character, classId: EntityId): number {
   return character.classes.find((entry) => entry.classId === classId)?.level ?? 0;
@@ -66,10 +69,21 @@ export function grantExperience(character: Character, amount: number): Progressi
 function choicesFor(character: Character, pack: RulePack, classDefinition: ClassDefinition, targetLevel: number, subclass: SubclassDefinition | undefined, submittedChoices: readonly ChoiceSelection[] = []): { readonly choices: readonly ChoiceDefinition[]; readonly featureRefs: readonly import("@domain/contracts/ids").DefinitionRef[]; readonly issues: readonly ProgressionIssue[] } {
   const progression = classDefinition.progression[targetLevel - 1];
   if (!progression || progression.level !== targetLevel) return { choices: [], featureRefs: [], issues: [issue("unresolved-source", "class.progression", `A progressão publicada não possui o nível ${targetLevel}.`, classDefinition.sourceRefs)] };
-  const featureRefs = [...progression.featureRefs, ...(subclass?.featureGrants.filter((grant) => grant.level === targetLevel).map((grant) => grant.featureRef) ?? [])];
+  const selectedClass = character.classes.find((entry) => entry.classId === classDefinition.id);
+  const isLateSubclassSelection = Boolean(subclass && selectedClass?.subclassId === undefined);
+  const featureRefs = [
+    ...progression.featureRefs,
+    ...(subclass?.featureGrants
+      .filter((grant) => grant.level === targetLevel || (isLateSubclassSelection && grant.level <= targetLevel))
+      .map((grant) => grant.featureRef) ?? []),
+  ].filter((ref, index, refs) => refs.findIndex((candidate) => candidate.entityId === ref.entityId && candidate.rulesetId === ref.rulesetId) === index);
+  const choiceFeatureRefs = [
+    ...featureRefs,
+    ...(subclass?.featureGrants.filter((grant) => grant.level < targetLevel).map((grant) => grant.featureRef) ?? []),
+  ].filter((ref, index, refs) => refs.findIndex((candidate) => candidate.entityId === ref.entityId && candidate.rulesetId === ref.rulesetId) === index);
   const issues: ProgressionIssue[] = [];
   const choices: ChoiceDefinition[] = [...progression.choicesGranted];
-  for (const featureRef of featureRefs) {
+  for (const featureRef of choiceFeatureRefs) {
     const feature = pack.features.get(featureRef.entityId);
     if (!feature) {
       issues.push(issue("unresolved-source", `features.${String(featureRef.entityId)}`, `Característica "${String(featureRef.entityId)}" não está publicada no catálogo.`, classDefinition.sourceRefs));
@@ -100,19 +114,22 @@ function choicesFor(character: Character, pack: RulePack, classDefinition: Class
   );
   if (classDefinition.id === "ranger" && targetLevel > 2 && hasDruidicWarrior) {
     const baseChoice = druidicWarrior?.choices.find((choice) => choice.id === "ranger.cantrips.2");
-    if (baseChoice) choices.push({ ...baseChoice, id: `ranger.druidic-warrior-cantrip-swap.${targetLevel}`, count: { min: 2, max: 2 } });
+    if (baseChoice) choices.push({ ...baseChoice, id: `ranger.druidic-warrior-cantrip-swap.${targetLevel}`, count: { min: 0, max: 2 } });
   }
   // Escolhas de magia e de troca saem das tabelas do livro; as do 1º nível já vêm do pack.
   const published = new Set(choices.map((entry) => entry.id));
-  choices.push(...generatedChoices(character, pack, String(classDefinition.id), targetLevel, subclass ? String(subclass.id) : undefined).filter((entry) => !published.has(entry.id)));
-  return { choices, featureRefs, issues };
+  choices.push(...generatedChoices(character, pack, String(classDefinition.id), targetLevel, subclass ? String(subclass.id) : undefined, submittedChoices).filter((entry) => !published.has(entry.id)));
+  const resolvedChoiceIds = new Set(character.choices.map((selection) => selection.choiceId));
+  return { choices: choices.filter((choice) => !resolvedChoiceIds.has(choice.id)), featureRefs, issues };
 }
 
 function validChoiceSelection(pack: RulePack, choice: ChoiceDefinition, selection: ChoiceSelection | undefined): ProgressionIssue[] {
-  if (!selection) return choice.count.min > 0 ? [issue("required-choice", `choices.${choice.id}`, `A escolha obrigatória "${choice.id}" não foi resolvida.`, choice.sourceRefs)] : [];
+  if (!selection) return choice.count.min > 0 ? [issue("required-choice", `choices.${choice.id}`, `A escolha "${choice.id}" ainda não foi resolvida; pode ser completada depois.`, choice.sourceRefs, false)] : [];
   const selected = selection.selectedIds.map((ref) => String(ref.entityId));
   const errors: ProgressionIssue[] = [];
-  if (selected.length < choice.count.min || selected.length > choice.count.max) errors.push(issue("invalid-choice", `choices.${choice.id}`, `"${choice.id}" exige entre ${choice.count.min} e ${choice.count.max} opções; recebeu ${selected.length}.`, choice.sourceRefs));
+  if (selected.length < choice.count.min || selected.length > choice.count.max) {
+    errors.push(issue("invalid-choice", `choices.${choice.id}`, `"${choice.id}" exige entre ${choice.count.min} e ${choice.count.max} opções; recebeu ${selected.length}.`, choice.sourceRefs, selected.length === 0));
+  }
   if (new Set(selected).size !== selected.length) errors.push(issue("duplicate-choice", `choices.${choice.id}`, `A escolha "${choice.id}" contém opções repetidas.`, choice.sourceRefs));
   if (choice.optionSet.kind === "explicit") {
     const allowed = new Set(choice.optionSet.options.map((ref) => String(ref.entityId)));
@@ -139,7 +156,7 @@ function validateHitPointGain(gain: ProgressionHitPointGain, classDefinition: Cl
 const ABILITY_LABEL: Readonly<Record<string, string>> = { str: "FOR", dex: "DES", con: "CON", int: "INT", wis: "SAB", cha: "CAR" };
 
 /** Só avalia requisitos de atributo; os demais tipos não bloqueiam a multiclasse aqui. */
-function abilityPrerequisiteMet(prerequisite: Prerequisite, scores: Character["abilityGeneration"]["baseScores"]): boolean {
+function abilityPrerequisiteMet(prerequisite: Prerequisite, scores: Readonly<Record<Ability, number>>): boolean {
   if (prerequisite.kind === "min-ability-score") return scores[prerequisite.ability] >= prerequisite.score;
   if (prerequisite.kind === "any-of") return prerequisite.options.some((option) => abilityPrerequisiteMet(option, scores));
   return true;
@@ -151,17 +168,74 @@ function describePrerequisite(prerequisite: Prerequisite): string {
   return "";
 }
 
-function validateMulticlass(character: Character, classDefinition: ClassDefinition, isNewClass: boolean): ProgressionIssue[] {
+function effectiveAbilityScores(character: Character, pack: RulePack): Readonly<Record<Ability, number>> {
+  const scores = { ...character.abilityGeneration.baseScores };
+  const derived = deriveCharacter(character, pack, DERIVATION_CONTEXT);
+  if (derived.ok) for (const entry of derived.value.abilityScores) scores[entry.ability] = entry.score.value;
+  else {
+    const race = pack.races.get(character.raceRef.entityId);
+    const selectedAbilities = character.choices
+      .filter((selection) => !/\.asi\.\d+$/.test(selection.choiceId))
+      .flatMap((selection) => selection.selectedIds.map((ref) => String(ref.entityId)))
+      .filter((value): value is Ability => ["str", "dex", "con", "int", "wis", "cha"].includes(value));
+    let freeIndex = 0;
+    for (const increase of race?.abilityIncreases ?? []) {
+      const ability = increase.ability === "any" ? selectedAbilities[freeIndex++] : increase.ability;
+      if (ability) scores[ability] += increase.amount;
+    }
+    const subrace = character.subraceRef ? pack.subraces.get(character.subraceRef.entityId) : undefined;
+    for (const modifier of subrace?.additionalModifiers ?? []) {
+      if (modifier.target.kind !== "ability-score" || modifier.operator !== "add" || modifier.value.kind !== "number") continue;
+      scores[modifier.target.ability] += modifier.value.amount;
+    }
+  }
+  return scores;
+}
+
+function validateMulticlass(character: Character, pack: RulePack, classDefinition: ClassDefinition, isNewClass: boolean): ProgressionIssue[] {
   if (!isNewClass) return [];
   const errors: ProgressionIssue[] = [];
-  const scores = character.abilityGeneration.baseScores;
-  for (const prerequisite of classDefinition.multiclassPrerequisites) {
-    if (abilityPrerequisiteMet(prerequisite, scores)) continue;
-    const options = prerequisite.kind === "any-of" ? prerequisite.options : [prerequisite];
-    const owned = options.flatMap((option) => (option.kind === "min-ability-score" ? [`${ABILITY_LABEL[option.ability] ?? option.ability} ${scores[option.ability]}`] : []));
-    errors.push(issue("multiclass-prerequisite", `classes.${String(classDefinition.id)}`, `Multiclasse exige ${describePrerequisite(prerequisite)}; personagem possui ${owned.join(" e ")}.`, classDefinition.sourceRefs));
+  const scores = effectiveAbilityScores(character, pack);
+  const involved = [
+    ...character.classes.map((entry) => pack.classes.get(entry.classId)),
+    classDefinition,
+  ].filter((entry): entry is ClassDefinition => entry !== undefined);
+  const seen = new Set<string>();
+  for (const definition of involved) {
+    if (seen.has(String(definition.id))) continue;
+    seen.add(String(definition.id));
+    for (const prerequisite of definition.multiclassPrerequisites) {
+      if (abilityPrerequisiteMet(prerequisite, scores)) continue;
+      const options = prerequisite.kind === "any-of" ? prerequisite.options : [prerequisite];
+      const owned = options.flatMap((option) => (option.kind === "min-ability-score" ? [`${ABILITY_LABEL[option.ability] ?? option.ability} ${scores[option.ability]}`] : []));
+      errors.push(issue("multiclass-prerequisite", `classes.${String(definition.id)}`, `Multiclasse exige ${describePrerequisite(prerequisite)}; personagem possui ${owned.join(" e ")}.`, definition.sourceRefs));
+    }
   }
   return errors;
+}
+
+function multiclassChoices(classDefinition: ClassDefinition, isNewClass: boolean, pack: RulePack): readonly ChoiceDefinition[] {
+  if (!isNewClass) return [];
+  const classId = String(classDefinition.id);
+  const sourceRefs = classDefinition.sourceRefs;
+  const choices: ChoiceDefinition[] = [];
+  const skillLists: Readonly<Record<string, readonly string[]>> = {
+    rogue: ["acrobatics", "athletics", "deception", "insight", "intimidation", "investigation", "perception", "performance", "persuasion", "sleight-of-hand", "stealth"],
+    ranger: ["animal-handling", "athletics", "insight", "investigation", "nature", "perception", "stealth", "survival"],
+  };
+  const skillOptions = skillLists[classId] ?? [];
+  if (classId === "bard" || skillOptions.length > 0) choices.push({
+    id: `${classId}.multiclass-skill.1`, kind: "skill-proficiency", count: { min: 0, max: 1 },
+    optionSet: classId === "bard"
+      ? { kind: "selector", selector: { kind: "any-skill" } }
+      : { kind: "explicit", options: skillOptions.map((id) => ({ rulesetId: pack.manifest.id, entityId: asEntityId(id) })) },
+    prerequisites: [], unique: true, sourceRefs,
+  });
+  if (classId === "bard") choices.push({
+    id: "bard.multiclass-instrument.1", kind: "tool-proficiency", count: { min: 0, max: 1 },
+    optionSet: { kind: "explicit", options: [...pack.equipment.values()].filter((entry) => entry.id !== asEntityId("musical-instrument") && entry.tool?.toolCategory === "musical-instrument").map((entry) => ({ rulesetId: pack.manifest.id, entityId: entry.id })) }, prerequisites: [], unique: true, sourceRefs,
+  });
+  return choices;
 }
 
 export function buildLevelUpPreview(character: Character, input: LevelUpRequest, catalogInput: ProgressionCatalogInput): ProgressionResult<LevelUpPreview> {
@@ -187,23 +261,31 @@ export function buildLevelUpPreview(character: Character, input: LevelUpRequest,
     if (!status.ok) errors.push(...status.error);
     else if (!status.value.eligibleLevels.includes(currentTotal + 1)) errors.push(issue("invalid-level", "xp", `XP insuficiente para o próximo nível: exige ${pack.progression.table[currentTotal]?.xpThreshold ?? "uma pendência"}.`, pack.progression.sourceRefs));
   }
-  errors.push(...validateMulticlass(character, classDefinition, isNewClass));
+  errors.push(...validateMulticlass(character, pack, classDefinition, isNewClass));
   const existingClass = character.classes.find((entry) => entry.classId === input.classId);
   const subclass = input.subclassId ? pack.subclasses.get(input.subclassId) : existingClass?.subclassId ? pack.subclasses.get(existingClass.subclassId) : undefined;
   if (input.subclassId && !subclass) errors.push(issue("invalid-subclass", "subclassId", `Subclasse "${String(input.subclassId)}" não está publicada.`));
   if (subclass && subclass.classId !== input.classId) errors.push(issue("invalid-subclass", "subclassId", "A subclasse não pertence à classe escolhida.", subclass.sourceRefs));
+  if (subclass && !classDefinition.subclassIds.some((id) => id === subclass.id)) errors.push(issue("invalid-subclass", "subclassId", "A subclasse não está disponível para a classe escolhida.", subclass.sourceRefs));
+  if (input.subclassId && subclass && targetClassLevel < subclass.selectionLevel) errors.push(issue("invalid-subclass", "subclassId", `A subclasse só pode ser escolhida a partir do nível ${subclass.selectionLevel}.`, subclass.sourceRefs));
+  if (input.subclassId && existingClass?.subclassId && existingClass.subclassId !== input.subclassId) errors.push(issue("invalid-subclass", "subclassId", "A subclasse já escolhida não pode ser substituída por uma requisição direta.", subclass?.sourceRefs));
   if (targetClassLevel >= classDefinition.subclassSelectionLevel && !subclass) errors.push({ ...issue("required-choice", "subclassId", `A classe pede subclasse a partir do nível ${classDefinition.subclassSelectionLevel}; você pode escolhê-la depois.`, classDefinition.sourceRefs), blocking: false });
   const gathered = choicesFor(character, pack, classDefinition, targetClassLevel, subclass, input.choices);
   errors.push(...gathered.issues);
   // Talento escolhido no lugar do aumento: o +1 de atributo dos talentos "meio-talento" (Atleta, Observador…) é uma escolha própria.
   const pickedFeats = (input.choices.find((selection) => selection.choiceId === `${String(input.classId)}.feat.${targetClassLevel}`)?.selectedIds ?? []).map((ref) => pack.feats.get(ref.entityId));
   const featChoices = pickedFeats.flatMap((feat) => (feat?.choices ?? []).filter((entry) => entry.kind === "ability-score-increase").map((entry): ChoiceDefinition => ({ ...entry, count: { min: 0, max: entry.count.max } })));
-  const allChoices = [...gathered.choices, ...featChoices.filter((entry) => !gathered.choices.some((existing) => existing.id === entry.id))];
+  const allChoices = [
+    ...gathered.choices,
+    ...multiclassChoices(classDefinition, isNewClass, pack).filter((entry) => !gathered.choices.some((existing) => existing.id === entry.id)),
+    ...featChoices.filter((entry) => !gathered.choices.some((existing) => existing.id === entry.id)),
+  ];
   errors.push(...validateHitPointGain(input.hitPointGain, classDefinition, targetClassLevel));
   for (const choice of allChoices) errors.push(...validChoiceSelection(pack, choice, input.choices.find((selection) => selection.choiceId === choice.id)));
   for (const selection of input.choices.filter((entry) => entry.choiceId === `ranger.druidic-warrior-cantrip-swap.${targetClassLevel}`)) {
     const current = character.choices.find((entry) => entry.choiceId === "ranger.cantrips.2")?.selectedIds.map((ref) => ref.entityId) ?? [];
     const selected = selection.selectedIds.map((ref) => ref.entityId);
+    if (selected.length === 0) continue;
     if (current.length !== 2 || selected.filter((id) => current.includes(id)).length !== 1 || selected.filter((id) => !current.includes(id)).length !== 1) {
       errors.push(issue("invalid-choice", `choices.${selection.choiceId}`, "A troca de Guerreiro Druídico deve manter um dos dois truques conhecidos e escolher um truque druídico novo.", allChoices.find((choice) => choice.id === selection.choiceId)?.sourceRefs));
     }
@@ -274,7 +356,7 @@ export function applyLevelUp(character: Character, input: LevelUpRequest, catalo
     if (existing >= 0) continue;
     resources.push({ id: options.idGenerator?.("resource", resources.length) ?? fallbackId(character, `resource:${resource.definitionRef.entityId}`, resources.length), definitionRef: resource.definitionRef, ownerInstanceId: character.id, spent: 0 });
   }
-  const cantripSwap = input.choices.find((selection) => selection.choiceId === `ranger.druidic-warrior-cantrip-swap.${preview.value.targetClassLevel}`);
+  const cantripSwap = input.choices.find((selection) => selection.choiceId === `ranger.druidic-warrior-cantrip-swap.${preview.value.targetClassLevel}` && selection.selectedIds.length > 0);
   const appliedChoices = input.choices
     .filter((selection) => !selection.choiceId.startsWith("ranger.druidic-warrior-cantrip-swap."))
     .map((selection) => selection);

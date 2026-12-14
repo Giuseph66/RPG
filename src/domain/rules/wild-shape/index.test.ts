@@ -18,6 +18,7 @@ import {
   resolveEnterWildShape,
   resolveExitWildShape,
   resolveMarkBeastSeen,
+  resolveSetBeastSightings,
   suggestEligibleBeasts,
   type WildShapeResolutionContext,
 } from "./index";
@@ -329,3 +330,65 @@ describe("Forma Selvagem com o catálogo PHB local publicado", () => {
     if (unlimited.status === "success") expect(unlimited.nextState.resources).toEqual([]);
   });
 });
+
+describe("resolveSetBeastSightings", () => {
+  const setList = (character: Character, beastRefs: DefinitionRef[], definitions?: CreatureStatBlock[]): RuleResult =>
+    resolveSetBeastSightings(character, {
+      commandId: asCommandId("wild-shape-set-sightings"),
+      characterId: character.id,
+      expectedRevision: character.revision,
+      kind: "set-beast-sightings",
+      payload: { beastRefs, ...(definitions ? { definitions } : {}) },
+    }, { definitions: creatures });
+
+  it("marca e desmarca numa única lista; bestas do pack não guardam cópia", () => {
+    const beast = beastAtOrBelowQuarter();
+    const character = druid();
+    const marked = setList(character, [beastReference(character, beast.id)]);
+    expect(marked.status).toBe("success");
+    if (marked.status !== "success") return;
+    expect(marked.nextState.beastSightings).toHaveLength(1);
+    expect(marked.nextState.beastSightings?.[0]?.definition).toBeUndefined();
+    const cleared = setList(marked.nextState, []);
+    expect(cleared.status).toBe("success");
+    if (cleared.status !== "success") return;
+    expect(cleared.nextState.beastSightings).toEqual([]);
+  });
+
+  it("guarda a cópia de besta ampliada e só a transformação com a cópia no contexto a aceita", () => {
+    const base = beastAtOrBelowQuarter();
+    const expanded = { ...base, id: asEntityId("sombra-viva"), name: "Sombra viva" } as CreatureStatBlock;
+    const character = druid();
+    const marked = resolveSetBeastSightings(character, {
+      commandId: asCommandId("wild-shape-set-expanded"),
+      characterId: character.id,
+      expectedRevision: character.revision,
+      kind: "set-beast-sightings",
+      payload: { beastRefs: [beastReference(character, expanded.id)], definitions: [expanded] },
+    }, { definitions: creatures });
+    expect(marked.status).toBe("success");
+    if (marked.status !== "success") return;
+    expect(marked.nextState.beastSightings?.[0]?.definition?.id).toBe(expanded.id);
+    // Sem a cópia no contexto a besta não resolve; com ela (o serviço junta as cópias) a forma inicia.
+    expect(enter(marked.nextState, expanded, { definitions: creatures }).status).toBe("rejected");
+    const withCopy = enter(marked.nextState, expanded, { definitions: new Map([...creatures, [expanded.id, expanded]]) });
+    expect(withCopy.status).toBe("success");
+  });
+
+  it("recusa bestas que não são individuais (enxame ou outro tipo)", () => {
+    const character = druid();
+    const notBeast = [...creatures.values()].find((entry) => !isBeastDefinition(entry));
+    expect(notBeast).toBeDefined();
+    const result = setList(character, [beastReference(character, notBeast!.id)]);
+    expect(result.status).toBe("rejected");
+  });
+
+  it("recusa desmarcar a besta em que o personagem está transformado", () => {
+    const beast = beastAtOrBelowQuarter();
+    const seen = druid(2, { beastSightings: [{ beastRef: beastReference(druid(), beast.id) }] });
+    const transformed = enterSuccess(seen, beast);
+    const cleared = setList(transformed, []);
+    expect(cleared.status).toBe("rejected");
+  });
+});
+

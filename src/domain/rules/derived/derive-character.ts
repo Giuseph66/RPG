@@ -302,22 +302,27 @@ function deriveHp(
   for (const key of expected) if (!gains.has(key)) return err(appError.unresolvedRule(`Ganho de PV ausente para ${key}.`));
   const contributions: Contribution[] = [];
   let base = 0;
+  const con = modifierByAbility(scores, "con");
+  const perLevel = matchingModifiers(modifiers, { kind: "hit-points-per-level" });
   for (const [key, entry] of gains) {
     if (!expected.has(key)) return err(appError.validation("progressionHistory", `Ganho de PV fora dos níveis declarados: ${key}.`));
     if (!Number.isInteger(entry.hitPointGain.amount) || entry.hitPointGain.amount < 1) return err(appError.validation("progressionHistory.hitPointGain.amount", `Ganho de PV inválido: ${entry.hitPointGain.amount}.`));
-    base += entry.hitPointGain.amount;
+    const [classId] = key.split(":");
+    const perLevelBonus = perLevel.reduce((sum, applied) => {
+      if (applied.modifier.value.kind !== "number") return sum;
+      const target = applied.modifier.target;
+      if (target.kind === "hit-points-per-level" && target.classRef && target.classRef.entityId !== classId) return sum;
+      return sum + applied.modifier.value.amount;
+    }, 0);
+    const gain = Math.max(1, entry.hitPointGain.amount + con.value + perLevelBonus);
+    base += gain;
     contributions.push(contribution({ rulesetId: pack.manifest.id, entityId: entry.classId }, entry.hitPointGain.amount, `ganho de PV registrado no nível ${entry.level}`));
+    if (con.value !== 0) contributions.push(contribution(sourceRef(pack), con.value, `CON no ganho do nível ${entry.level}`));
+    if (perLevelBonus !== 0) contributions.push(contribution(sourceRef(pack), perLevelBonus, `bônus por nível no ganho ${entry.level}`));
   }
-  const con = modifierByAbility(scores, "con");
-  base += con.value * total;
-  contributions.push(contribution(sourceRef(pack), con.value * total, `CON por nível × ${total}`));
-  const perLevel = matchingModifiers(modifiers, { kind: "hit-points-per-level" });
   const expanded: AppliedModifier[] = [];
   for (const entry of perLevel) {
-    if (entry.modifier.value.kind !== "number") {
-      expanded.push(entry);
-      continue;
-    }
+    if (entry.modifier.value.kind === "number") continue;
     const target = entry.modifier.target;
     const levels = target.kind === "hit-points-per-level" && target.classRef
       ? character.classes.find((classLevel) => classLevel.classId === target.classRef!.entityId)?.level ?? 0

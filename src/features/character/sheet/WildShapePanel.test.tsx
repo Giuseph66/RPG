@@ -112,3 +112,71 @@ describe("WildShapePanel", () => {
     await blocked.unmount();
   });
 });
+
+describe("WildShapePanel — colapso e bestas vistas", () => {
+  const bookBeasts = [
+    { id: "lobo-cinzento", name: "Lobo cinzento", challenge: { numerator: 1, denominator: 4 }, origin: "book" as const },
+    { id: "urso-negro", name: "Urso negro", challenge: { numerator: 1, denominator: 1 }, origin: "book" as const },
+  ];
+
+  it("recolhe e expande o corpo pelo cabeçalho", async () => {
+    const { container, unmount } = await mount(<WildShapePanel character={character} eligibleBeasts={[]} />);
+    const toggle = container.querySelector('button[aria-controls="wild-shape-body"]') as HTMLButtonElement;
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(document.getElementById("wild-shape-body")).not.toBeNull();
+    await click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(document.getElementById("wild-shape-body")).toBeNull();
+    await unmount();
+  });
+
+  it("o olho abre a escolha e salva a lista inteira numa única chamada", async () => {
+    const onSave = vi.fn(async () => ok(undefined));
+    const seen = { ...character, beastSightings: [{ beastRef: { rulesetId: character.rulesetRef.id, entityId: asEntityId("urso-negro") } }] } as Character;
+    const { container, unmount } = await mount(<WildShapePanel character={seen} eligibleBeasts={[]} bookBeasts={bookBeasts} onSaveSightings={onSave} />);
+    await click(container.querySelector('button[aria-label^="Bestas vistas"]') as HTMLElement);
+    const lobo = document.querySelector('input[aria-label="Marcar Lobo cinzento como vista"]') as HTMLInputElement;
+    expect((document.querySelector('input[aria-label="Marcar Urso negro como vista"]') as HTMLInputElement).checked).toBe(true);
+    await click(lobo);
+    await click([...document.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Salvar (")) as HTMLElement);
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(onSave).toHaveBeenCalledWith(["urso-negro", "lobo-cinzento"]);
+    await unmount();
+  });
+
+  it("não mostra o olho quando a ficha não pode salvar bestas vistas", async () => {
+    const { container, unmount } = await mount(<WildShapePanel character={character} eligibleBeasts={[]} bookBeasts={bookBeasts} />);
+    expect(container.querySelector('button[aria-label^="Bestas vistas"]')).toBeNull();
+    await unmount();
+  });
+
+  it("busca as bestas ampliadas quando a aba abre", async () => {
+    const searchExpanded = vi.fn(async () => ok({ entries: [{ id: "sombra-viva", name: "Sombra viva", challenge: null, origin: "expanded" as const }], hasMore: false }));
+    const { container, unmount } = await mount(<WildShapePanel character={character} eligibleBeasts={[]} bookBeasts={bookBeasts} searchExpandedBeasts={searchExpanded} onSaveSightings={vi.fn(async () => ok(undefined))} />);
+    await click(container.querySelector('button[aria-label^="Bestas vistas"]') as HTMLElement);
+    await click([...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Ampliadas") as HTMLElement);
+    await vi.waitFor(() => expect(searchExpanded).toHaveBeenCalledWith(expect.objectContaining({ query: "", offset: 0 })));
+    expect(document.body.textContent).toContain("Sombra viva");
+    await unmount();
+  });
+
+  it("esconde bestas acima do ND máximo da forma ", async () => {
+    const onSave = vi.fn(async () => ok(undefined));
+    const { container, unmount } = await mount(<WildShapePanel character={character} eligibleBeasts={[]} bookBeasts={bookBeasts} maxChallenge={0.25} onSaveSightings={onSave} />);
+    await click(container.querySelector('button[aria-label^="Bestas vistas"]') as HTMLElement);
+    expect(document.querySelector('input[aria-label="Marcar Lobo cinzento como vista"]')).not.toBeNull();
+    expect(document.querySelector('input[aria-label="Marcar Urso negro como vista"]')).toBeNull();
+    await unmount();
+  });
+
+  it("abre a ficha da besta e carrega o bloco completo sob demanda", async () => {
+    const loadBeast = vi.fn(async () => ok(beast));
+    const { container, unmount } = await mount(<WildShapePanel character={character} eligibleBeasts={[]} bookBeasts={bookBeasts} loadBeast={loadBeast} onSaveSightings={vi.fn(async () => ok(undefined))} />);
+    await click(container.querySelector('button[aria-label^="Bestas vistas"]') as HTMLElement);
+    await click(document.querySelector('button[aria-label="Ver ficha de Lobo cinzento"]') as HTMLElement);
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Marcar como vista"));
+    expect(loadBeast).toHaveBeenCalledWith("lobo-cinzento");
+    expect(document.querySelector('article[aria-label="Bloco estatístico: Lobo cinzento"]')).not.toBeNull();
+    await unmount();
+  });
+});

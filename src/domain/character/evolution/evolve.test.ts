@@ -8,6 +8,7 @@ import { createCharacterDraft, materializeCharacter } from "@domain/character/cr
 import { deriveCharacter } from "@domain/rules/derived";
 import { buildLevelUpPreview } from "@domain/character/progression";
 import { evolveCharacter } from "./apply";
+import { generatedChoices } from "./choices";
 
 const rulesetRef = { id: asRulesetId("phb-ptbr-local-2017"), version: asPackVersion("1.0.0") };
 const now = asIsoTimestamp("2024-01-01T00:00:00.000Z");
@@ -128,6 +129,34 @@ describe("evolução por classe", () => {
     expect(pact.filter((slot) => slot.spent > 0)).toHaveLength(1);
   });
 
+  it("Bruxo só oferece o Tomo quando o pacto é Tomo e guarda os rituais fora das conhecidas", () => {
+    const warlock = create("warlock");
+    const chain = generatedChoices(warlock, pack, "warlock", 3, undefined, [pick("warlock.pact-boon.3", ["pact-boon.chain"], 3)]);
+    expect(chain.some((choice) => choice.id === "warlock.tome-cantrips.3")).toBe(false);
+    const tome = generatedChoices(warlock, pack, "warlock", 3, undefined, [pick("warlock.pact-boon.3", ["pact-boon.tome"], 3)]);
+    expect(tome.find((choice) => choice.id === "warlock.tome-cantrips.3")?.count).toEqual({ min: 0, max: 3 });
+    const ritualChoices = generatedChoices(warlock, pack, "warlock", 3, undefined, [
+      pick("warlock.pact-boon.3", ["pact-boon.tome"], 3),
+      pick("warlock.invocation-swap.3", ["invocation.devils-sight", "invocation.book-of-ancient-secrets"], 3),
+    ]);
+    expect(ritualChoices.find((choice) => choice.id === "warlock.rituals.3")?.count).toEqual({ min: 0, max: 2 });
+  });
+
+  it("Trapaceiro Arcano escolhe dois truques além de Mãos Mágicas e duas escolas mais uma livre", () => {
+    let rogue = create("rogue");
+    rogue = mustEvolve(rogue, "rogue", 2);
+    const cantrips = spellsOf("wizard", 0).filter((id) => id !== "maos-magicas").slice(0, 2);
+    const allowed = [...spellsOf("wizard", 1, "enchantment"), ...spellsOf("wizard", 1, "illusion")].slice(0, 2);
+    const outside = spellsOf("wizard", 1, "necromancy")[0];
+    rogue = mustEvolve(rogue, "rogue", 3, {
+      subclassId: "arcane-trickster",
+      choices: [pick("arcane-trickster.cantrips.3", cantrips, 3), pick("arcane-trickster.spells.3", [...allowed, outside], 3)],
+    });
+    const source = rogue.castingSources.find((entry) => String(entry.grantingRef.entityId) === "arcane-trickster");
+    expect(source?.knownSpellRefs.map((entry) => String(entry.entityId))).toEqual(expect.arrayContaining(["maos-magicas", ...cantrips, ...allowed, outside]));
+    expect(source?.knownSpellRefs.filter((entry) => pack.spells.get(entry.entityId)?.level === 0)).toHaveLength(3);
+  });
+
   it("Paladino ganha fonte de conjuração e espaços no 2º nível", () => {
     let paladin = create("paladin", [], { str: 16, dex: 10, con: 14, int: 8, wis: 10, cha: 14 });
     expect(paladin.castingSources).toHaveLength(0);
@@ -149,9 +178,15 @@ describe("evolução por classe", () => {
     knight = mustEvolve(knight, "fighter", 2);
     const cantrips = spellsOf("wizard", 0).slice(0, 2);
     const school = spellsOf("wizard", 1, "evocation");
-    const outside = spellsOf("wizard", 1, "necromancy")[0];
-    const wrong = evolve(knight, "fighter", 3, { subclassId: "eldritch-knight", choices: [pick("eldritch-knight.cantrips.3", cantrips, 3), pick("eldritch-knight.spells.3", [outside, school[0], school[1]], 3)] });
-    expect(wrong.ok).toBe(false);
+    const outside = spellsOf("wizard", 1, "necromancy");
+    const freeSpell = evolve(knight, "fighter", 3, { subclassId: "eldritch-knight", choices: [pick("eldritch-knight.cantrips.3", cantrips, 3), pick("eldritch-knight.spells.3", [outside[0], school[0], school[1]], 3)] });
+    expect(freeSpell.ok).toBe(true);
+    const tooManyFree = evolve(knight, "fighter", 3, { subclassId: "eldritch-knight", choices: [pick("eldritch-knight.cantrips.3", cantrips, 3), pick("eldritch-knight.spells.3", [outside[0], outside[1], school[0]], 3)] });
+    expect(tooManyFree.ok).toBe(false);
+    const partial = evolve(knight, "fighter", 3, { subclassId: "eldritch-knight", choices: [pick("eldritch-knight.cantrips.3", cantrips, 3), pick("eldritch-knight.spells.3", [school[0]], 3)] });
+    expect(partial.ok).toBe(true);
+    const automaticHands = evolve(knight, "fighter", 3, { subclassId: "eldritch-knight", choices: [pick("eldritch-knight.cantrips.3", ["maos-magicas"], 3), pick("eldritch-knight.spells.3", [school[0], school[1]], 3)] });
+    expect(automaticHands.ok).toBe(false);
     knight = mustEvolve(knight, "fighter", 3, { subclassId: "eldritch-knight", choices: [pick("eldritch-knight.cantrips.3", cantrips, 3), pick("eldritch-knight.spells.3", school.slice(0, 3), 3)] });
     expect(knight.castingSources[0].grantingRef.entityId).toBe("eldritch-knight");
     expect(knight.spellSlots.map((slot) => slot.slotLevel)).toEqual([1, 1]);

@@ -5,6 +5,7 @@ import { AppShell, type AppShellProps } from "@components/layout/AppShell";
 import { Button, InlineStatus } from "@components/ui";
 import type { Character, CharacterDraft, EquipmentDisposition, ManualAdjustment } from "@domain/contracts/character";
 import { appError, err, ok } from "@domain/contracts/errors";
+import type { AppError, Result } from "@domain/contracts/errors";
 import type { CharacterSummary } from "@domain/contracts/character";
 import type { DraftSummary } from "@features/character/selection";
 import type { Campaign, JournalEntry, MapRecord } from "@domain/contracts/campaign";
@@ -12,7 +13,7 @@ import type { CreatureContent, CreatureGuess, CreatureProposal, CreatureRecord, 
 import type { JourneyPlayer } from "@features/journey/creatures";
 import type { JournalDraft, JournalDraftState } from "@domain/campaign/journal";
 import { createJournalDraft, draftFromJournalEntry } from "@domain/campaign/journal";
-import { asAccountId, asCommandId, asIsoTimestamp, asUuid, isUuid, type AccountId, type DefinitionRef, type EntityId, type Uuid } from "@domain/contracts/ids";
+import { asAccountId, asCommandId, asEntityId, asIsoTimestamp, asUuid, isUuid, type AccountId, type DefinitionRef, type EntityId, type Uuid } from "@domain/contracts/ids";
 import { parseBackupJson, serializeBackup } from "@application/transfer";
 import type { RecoveryRecordView } from "@application/transfer/types";
 import type { DataManagementIntent } from "@features/data-management";
@@ -23,7 +24,10 @@ import type { Command } from "@domain/contracts/rules";
 import { readTurnActionBudget, spendTurnActionAfterSuccess } from "@features/actions";
 import type { ActionCapability, ActionsDice, ActionsRollRequest } from "@features/actions";
 import type { EligibleBeastSuggestion } from "@domain/rules/wild-shape";
-import { suggestCreatureStatBlock, type CreatureStatBlock, type CreatureStatBlockSuggestionInput } from "@domain/creatures";
+import { isBeastDefinition, suggestCreatureStatBlock, type CreatureStatBlock, type CreatureStatBlockSuggestionInput } from "@domain/creatures";
+import type { BeastSearchInput, ExpandedBeastPage, SightingBeast } from "@features/character/sheet/types";
+import { maximumBeastChallenge } from "@domain/rules/wild-shape";
+import { applyCreatureImageManifest } from "@data/creatures/image-manifest";
 import type { SettingsCharacterOption, SettingsDraftOption } from "@features/settings";
 import type { HomeCampaign, HomeCharacter, HomeDraft } from "@features/home";
 import { DRAFT_STEP_LABELS } from "@features/character/selection/types";
@@ -366,7 +370,7 @@ function CharacterSelectionRoute({ registry, navigate }: { readonly registry: Fe
   return <Selection {...registry.character.bindSelectionProps({ characters, drafts, status, error, onSelect: (id) => navigate(`/character/${id}`), onCreate: () => navigate("/character/create"), onResumeDraft: (id) => navigate(`/character/create/${id}`) })} />;
 }
 
-function EvolveCharacterRoute({ registry, character, pack, id, navigate, viewerId, isCampaignMaster, activeCampaignId }: { readonly registry: FeatureRegistry; readonly character: AppRouterProps["character"]; readonly pack?: RulePack; readonly id: string; readonly navigate: (to: string) => void; readonly viewerId?: AccountId; readonly isCampaignMaster: boolean; readonly activeCampaignId?: Uuid }) {
+function EvolveCharacterRoute({ registry, character, pack, id, navigate, viewerId, isCampaignMaster, activeCampaignId, advancementMethod }: { readonly registry: FeatureRegistry; readonly character: AppRouterProps["character"]; readonly pack?: RulePack; readonly id: string; readonly navigate: (to: string) => void; readonly viewerId?: AccountId; readonly isCampaignMaster: boolean; readonly activeCampaignId?: Uuid; readonly advancementMethod?: "xp" | "milestone" }) {
   const validId = isUuid(id) ? asUuid(id) : undefined;
   const [blocks, setBlocks] = useState<readonly { readonly id: string; readonly name: string; readonly text: string; readonly printedPages: readonly number[] }[]>([]);
   const [sections, setSections] = useState<readonly { readonly className: string; readonly text: string }[]>([]);
@@ -402,7 +406,7 @@ function EvolveCharacterRoute({ registry, character, pack, id, navigate, viewerI
     navigate(`/character/${current.id}`);
     return { ok: true };
   };
-  return <Wizard character={current} {...(derived ? { derived } : {})} pack={characterPack} spellInfo={spellInfoFor(characterPack)} featureInfo={featureInfo} subclassInfo={subclassInfo} racialTraits={racialTraitsFor(characterPack, current)} newId={() => asUuid(crypto.randomUUID())} onConfirm={confirm} onCancel={() => navigate(`/character/${current.id}`)} />;
+  return <Wizard character={current} {...(derived ? { derived } : {})} {...(advancementMethod ? { advancementMethod } : {})} pack={characterPack} spellInfo={spellInfoFor(characterPack)} featureInfo={featureInfo} subclassInfo={subclassInfo} racialTraits={racialTraitsFor(characterPack, current)} newId={() => asUuid(crypto.randomUUID())} onConfirm={confirm} onCancel={() => navigate(`/character/${current.id}`)} />;
 }
 
 /**
@@ -432,6 +436,11 @@ function ChatRoute({ registry, ...props }: { readonly registry?: FeatureRegistry
   return <LazyChatScreen {...props} {...(lookup ? { lookup } : {})} />;
 }
 
+/** Resumo de uma besta para o seletor "Bestas vistas" (tamanho, tipo, CA e PV vêm do próprio bloco). */
+function sightingBeastOf(creature: CreatureStatBlock, origin: SightingBeast["origin"]): SightingBeast {
+  return { id: String(creature.id), name: creature.name, challenge: creature.challengeRating, origin, size: creature.size, creatureType: creature.creatureType, armorClass: creature.armorClass, hitPoints: creature.hitPoints.average, ...(creature.image ? { image: creature.image } : {}) };
+}
+
 function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerId, isCampaignMaster, activeCampaignId }: { readonly registry: FeatureRegistry; readonly character: AppRouterProps["character"]; readonly pack?: RulePack; readonly id: string; readonly navigate: (to: string) => void; readonly viewerId?: AccountId; readonly isCampaignMaster: boolean; readonly activeCampaignId?: Uuid }) {
   const validId = isUuid(id) ? asUuid(id) : undefined;
   const wildShape = registry.creatures?.wildShape;
@@ -455,6 +464,83 @@ function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerI
     });
     return () => { active = false; };
   }, [canView, currentCharacter?.id, currentCharacter?.revision, validId, wildShape]);
+  // Forma Selvagem: livro, suplementos da ficha e catálogo ampliado (índice em Worker, consultado sob demanda).
+  const bookCreatures = useMemo(() => { const listed = wildShape?.listCatalog({}); return listed?.ok ? applyCreatureImageManifest(listed.value).filter(isBeastDefinition) : []; }, [wildShape]);
+  const expandedBeastClient = useMemo(() => wildShape ? createExpandedCreatureCatalogClient({ existing: bookCreatures }) : undefined, [wildShape, bookCreatures]);
+  const bookBeastRows = useMemo<readonly SightingBeast[]>(() => bookCreatures.map((creature) => sightingBeastOf(creature, "book")), [bookCreatures]);
+  const selectedCatalogBeasts = useMemo<readonly CreatureStatBlock[]>(() => {
+    if (!wildShape || !currentCharacter) return [];
+    const listed = wildShape.listCatalog({ selectedSupplementIds: currentCharacter.selectedSupplementIds });
+    return listed.ok ? applyCreatureImageManifest(listed.value).filter(isBeastDefinition) : [];
+    // currentCharacter muda de identidade a cada revisão; só os suplementos importam aqui.
+  }, [wildShape, currentCharacter?.id, currentCharacter?.selectedSupplementIds]);
+  const maxChallenge = currentCharacter ? maximumBeastChallenge(currentCharacter) : undefined;
+  // Criaturas que o mestre compartilhou na campanha continuam marcáveis como vistas (como antes, na página de bestas).
+  const [campaignBeasts, setCampaignBeasts] = useState<readonly CreatureStatBlock[]>([]);
+  useEffect(() => {
+    if (!wildShape || !currentCharacter || !canView || !currentCharacter.campaignId) { setCampaignBeasts([]); return undefined; }
+    let active = true;
+    void wildShape.listCampaignCatalog(currentCharacter.id).then((result) => {
+      if (active) setCampaignBeasts(result.ok ? result.value.filter(isBeastDefinition) : []);
+    });
+    return () => { active = false; };
+  }, [canView, currentCharacter?.id, currentCharacter?.revision, currentCharacter?.campaignId, wildShape]);
+  const supplementBeastRows = useMemo<readonly SightingBeast[]>(() => {
+    const book = new Set(bookCreatures.map((creature) => String(creature.id)));
+    const rows = new Map<string, SightingBeast>();
+    const add = (creature: CreatureStatBlock, origin: "supplement" | "expanded") => {
+      const id = String(creature.id);
+      if (!book.has(id) && !rows.has(id)) rows.set(id, sightingBeastOf(creature, origin));
+    };
+    for (const creature of selectedCatalogBeasts) add(creature, "supplement");
+    for (const creature of campaignBeasts) add(creature, "expanded");
+    return [...rows.values()];
+  }, [bookCreatures, selectedCatalogBeasts, campaignBeasts]);
+  // Fichas já conhecidas localmente; o que vem do índice ampliado é buscado sob demanda.
+  const beastBlocks = useMemo(() => new Map<string, CreatureStatBlock>([...bookCreatures, ...selectedCatalogBeasts, ...campaignBeasts].map((creature) => [String(creature.id), creature] as const)), [bookCreatures, selectedCatalogBeasts, campaignBeasts]);
+  const searchExpandedBeasts = useMemo(() => expandedBeastClient ? async (input: BeastSearchInput): Promise<Result<ExpandedBeastPage, AppError>> => {
+    const found = await expandedBeastClient.search({
+      source: "expanded", creatureType: "beast", includeSwarms: false, includeReferences: false, limit: 40, offset: input.offset,
+      ...(input.query ? { query: input.query } : { order: "name" as const }),
+      ...(input.size ? { size: input.size } : {}),
+      ...(input.maxChallenge === undefined ? {} : { maxChallenge: input.maxChallenge }),
+    });
+    if (!found.ok) return err(appError.storageUnavailable(found.error.message));
+    return ok({
+      entries: found.value.entries.map((entry) => ({ id: entry.id, name: entry.name, challenge: entry.challengeRating ?? null, origin: "expanded" as const, size: entry.size, creatureType: entry.creatureType, armorClass: entry.armorClass, hitPoints: entry.hitPoints, ...(entry.image ? { image: entry.image } : {}) })),
+      hasMore: found.value.hasMore,
+    });
+  } : undefined, [expandedBeastClient]);
+  const loadBeast = useMemo(() => expandedBeastClient ? async (id: string): Promise<Result<CreatureStatBlock, AppError>> => {
+    const local = beastBlocks.get(id);
+    if (local) return ok(local);
+    const loaded = await expandedBeastClient.getById(id);
+    if (!loaded.ok) return err(appError.storageUnavailable(loaded.error.message));
+    if (!isBeastDefinition(loaded.value)) return err(appError.validation("creatureCatalog", `${loaded.value.name} não é uma besta individual.`));
+    return ok(loaded.value);
+  } : undefined, [expandedBeastClient, beastBlocks]);
+  // Salva a lista inteira num único comando; bestas ampliadas novas são buscadas agora e levam a cópia do bloco.
+  const saveSightings = async (beastIds: readonly string[]): Promise<Result<unknown, AppError>> => {
+    const live = registry.character.service.store.getSnapshot().value;
+    if (!wildShape || !expandedBeastClient || !live) return err(appError.validation("characterId", "Nenhum personagem ativo para registrar as bestas vistas."));
+    const known = new Set<string>([...bookCreatures.map((creature) => String(creature.id)), ...supplementBeastRows.map((beast) => beast.id), ...(live.beastSightings ?? []).map((sighting) => String(sighting.beastRef.entityId))]);
+    const definitions: CreatureStatBlock[] = [];
+    for (const id of beastIds) {
+      if (known.has(id)) continue;
+      const loaded = await expandedBeastClient.getById(id);
+      if (!loaded.ok) return err(appError.storageUnavailable(loaded.error.message));
+      if (!isBeastDefinition(loaded.value)) return err(appError.validation("creatureCatalog", `${loaded.value.name} não é uma besta individual.`));
+      definitions.push(loaded.value);
+    }
+    const outcome = await wildShape.setSightings({ characterId: live.id, beastRefs: beastIds.map((id) => ({ rulesetId: live.rulesetRef.id, entityId: asEntityId(id) })), definitions });
+    if (!outcome.ok) return outcome;
+    if (outcome.value.result.status !== "success") {
+      const reason = outcome.value.result.status === "rejected" ? outcome.value.result.errors[0]?.message : undefined;
+      return err(appError.validation("beastSightings", reason ?? "As bestas vistas não foram salvas."));
+    }
+    void registry.character.service.select(live.id);
+    return ok(undefined);
+  };
   const Sheet = LazyCharacterSheet;
   // Só a primeira leitura mostra "Carregando": uma re-hidratação do sync (o mestre mexeu no PV)
   // mantém a ficha na tela em vez de desmontá-la e perder a rolagem.
@@ -497,11 +583,17 @@ function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerI
     spellOptions: spellOptionsFor(currentCharacter, pack),
     spellInfo: spellInfoFor(pack),
     onLevelUp: () => navigate(`/character/${currentCharacter.id}/evolve`),
-    ...(hasDruidLevelTwo(currentCharacter, pack) ? { onManageCreatures: () => navigate(`/character/${currentCharacter.id}/creatures`) } : {}),
     conditionOptions: conditionOptionsFor(pack),
     // Forma Selvagem é do Druida a partir do nível 2; para os outros personagens o painel nem é montado.
     ...(wildShape && hasDruidLevelTwo(currentCharacter, pack) ? { wildShape: {
       eligibleBeasts,
+      bookBeasts: bookBeastRows,
+      maxChallenge,
+      ...(loadBeast ? { loadBeast } : {}),
+      supplementBeasts: supplementBeastRows,
+      ...(searchExpandedBeasts ? { searchExpandedBeasts } : {}),
+      // As regras da campanha só deixam o dono alterar a ficha; o mestre vê as bestas, mas não marca por ele.
+      onSaveSightings: !currentCharacter.ownerUid || String(currentCharacter.ownerUid) === String(viewerId ?? "") ? saveSightings : undefined,
       ...(catalogError ? { catalogError } : {}),
       ...(plannedCosts ? { actionBudget: plannedCosts } : {}),
       onEnter: async (beastRef: DefinitionRef, equipmentDisposition: EquipmentDisposition, actionCost?: "action" | "bonus-action") => {
@@ -541,50 +633,10 @@ function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerI
   return <RuleLookupBoundary registry={registry}><div><Sheet {...sheetProps} />{registry.inventory.pendingDependencies.length ? <InlineStatus tone="warning">{registry.inventory.pendingDependencies.join(" ")}</InlineStatus> : null}<Inventory {...registry.inventory.bindProps({ items: inventory, currency: currentCharacter.currency, catalog: equipmentCatalog(pack), carrying: carryingFor(currentCharacter, sheetProps.derived, pack) })} /></div></RuleLookupBoundary>;
 }
 
-function CharacterCreatureRoute({ registry, character, pack, id, navigate, viewerId, isCampaignMaster, activeCampaignId }: { readonly registry: FeatureRegistry; readonly character: AppRouterProps["character"]; readonly pack?: RulePack; readonly id: string; readonly navigate: (to: string) => void; readonly viewerId?: AccountId; readonly isCampaignMaster: boolean; readonly activeCampaignId?: Uuid }) {
-  const validId = isUuid(id) ? asUuid(id) : undefined;
-  const wildShape = registry.creatures?.wildShape;
-  const [campaignCatalog, setCampaignCatalog] = useState<{ readonly characterId: string; readonly definitions: readonly CreatureStatBlock[]; readonly error?: string }>({ characterId: "", definitions: [] });
-  useEffect(() => {
-    if (validId && character?.value?.id !== validId) void registry.character.service.select(validId);
-  }, [character?.value?.id, registry.character.service, validId]);
-  const currentCharacter = validId && character?.value?.id === validId ? character.value : undefined;
-  const canView = currentCharacter ? canViewCharacter(currentCharacter, viewerId, isCampaignMaster, activeCampaignId) : true;
-  const permitted = currentCharacter ? hasDruidLevelTwo(currentCharacter, pack) : false;
-  useEffect(() => {
-    if (!wildShape || !currentCharacter || !canView || !permitted) { setCampaignCatalog({ characterId: "", definitions: [] }); return; }
-    let active = true;
-    setCampaignCatalog({ characterId: String(currentCharacter.id), definitions: [] });
-    void wildShape.listCampaignCatalog(currentCharacter.id).then((result) => {
-      if (active) setCampaignCatalog({ characterId: String(currentCharacter.id), definitions: result.ok ? result.value : [], ...(!result.ok ? { error: result.error.message } : {}) });
-    }, () => {
-      if (active) setCampaignCatalog({ characterId: String(currentCharacter.id), definitions: [], error: "Não foi possível carregar as criaturas compartilhadas da campanha." });
-    });
-    return () => { active = false; };
-  }, [canView, currentCharacter?.id, currentCharacter?.revision, permitted, wildShape]);
-  const baseCatalog = wildShape && currentCharacter ? wildShape.listCatalog({ selectedSupplementIds: currentCharacter.selectedSupplementIds }) : undefined;
-  const creatureDefinitions = useMemo(() => {
-    const merged = new Map<EntityId, CreatureStatBlock>();
-    for (const creature of baseCatalog?.ok ? baseCatalog.value : []) merged.set(creature.id, creature);
-    if (campaignCatalog.characterId === String(currentCharacter?.id ?? "")) {
-      for (const creature of campaignCatalog.definitions) if (!merged.has(creature.id)) merged.set(creature.id, creature);
-    }
-    return [...merged.values()];
-  }, [baseCatalog?.ok ? baseCatalog.value : undefined, campaignCatalog, currentCharacter?.id]);
-  const sightings = wildShape && currentCharacter && permitted && canView ? wildShape.listSightings(currentCharacter.id) : undefined;
-  const CreatureCatalogComponent = LazyCreatureCatalog;
-  if (!validId) return <PendingDestination title="Criaturas" reasons={["O identificador da ficha é inválido."]} />;
-  if (character?.status === "error") return <section aria-live="assertive"><h1>Não foi possível carregar o personagem</h1><InlineStatus tone="error">{character.errorMessage ?? "A ficha não está disponível neste dispositivo."}</InlineStatus><Button variant="secondary" onClick={() => navigate(`/character/${id}`)}>Voltar à ficha</Button></section>;
-  if (!currentCharacter) return <section aria-live="polite"><h1>Carregando personagem</h1><InlineStatus tone="info">Buscando a ficha salva neste dispositivo.</InlineStatus></section>;
-  if (!canView) return <CharacterAccessDenied navigate={navigate} />;
-  if (!permitted) return <section aria-labelledby="creature-access-title"><h1 id="creature-access-title">Catálogo de bestas</h1><InlineStatus tone="info">O gerenciamento pessoal de bestas fica disponível para druidas a partir do nível 2.</InlineStatus><Button variant="secondary" onClick={() => navigate(`/character/${id}`)}>Voltar à ficha</Button></section>;
-  if (!wildShape) return <PendingDestination title="Criaturas" reasons={["O runtime do catálogo de criaturas não está disponível."]} />;
-  return <main><header><Button variant="secondary" onClick={() => navigate(`/character/${currentCharacter.id}`)}>Voltar à ficha</Button><p>Forma Selvagem · {currentCharacter.name}</p><h1>Gerenciar bestas</h1></header>{campaignCatalog.error ? <InlineStatus tone="error" assertive>{campaignCatalog.error}</InlineStatus> : null}<CreatureCatalogComponent creatures={creatureDefinitions} beastsOnly sightings={sightings?.ok ? sightings.value : []} characterName={currentCharacter.name} error={baseCatalog && !baseCatalog.ok ? baseCatalog.error.message : sightings && !sightings.ok ? sightings.error.message : undefined} onMarkSeen={async (creature) => {
-    const beastRef: DefinitionRef = { rulesetId: currentCharacter.rulesetRef.id, entityId: creature.id };
-    const result = await wildShape.markSeen({ characterId: currentCharacter.id, expectedRevision: currentCharacter.revision, beastRef });
-    if (result.ok) void registry.character.service.select(currentCharacter.id);
-    return result;
-  }} /></main>;
+/** A gestão de bestas agora fica na Forma Selvagem da ficha; links antigos voltam para ela. */
+function CreaturesRedirect({ id, replace }: { readonly id: string; readonly replace: (to: string) => void }) {
+  useEffect(() => { replace(`/character/${id}`); }, [id, replace]);
+  return <section aria-live="polite"><h1>Abrindo a ficha</h1></section>;
 }
 
 function JournalRoute({ registry, campaign, viewerId, role = "master", authors, authorFilter, refreshKey, onSaved }: { readonly registry: FeatureRegistry; readonly campaign: AppRouterProps["campaign"]; readonly viewerId?: string; readonly role?: "master" | "player"; readonly authors?: readonly { readonly id: string; readonly name: string }[]; readonly authorFilter?: string; readonly refreshKey?: object; readonly onSaved?: () => void }) {
@@ -1500,8 +1552,9 @@ function renderRegistryRoute(
       return <PendingDestination title="Criação de personagem" reasons={registry.character.pendingDependencies.length ? registry.character.pendingDependencies : ["Catálogo e draft de criação não foram fornecidos nesta composição."]} />;
     }
     if (!match.params.id) return isCampaignMaster ? <CollaborationRoute registry={registry} campaign={campaign} navigate={navigate} view="characters" pack={pack} syncState={syncState} syncMessage={syncMessage} syncHydration={syncHydration} onRefreshSync={onRefreshSync} /> : <CharacterHomeRoute registry={registry} character={character} navigate={navigate} replace={replace} signedIn={signedIn} accountCharacterId={accountCharacterId} />;
-    if (match.params.mode === "evolve") return <EvolveCharacterRoute registry={registry} character={character} pack={pack} id={match.params.id} navigate={navigate} viewerId={viewerId} isCampaignMaster={isCampaignMaster} activeCampaignId={campaign?.value?.id} />;
-    if (match.params.mode === "creatures") return <CharacterCreatureRoute registry={registry} character={character} pack={pack} id={match.params.id} navigate={navigate} viewerId={viewerId} isCampaignMaster={isCampaignMaster} activeCampaignId={campaign?.value?.id} />;
+    // Só a campanha da própria ficha define o método de avanço; sem campanha vinculada vale marco, como antes.
+    if (match.params.mode === "evolve") return <EvolveCharacterRoute registry={registry} character={character} pack={pack} id={match.params.id} navigate={navigate} viewerId={viewerId} isCampaignMaster={isCampaignMaster} activeCampaignId={campaign?.value?.id} {...(character?.value?.campaignId && campaign?.value && character.value.campaignId === campaign.value.id ? { advancementMethod: campaign.value.settings.advancementMethod } : {})} />;
+    if (match.params.mode === "creatures") return <CreaturesRedirect id={match.params.id} replace={replace} />;
     return <CharacterDetailRoute registry={registry} character={character} pack={pack} id={match.params.id} navigate={navigate} viewerId={viewerId} isCampaignMaster={isCampaignMaster} activeCampaignId={campaign?.value?.id} />;
   }
   if (match.kind === "actions") {

@@ -78,6 +78,24 @@ describe("deriveCharacter", () => {
     if (result.ok) expect(result.value.proficiencyBonus.value).toBe(2);
   });
 
+  it("aplica o mínimo de 1 PV a cada ganho sem impor piso artificial ao total", () => {
+    const loaded = loadPhbPtBrLocal2017();
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    const fighter = asEntityId("fighter");
+    const subject = character({
+      classes: [{ classId: fighter, level: 2, choices: [] }],
+      abilityGeneration: { ...minimalCharacter.abilityGeneration, baseScores: { ...minimalCharacter.abilityGeneration.baseScores, con: 1 } },
+      progressionHistory: [
+        { ...minimalCharacter.progressionHistory[0]!, classId: fighter, level: 1, hitPointGain: { kind: "first-level-max", amount: 1 } },
+        { ...minimalCharacter.progressionHistory[0]!, id: asUuid("99999999-9999-4999-8999-999999999999"), classId: fighter, level: 2, hitPointGain: { kind: "fixed-average", amount: 1 } },
+      ],
+    });
+    const result = deriveCharacter(subject, loaded.value, context);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.hitPointsMax.value).toBe(2);
+  });
+
   it("deriva ataque de Bardo com DEX 15 e proficiência publicada em rapieira", () => {
     const loaded = loadPhbPtBrLocal2017();
     expect(loaded.ok).toBe(true);

@@ -43,14 +43,9 @@ describe("CharacterSheet", () => {
     await unmount();
   });
 
-  it("mostra Gerenciar criaturas somente quando a rota contextual foi autorizada", async () => {
-    const onManageCreatures = vi.fn();
-    const mounted = await mount(<CharacterSheet character={minimalCharacter} onManageCreatures={onManageCreatures} />);
-    const manage = [...mounted.container.querySelectorAll("button")].find((button) => button.textContent === "Gerenciar");
-    expect(manage).toBeTruthy();
-    expect(mounted.container.textContent).toContain("Criaturas");
-    await click(manage as HTMLElement);
-    expect(onManageCreatures).toHaveBeenCalledOnce();
+  it("não repete a seção Criaturas embaixo: a gestão de bestas fica na Forma Selvagem", async () => {
+    const mounted = await mount(<CharacterSheet character={minimalCharacter} />);
+    expect(mounted.container.textContent).not.toContain("Criaturas");
     await mounted.unmount();
   });
 
@@ -126,6 +121,50 @@ describe("CharacterSheet", () => {
     await mounted.unmount();
   });
 
+  it("converte pontos de feitiçaria em espaço pela persistência da ficha e preserva Pacto", async () => {
+    const resourceId = asUuid("cccccccc-cccc-4ccc-8ccc-cccccccccccc");
+    const slotPool = asUuid("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+    const pactPool = asUuid("dddddddd-dddd-4ddd-8ddd-dddddddddddd");
+    const ref = { rulesetId: minimalCharacter.rulesetRef.id, entityId: asEntityId("sorcerer.sorcery-points") };
+    const castingSource = { id: asUuid("11111111-1111-4111-8111-111111111111"), grantingRef: { rulesetId: minimalCharacter.rulesetRef.id, entityId: asEntityId("sorcerer") }, ability: "cha" as const, knownSpellRefs: [], preparedSpellRefs: [], spellbookRefs: [], resourcePoolIds: [slotPool] };
+    const pactSource = { ...castingSource, id: asUuid("22222222-2222-4222-8222-222222222222"), grantingRef: { rulesetId: minimalCharacter.rulesetRef.id, entityId: asEntityId("warlock") }, resourcePoolIds: [pactPool] };
+    let state = withCharacter({
+      resources: [{ id: resourceId, definitionRef: ref, ownerInstanceId: minimalCharacter.id, spent: 0 }],
+      spellSlots: [{ poolId: slotPool, kind: "spellcasting", slotLevel: 1, spent: 1 }, { poolId: pactPool, kind: "pact", slotLevel: 1, spent: 1 }],
+      castingSources: [castingSource, pactSource],
+      choices: [{ choiceId: "sorcerer.metamagic.3", selectedIds: ["twinned-spell", "quickened-spell"].map((id) => ({ rulesetId: minimalCharacter.rulesetRef.id, entityId: asEntityId(`metamagic.${id}`) })), grantedAtLevel: 3, grantingRef: { rulesetId: minimalCharacter.rulesetRef.id, entityId: asEntityId("sorcerer") } }],
+    });
+    const service = {
+      update: vi.fn((fn: (current: Character) => Character) => { state = fn(state); return { ok: true as const, value: state }; }),
+      save: vi.fn(async () => ({ ok: true as const, value: minimalCharacter.revision })),
+      retry: vi.fn(),
+      flush: vi.fn(),
+    };
+    const sorceryDerived = { ...derived, resourceCapacities: [{ definitionRef: ref, capacity: explanation(3) }] } as unknown as CharacterDerived;
+    const mounted = await mount(<CharacterSheet character={state} derived={sorceryDerived} service={service} />);
+    expect(mounted.container.textContent).toContain("Pontos de Feitiçaria");
+    expect(mounted.container.textContent).toContain("Magia Duplicada");
+    expect(mounted.container.textContent).toContain("Magia Acelerada");
+    // Metamagia: gasto manual; Acelerada custa 2 e Duplicada segue o círculo escolhido (padrão 1º).
+    await click(mounted.container.querySelector('button[aria-label="Gastar 2 ponto(s) em Magia Acelerada"]') as HTMLElement);
+    expect(state.resources[0].spent).toBe(2);
+    await click(mounted.container.querySelector('button[aria-label="Gastar 1 ponto(s) em Magia Duplicada"]') as HTMLElement);
+    expect(state.resources[0].spent).toBe(3);
+    await mounted.rerender(<CharacterSheet character={withCharacter({ ...state, resources: [{ ...state.resources[0], spent: 0 }] })} derived={sorceryDerived} service={service} />);
+    state = { ...state, resources: [{ ...state.resources[0], spent: 0 }] };
+    // Criar espaço adiciona um EXTRA temporário mesmo com o espaço de 1º cheio, sem tocar Pacto.
+    await click(mounted.container.querySelector('button[aria-label="Criar espaço de 1º círculo por 2 pontos"]') as HTMLElement);
+    expect(service.update).toHaveBeenCalled();
+    expect(state.resources[0].spent).toBe(2);
+    expect(state.spellSlots).toHaveLength(3);
+    expect(state.spellSlots[0].spent).toBe(1);
+    expect(state.spellSlots[1].spent).toBe(1);
+    expect(state.spellSlots[2]).toMatchObject({ kind: "spellcasting", slotLevel: 1, spent: 0, temporarySorcery: true });
+    expect(state.castingSources[0].resourcePoolIds).toContain(state.spellSlots[2].poolId);
+    expect(state.castingSources[1].resourcePoolIds).toEqual([pactPool]);
+    await mounted.unmount();
+  });
+
   it("mostra em tempo real o PV ajustado por outra pessoa depois de uma edição local", async () => {
     let state = withCharacter({ hp: { current: 11, temp: 0 } });
     const service = {
@@ -182,6 +221,22 @@ describe("CharacterSheet", () => {
     await mounted.rerender(<CharacterSheet character={withCharacter({ sheetDisplay: { hideRace: true } })} derived={derived} resolveName={(type) => type === "race" ? "Anão" : type === "class" ? "Mago" : undefined} />);
     expect((mounted.container.querySelector("header") as HTMLElement).textContent).toContain("Mago");
     expect((mounted.container.querySelector("header") as HTMLElement).textContent).not.toContain("Anão");
+    await mounted.unmount();
+  });
+
+  it("oculta o painel de raça (linhas de raça) quando a raça some do cabeçalho, mantendo talentos", async () => {
+    const traitRows = [
+      { label: "Raça", value: "Humano variante", race: true as const },
+      { label: "Aumento de atributo", value: "Destreza +1", race: true as const },
+      { label: "Talento", value: "Alerta" },
+    ];
+    const mounted = await mount(<CharacterSheet character={withCharacter({ sheetDisplay: { hideRace: true } })} derived={derived} traitRows={traitRows} />);
+    expect(mounted.container.textContent).not.toContain("Humano variante");
+    expect(mounted.container.textContent).not.toContain("Aumento de atributo");
+    expect(mounted.container.textContent).toContain("Talento");
+    expect(mounted.container.textContent).toContain("Raça e talentos");
+    await mounted.rerender(<CharacterSheet character={withCharacter({ sheetDisplay: { hideRace: true } })} derived={derived} traitRows={[traitRows[0]!, traitRows[1]!]} />);
+    expect(mounted.container.textContent).not.toContain("Raça e talentos");
     await mounted.unmount();
   });
 

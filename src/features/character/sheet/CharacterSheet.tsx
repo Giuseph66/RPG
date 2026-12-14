@@ -38,6 +38,10 @@ import {
 } from "react-icons/gi";
 import { artworkForClass } from "../../../assets/art/fantasy";
 import { applyDamage, applyHealing } from "@domain/rules/combat";
+import { SORCERY_POINTS_RESOURCE_ID, type SorceryResult } from "@domain/spells/sorcery";
+import { SorceryPanel } from "./SorceryPanel";
+import { ClassResourceControls } from "./ClassResourceControls";
+import { RangerCompanion } from "./RangerCompanion";
 import type { Ability, Skill } from "@domain/contracts/primitives";
 import type { Character, ConditionInstance } from "@domain/contracts/character";
 import type { Explanation } from "@domain/contracts/derived";
@@ -66,6 +70,7 @@ import { useRuleHint, type RuleHintProps, type RuleQuery } from "@features/compe
 import type { CharacterRollIntent, CharacterSheetPatch, CharacterSheetProps, CharacterSheetView, SheetSpellOption } from "./types";
 import { WildShapePanel } from "./WildShapePanel";
 import styles from "./character-sheet.module.css";
+import { Panel } from "./SheetPanel";
 
 const ABILITIES: readonly Ability[] = ["str", "dex", "con", "int", "wis", "cha"];
 const CLASS_ALIASES: Readonly<Record<string, string>> = {
@@ -142,26 +147,6 @@ function RollButton({ label, accessibleLabel = label, intent, onRoll }: { readon
   return <Button className={styles.roll} variant="ghost" size="sm" aria-label={`Rolar ${accessibleLabel}`} onClick={() => onRoll(intent)}>{label}</Button>;
 }
 
-/** Painel ornamentado (borda bronze, título Cinzel) com ação opcional alinhada à direita. */
-function Panel({ heading, headingLevel = 2, action, children, className, hint, anchorId }: { readonly heading: string; readonly headingLevel?: 1 | 2 | 3 | 4 | 5 | 6; readonly action?: ReactNode; readonly children: ReactNode; readonly className?: string; readonly hint?: RuleHintProps; readonly anchorId?: string }) {
-  const headingId = useId();
-  const HeadingTag = `h${headingLevel}` as ElementType;
-  return (
-    <section id={anchorId} className={[styles.panel, className ?? ""].filter(Boolean).join(" ")} aria-labelledby={headingId}>
-      <span className={styles.panelCornerTl} aria-hidden="true" />
-      <span className={styles.panelCornerTr} aria-hidden="true" />
-      <span className={styles.panelCornerBl} aria-hidden="true" />
-      <span className={styles.panelCornerBr} aria-hidden="true" />
-      <div className={styles.panelHeader}>
-        <HeadingTag {...hint} id={headingId} className={styles.panelHeading}>{heading}</HeadingTag>
-        {action}
-      </div>
-      <span className={styles.panelHeadingRule} aria-hidden="true" />
-      <div className={styles.panelBody}>{children}</div>
-    </section>
-  );
-}
-
 function PanelLink({ label, expanded, onClick }: { readonly label: string; readonly expanded?: boolean; readonly onClick: () => void }) {
   return (
     <button type="button" className={styles.panelLink} aria-expanded={expanded} onClick={onClick}>
@@ -222,7 +207,7 @@ function newConditionId(): ConditionInstance["id"] {
   return asUuid(typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `00000000-0000-4000-8000-${Date.now().toString(16).padStart(12, "0").slice(-12)}`);
 }
 
-export function CharacterSheet({ character: storedCharacter, effectiveCharacter, wildShape, derived, service, status = "clean", error, initialView = "quick", onViewChange, onRoll, onDraftChange, resolveName, equipmentInfo, spellOptions, spellInfo, onLevelUp, onManageCreatures, conditionOptions, traitRows, portrait }: CharacterSheetProps) {
+export function CharacterSheet({ character: storedCharacter, effectiveCharacter, wildShape, derived, service, status = "clean", error, initialView = "quick", onViewChange, onRoll, onDraftChange, resolveName, equipmentInfo, spellOptions, spellInfo, onLevelUp, conditionOptions, traitRows, portrait }: CharacterSheetProps) {
   const character = effectiveCharacter ?? storedCharacter;
   const rule = useRuleHint();
   const [view, setView] = useState<CharacterSheetView>(initialView);
@@ -284,6 +269,18 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
     else setMessage(undefined);
   };
 
+  // Conversão/gasto de Pontos de Feitiçaria: transformação pura aplicada sobre a ficha gravada mais recente.
+  const applySorcery = (transform: (current: Character) => SorceryResult): string => {
+    if (!service) return "Ficha sem serviço de gravação.";
+    let outcome: SorceryResult | undefined;
+    const result = service.update((current) => {
+      outcome = transform(current);
+      return outcome.ok ? outcome.character : current;
+    }, true);
+    if (!result.ok) return result.error.message;
+    return outcome?.message ?? "Nada foi alterado.";
+  };
+
   const setSheetView = (next: CharacterSheetView) => {
     setView(next);
     onViewChange?.(next);
@@ -324,6 +321,8 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
   const displayName = valueOr(draft, "name", character.name) || "Personagem sem nome";
   const quoteText = character.ideals[0]?.trim() || character.personalityTraits[0]?.trim() || undefined;
   const maxHp = transformation?.formMaximumHitPoints ?? derived?.hitPointsMax.value;
+  // Mesma preferência do cabeçalho (rascunho incluso): ocultar a raça tira também as linhas dela no painel.
+  const visibleTraitRows = (traitRows ?? []).filter((row) => !(sheetDisplay.hideRace && row.race));
   const identityParts: readonly { readonly label: string; readonly query: RuleQuery }[] = [
     ...(sheetDisplay.hideRace ? [] : [{ label: name("race", character.raceRef), query: { category: "race" as const, title: name("race", character.raceRef) } }]),
     ...(sheetDisplay.hideClass || character.classes.length === 0 ? [] : character.classes.map((entry) => ({ label: name("class", entry.classId), query: { category: "class" as const, title: name("class", entry.classId) } }))),
@@ -503,7 +502,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
           </div>
         </div>
       </header>
-      {wildShape ? <WildShapePanel character={storedCharacter ?? character} eligibleBeasts={wildShape.eligibleBeasts} catalogError={wildShape.catalogError} actionBudget={wildShape.actionBudget} onEnter={wildShape.onEnter} onExit={wildShape.onExit} onAdvanceTime={wildShape.onAdvanceTime} /> : null}
+      {wildShape ? <WildShapePanel character={storedCharacter ?? character} eligibleBeasts={wildShape.eligibleBeasts} catalogError={wildShape.catalogError} bookBeasts={wildShape.bookBeasts} supplementBeasts={wildShape.supplementBeasts} searchExpandedBeasts={wildShape.searchExpandedBeasts} maxChallenge={wildShape.maxChallenge} loadBeast={wildShape.loadBeast} onSaveSightings={wildShape.onSaveSightings} actionBudget={wildShape.actionBudget} onEnter={wildShape.onEnter} onExit={wildShape.onExit} onAdvanceTime={wildShape.onAdvanceTime} /> : null}
       {message ? <InlineStatus tone={message.includes("não") || message.includes("Não") ? "error" : "info"}>{message}</InlineStatus> : null}
       {staleDerived ? <InlineStatus tone="warning">Os valores derivados pertencem a outra revisão; atualize a ficha antes de rolar.</InlineStatus> : null}
       {hp.current === 0 ? <InlineStatus tone="error" assertive>PV zerados: resolva o estado de morte antes da próxima ação.</InlineStatus> : null}
@@ -546,9 +545,6 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
             })}</div>
           )}
         </Panel>
-        {onManageCreatures ? <Panel heading="Criaturas" headingLevel={2} action={<PanelLink label="Gerenciar" onClick={onManageCreatures} />}>
-          <p className={styles.muted}>Consulte as bestas disponíveis para sua Forma Selvagem.</p>
-        </Panel> : null}
         {character.progressionHistory.length > 0 ? (
           <Panel heading="Evolução" headingLevel={2} className={styles.evolutionPanel}>
             <ol className={styles.evolutionList}>
@@ -646,14 +642,19 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
         <label {...rule({ category: "background", title: "Inspiração" })} className={styles.checkRow}><input type="checkbox" checked={valueOr(draft, "inspiration", character.inspiration)} onChange={(event) => updatePatch({ inspiration: event.target.checked })} /> <span>Inspiração disponível</span></label>
       </Panel>
 
-      {traitRows?.length ? <Panel heading="Raça e talentos" headingLevel={2}>
-        <div className={styles.traitList}>{traitRows.map((row, index) => <p {...rule(row.rule)} className={styles.traitRow} key={`${row.label}-${index}`}><span>{row.label}</span><strong>{row.value}</strong></p>)}</div>
-        {traitRows.some((row) => row.rule) ? <p className={styles.traitHint}>Segure sobre a raça ou o talento para ler a regra.</p> : null}
+      {visibleTraitRows.length ? <Panel heading="Raça e talentos" headingLevel={2}>
+        <div className={styles.traitList}>{visibleTraitRows.map((row, index) => <p {...rule(row.rule)} className={styles.traitRow} key={`${row.label}-${index}`}><span>{row.label}</span><strong>{row.value}</strong></p>)}</div>
+        {visibleTraitRows.some((row) => row.rule) ? <p className={styles.traitHint}>Segure sobre a raça ou o talento para ler a regra.</p> : null}
       </Panel> : null}
 
       {character.resources.length === 0 ? null : <Panel heading="Recursos" headingLevel={2}>
-        <div className={styles.resourceList}>{character.resources.map((resource) => { const capacity = derived?.resourceCapacities.find((item) => item.definitionRef.entityId === resource.definitionRef.entityId); const total = capacity?.capacity.value; return <div className={styles.resourceRow} key={resource.id}><div><strong>{name("resource", resource.definitionRef)}</strong><Provenance explanation={capacity?.capacity} label={name("resource", resource.definitionRef)} /></div><span>{total === undefined ? "—" : `${Math.max(0, total - resource.spent)} / ${total}`}</span></div>; })}</div>
+        {character.resources.filter((resource) => String(resource.definitionRef.entityId) === SORCERY_POINTS_RESOURCE_ID).map((resource) => (
+          <SorceryPanel key={resource.id} character={character} resourceStateId={resource.id} capacity={derived?.resourceCapacities.find((item) => item.definitionRef.entityId === resource.definitionRef.entityId)?.capacity.value} canEdit={canEdit && !transformation} onApply={applySorcery} />
+        ))}
+        <ClassResourceControls character={character} capacities={derived?.resourceCapacities} canEdit={canEdit && !transformation} service={service} renderLabel={(resource, capacity) => <><strong>{name("resource", resource.definitionRef)}</strong><Provenance explanation={capacity?.capacity} label={name("resource", resource.definitionRef)} /></>} />
       </Panel>}
+
+      <RangerCompanion character={character} proficiencyBonus={derived?.proficiencyBonus.value} />
 
       <EditCharacterModal
         open={editing}

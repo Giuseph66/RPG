@@ -4,7 +4,7 @@ import type { EntityId } from "@domain/contracts/ids";
 import { CLASS_CASTING, SUBCLASS_CASTING } from "./spell-tables";
 import { ownMaxSpellLevel, type CastingSource } from "./context";
 
-export type EvolutionSpellKind = "cantrips" | "spells" | "spell-swap" | "arcanum" | "magical-secrets" | "additional-secrets" | "tome-cantrips" | "cantrip" | "spell-mastery" | "signature-spells";
+export type EvolutionSpellKind = "cantrips" | "spells" | "spell-swap" | "arcanum" | "magical-secrets" | "additional-secrets" | "tome-cantrips" | "rituals" | "cantrip" | "spell-mastery" | "signature-spells";
 
 export interface ParsedEvolutionChoice {
   /** Classe ou subclasse dona da escolha (primeiro trecho do id). */
@@ -13,7 +13,7 @@ export interface ParsedEvolutionChoice {
   readonly level: number;
 }
 
-const SPELL_CHOICE_ID = /^(.+?)\.(cantrips|spells|spell-swap|arcanum|magical-secrets|additional-secrets|tome-cantrips|cantrip|spell-mastery|signature-spells)\.(\d+)$/;
+const SPELL_CHOICE_ID = /^(.+?)\.(cantrips|spells|spell-swap|arcanum|magical-secrets|additional-secrets|tome-cantrips|rituals|cantrip|spell-mastery|signature-spells)\.(\d+)$/;
 
 export function parseEvolutionChoiceId(choiceId: string): ParsedEvolutionChoice | undefined {
   const match = SPELL_CHOICE_ID.exec(choiceId);
@@ -26,6 +26,8 @@ export const SUBCLASS_BONUS_CANTRIPS: Readonly<Record<string, { readonly classId
   "circle-of-the-land": { classId: "druid", listClassId: "druid", level: 2 },
   // Escola de Ilusão: se já conhece Ilusão Menor, aprende outro truque de mago (validado em validate.ts).
   "school-of-illusion": { classId: "wizard", listClassId: "wizard", level: 2 },
+  // Caminho da Sombra recebe Ilusão Menor como concessão, sem uma escolha extra.
+  "way-of-shadow": { classId: "monk", listClassId: "wizard", level: 3 },
 };
 
 /** Truques extras que a subclasse concede além da tabela da classe (para o limite exibido na ficha). */
@@ -34,7 +36,7 @@ export function bonusCantripCount(classes: readonly { readonly classId: unknown;
     const subclassId = entry.subclassId ? String(entry.subclassId) : undefined;
     const bonus = subclassId ? SUBCLASS_BONUS_CANTRIPS[subclassId] : undefined;
     if (bonus) return entry.level >= bonus.level;
-    return subclassId === "light-domain";
+    return subclassId === "light-domain" && entry.level >= 1;
   }).length;
 }
 
@@ -53,7 +55,7 @@ export function level1BonusCantripChoice(subclass: { readonly id: unknown; reado
 
 export const ARCANUM_LEVEL: Readonly<Record<number, number>> = { 11: 6, 13: 7, 15: 8, 17: 9 };
 
-/** Escolas do Cavaleiro Místico e do Trapaceiro Arcano; a regra livra as magias dos níveis 8, 14 e 20. */
+/** Escolas do Cavaleiro Místico e do Trapaceiro Arcano; no 3º nível há uma vaga livre e, nos demais níveis, a regra livra as magias dos níveis 8, 14 e 20. */
 const THIRD_CASTER_SCHOOLS: Readonly<Record<string, readonly string[]>> = {
   "eldritch-knight": ["abjuration", "evocation"],
   "arcane-trickster": ["enchantment", "illusion"],
@@ -66,6 +68,10 @@ export interface SpellConstraint {
   readonly minLevel: number;
   readonly maxLevel: number;
   readonly schools?: readonly string[];
+  /** No 3º nível de um terço de conjuração, no máximo uma magia escolhida pode sair destas escolas. */
+  readonly maximumOutsideSchoolMatches?: number;
+  /** A seleção representa rituais do Livro das Sombras, não magias conhecidas. */
+  readonly ritualOnly?: boolean;
   /** Magias aceitas mesmo fora das listas (lista expandida do patrono). */
   readonly extraSpellIds?: ReadonlySet<string>;
 }
@@ -81,6 +87,7 @@ export function spellConstraintFor(parsed: ParsedEvolutionChoice, sources: reado
   const bonus = SUBCLASS_BONUS_CANTRIPS[parsed.key];
   if (parsed.kind === "cantrip") return bonus ? { lists: [bonus.listClassId], minLevel: 0, maxLevel: 0 } : undefined;
   if (parsed.kind === "tome-cantrips") return { lists: "any", minLevel: 0, maxLevel: 0 };
+  if (parsed.kind === "rituals") return { lists: "any", minLevel: 1, maxLevel: 1, ritualOnly: true };
   if (parsed.kind === "spell-mastery") return { lists: ["wizard"], minLevel: 1, maxLevel: 2 };
   if (parsed.kind === "signature-spells") return { lists: ["wizard"], minLevel: 3, maxLevel: 3 };
   if (parsed.kind === "arcanum") {
@@ -90,7 +97,11 @@ export function spellConstraintFor(parsed: ParsedEvolutionChoice, sources: reado
   if (!source) return undefined;
   const list = source.profile.spellListClassId;
   const schools = THIRD_CASTER_SCHOOLS[source.key];
-  const restriction = schools && !THIRD_CASTER_FREE_LEVELS.includes(parsed.level) ? { schools } : {};
+  const restriction = schools && !THIRD_CASTER_FREE_LEVELS.includes(parsed.level)
+    ? parsed.level === 3 && (parsed.kind === "spells" || parsed.kind === "cantrips")
+      ? { schools, maximumOutsideSchoolMatches: 1 }
+      : { schools }
+    : {};
   const expanded = expandedSpellIds(pack, source.subclassId, source.level);
   const extra = expanded.size > 0 ? { extraSpellIds: expanded } : {};
   if (parsed.kind === "cantrips") return { lists: [list], minLevel: 0, maxLevel: 0, ...extra };
@@ -109,7 +120,8 @@ export function spellProblem(pack: RulePack, spellId: string, constraint: SpellC
     if (constraint.minLevel === constraint.maxLevel) return `${spell.name} deve ser de ${constraint.minLevel}º nível.`;
     return `${spell.name} está fora dos círculos permitidos (${constraint.minLevel}º ao ${constraint.maxLevel}º).`;
   }
-  if (constraint.schools && !constraint.schools.includes(spell.school)) return `${spell.name} não é de uma escola permitida para esta subclasse.`;
+  if (constraint.schools && constraint.maximumOutsideSchoolMatches === undefined && !constraint.schools.includes(spell.school)) return `${spell.name} não é de uma escola permitida para esta subclasse.`;
+  if (constraint.ritualOnly && !spell.ritual) return `${spell.name} não possui a marca de ritual.`;
   return undefined;
 }
 

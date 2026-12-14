@@ -1,9 +1,9 @@
 import type { Character } from "@domain/contracts/character";
-import type { ChoiceDefinition, ChoiceKind } from "@domain/contracts/primitives";
+import type { ChoiceDefinition, ChoiceKind, ChoiceSelection } from "@domain/contracts/primitives";
 import type { RulePack } from "@domain/contracts/definitions/rulepack";
 import type { SourceRef } from "@domain/contracts/primitives";
 import { asEntityId } from "@domain/contracts/ids";
-import { castingSourcesOf, projectClasses } from "./context";
+import { castingSourcesOf, chosenOptionIds, projectClasses } from "./context";
 import { ARCANUM_LEVEL, SUBCLASS_BONUS_CANTRIPS } from "./spell-rules";
 import { cantripsKnownAt, spellsKnownAt } from "./spell-tables";
 
@@ -18,7 +18,7 @@ function spellChoice(id: string, kind: ChoiceKind, max: number, sources: readonl
  * futuro do personagem. O pack só publica as do 1º nível; as demais saem das tabelas do livro
  * (truques e magias conhecidas, grimório, Segredos Mágicos, Arcana Mística, trocas…).
  */
-export function generatedChoices(character: Pick<Character, "classes">, pack: RulePack, classId: string, targetLevel: number, subclassId?: string): readonly ChoiceDefinition[] {
+export function generatedChoices(character: Pick<Character, "classes"> & Partial<Pick<Character, "choices">>, pack: RulePack, classId: string, targetLevel: number, subclassId?: string, submittedChoices: readonly ChoiceSelection[] = []): readonly ChoiceDefinition[] {
   const definition = pack.classes.get(asEntityId(classId));
   if (!definition) return [];
   const refs = definition.sourceRefs;
@@ -34,7 +34,10 @@ export function generatedChoices(character: Pick<Character, "classes">, pack: Ru
     // No nível inicial das classes de classe, o pack já publica as escolhas do 1º nível.
     const publishedAtStart = level === 1 && !isThird;
     if (!publishedAtStart) {
-      const cantrips = cantripsKnownAt(key, level) - cantripsKnownAt(key, level - 1);
+      // Mãos Mágicas is granted automatically to the Arcane Trickster at 3rd
+      // level, so the player selects only the other two of its three total
+      // cantrips.
+      const cantrips = cantripsKnownAt(key, level) - cantripsKnownAt(key, level - 1) - (key === "arcane-trickster" && level === 3 ? 1 : 0);
       if (cantrips > 0) out.push(spellChoice(`${key}.cantrips.${level}`, "cantrip", cantrips, refs, "cantrip"));
       const spells = source.profile.kind === "spellbook" ? (level > 1 ? 2 : 0) : source.profile.kind === "known" ? spellsKnownAt(key, level) - spellsKnownAt(key, level - 1) : 0;
       if (spells > 0) out.push(spellChoice(`${key}.spells.${level}`, "spell", spells, refs));
@@ -44,7 +47,20 @@ export function generatedChoices(character: Pick<Character, "classes">, pack: Ru
     }
     if (key === "warlock") {
       if (ARCANUM_LEVEL[level]) out.push(spellChoice(`warlock.arcanum.${level}`, "spell", 1, refs));
-      if (level === 3) out.push(spellChoice("warlock.tome-cantrips.3", "cantrip", 3, refs, "cantrip"));
+      const pactChoice = [...(character.choices ?? []), ...submittedChoices]
+        .filter((selection) => /^warlock\.pact-boon\.\d+$/.test(selection.choiceId))
+        .at(-1);
+      const selectedPact = pactChoice?.selectedIds[0]?.entityId;
+      const activeOptions = chosenOptionIds([...(character.choices ?? []), ...submittedChoices]);
+      const hasTome = selectedPact === "pact-boon.tome" || (!pactChoice && activeOptions.has("pact-boon.tome"));
+      const hasAncientSecrets = activeOptions.has("invocation.book-of-ancient-secrets");
+      const hasRitualSelection = (character.choices ?? []).some((selection) => /^warlock\.rituals\.\d+$/.test(selection.choiceId));
+      if (level === 3 && hasTome) {
+        out.push(spellChoice("warlock.tome-cantrips.3", "cantrip", 3, refs, "cantrip"));
+      }
+      if (level >= 3 && hasTome && hasAncientSecrets && !hasRitualSelection) {
+        out.push(spellChoice(`warlock.rituals.${level}`, "spell", 2, refs));
+      }
       if (level >= 3) {
         const invocations = [...pack.features.values()].filter((feature) => feature.tags.includes("invocation")).map((feature) => ({ rulesetId: pack.manifest.id, entityId: feature.id }));
         out.push({ id: `warlock.invocation-swap.${level}`, kind: "other", count: { min: 0, max: 2 }, optionSet: { kind: "explicit", options: invocations }, prerequisites: [], unique: false, sourceRefs: refs });

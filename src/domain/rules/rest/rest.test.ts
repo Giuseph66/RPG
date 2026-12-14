@@ -72,6 +72,43 @@ describe("rest rules", () => {
     }
   });
 
+  it("descanso longo remove espaços temporários de feiticeiro e seus IDs; curto não altera", () => {
+    const normal = asUuid("eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee");
+    const temp = asUuid("ffffffff-ffff-4fff-8fff-ffffffffffff");
+    const pact = asUuid("dddddddd-dddd-4ddd-8ddd-dddddddddddd");
+    const source = {
+      id: asUuid("cccccccc-cccc-4ccc-8ccc-cccccccccccc"),
+      grantingRef: { rulesetId: minimalCharacter.rulesetRef.id, entityId: asEntityId("sorcerer") },
+      ability: "cha" as const,
+      knownSpellRefs: [], preparedSpellRefs: [], spellbookRefs: [],
+      resourcePoolIds: [normal, pact, temp],
+    };
+    const character: Character = {
+      ...minimalCharacter,
+      spellSlots: [
+        { poolId: normal, kind: "spellcasting", slotLevel: 1, spent: 1 },
+        { poolId: pact, kind: "pact", slotLevel: 1, spent: 1 },
+        { poolId: temp, kind: "spellcasting", slotLevel: 2, spent: 0, temporarySorcery: true },
+      ],
+      castingSources: [source],
+    };
+    const short = resolveRest(character, { restKind: "short" });
+    expect(short.status).toBe("success");
+    if (short.status === "success") {
+      expect(short.nextState.spellSlots.map((slot) => slot.poolId)).toEqual([normal, pact, temp]);
+      expect(short.nextState.spellSlots[0].spent).toBe(1);
+      expect(short.nextState.spellSlots[1].spent).toBe(0);
+      expect(short.nextState.castingSources[0].resourcePoolIds).toEqual([normal, pact, temp]);
+    }
+    const long = resolveRest(character, { restKind: "long", maximumHitPoints: 10, ateAndDrank: true });
+    expect(long.status).toBe("success");
+    if (long.status === "success") {
+      expect(long.nextState.spellSlots.map((slot) => slot.poolId)).toEqual([normal, pact]);
+      expect(long.nextState.spellSlots.every((slot) => slot.spent === 0)).toBe(true);
+      expect(long.nextState.castingSources[0].resourcePoolIds).toEqual([normal, pact]);
+    }
+  });
+
   it("respeita arredondamento declarado na recuperação de metade", () => {
     const definition: ResourceDefinition = {
       id: asEntityId("test-resource"), name: "Recurso", tags: [], sourceRefs: [], ownerRef: { rulesetId: minimalCharacter.rulesetRef.id, entityId: asEntityId("fighter") },

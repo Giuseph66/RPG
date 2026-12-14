@@ -12,7 +12,7 @@ const PAGES: Readonly<Record<string, readonly [number, number]>> = {
 const SUBCLASS_PAGES: Readonly<Record<string, readonly [number, number]>> = {
   "path-of-the-totem-warrior": [49, 48], "college-of-lore": [54, 53], "knowledge-domain": [65, 64], "nature-domain": [65, 64],
   "circle-of-the-land": [73, 72], "draconic-bloodline": [79, 78], champion: [85, 84], "battle-master": [85, 84],
-  "way-of-the-four-elements": [104, 103], "beast-conclave": [118, 117], "hunter-conclave": [118, 117],
+  "way-of-the-four-elements": [104, 103], "way-of-shadow": [104, 103], "beast-conclave": [118, 117], "hunter-conclave": [118, 117],
 };
 
 const classSource = (classId: string, section: string): SourceRef => {
@@ -92,7 +92,12 @@ export const SUBCLASS_FEATURE_CHOICES: Readonly<Record<string, readonly ChoiceDe
   "battle-master-feature-level-7": [fromGroup("battle-master.maneuvers.7", "subclass-option", "maneuver", 2, subclassSource("battle-master", "Manobras"))],
   "battle-master-feature-level-10": [fromGroup("battle-master.maneuvers.10", "subclass-option", "maneuver", 2, subclassSource("battle-master", "Manobras"))],
   "battle-master-feature-level-15": [fromGroup("battle-master.maneuvers.15", "subclass-option", "maneuver", 2, subclassSource("battle-master", "Manobras"))],
-  "way-of-the-four-elements-feature-level-3": [fromGroup("way-of-the-four-elements.disciplines.3", "subclass-option", "elemental-discipline", 1, subclassSource("way-of-the-four-elements", "Disciplinas Elementais"))],
+  // As quatro Artes Sombrias ficam disponíveis; a magia é escolhida no uso,
+  // por 2 Chi, e não durante a evolução.
+  "way-of-shadow-feature-level-3": [],
+  "way-of-the-four-elements-feature-level-3": [
+    fromGroup("way-of-the-four-elements.disciplines.3", "subclass-option", "elemental-discipline", 1, subclassSource("way-of-the-four-elements", "Disciplinas Elementais")),
+  ],
   "way-of-the-four-elements-feature-level-6": [fromGroup("way-of-the-four-elements.disciplines.6", "subclass-option", "elemental-discipline", 1, subclassSource("way-of-the-four-elements", "Disciplinas Elementais"))],
   "way-of-the-four-elements-feature-level-11": [fromGroup("way-of-the-four-elements.disciplines.11", "subclass-option", "elemental-discipline", 1, subclassSource("way-of-the-four-elements", "Disciplinas Elementais"))],
   "way-of-the-four-elements-feature-level-17": [fromGroup("way-of-the-four-elements.disciplines.17", "subclass-option", "elemental-discipline", 1, subclassSource("way-of-the-four-elements", "Disciplinas Elementais"))],

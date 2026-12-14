@@ -331,16 +331,16 @@ export function traitRowsFor(pack: RulePack | undefined, character: Character): 
   const subrace = subraceId ? pack.subraces.get(subraceId) ?? optional.flatMap((supplement) => supplement.subraces ?? []).find((entry) => entry.id === subraceId) : undefined;
   const labelOf = (id: string): string => (SKILL_LABELS as Record<string, string>)[id] ?? (ABILITY_LABELS as Record<string, string>)[id] ?? LANGUAGE_LABELS[id] ?? PROFICIENCY_LABELS[id]
     ?? pack.spells.get(id as never)?.name ?? pack.features.get(id as never)?.name ?? formatRef(id);
-  const rows: SheetTraitRow[] = [{ label: "Raça", value: subrace ? `${race.name} · ${subrace.name}` : race.name, rule: { category: "race", title: race.name, entityId: String(race.id) } }];
+  const rows: SheetTraitRow[] = [{ label: "Raça", value: subrace ? `${race.name} · ${subrace.name}` : race.name, rule: { category: "race", title: race.name, entityId: String(race.id) }, race: true }];
   const traits = [...race.traits, ...(subrace?.traits ?? [])].map((trait) => trait.name);
-  if (traits.length) rows.push({ label: "Traços", value: traits.join(" · ") });
+  if (traits.length) rows.push({ label: "Traços", value: traits.join(" · "), race: true });
   const selections = [...character.choices, ...character.classes.flatMap((entry) => entry.choices)];
   const selected = new Map(selections.map((selection) => [selection.choiceId, selection]));
   for (const choice of [...race.choices, ...(subrace?.choices ?? [])]) {
     const label = TRAIT_CHOICE_LABELS[choice.kind];
     const ids = selected.get(choice.id)?.selectedIds ?? [];
     if (!label || ids.length === 0) continue;
-    rows.push({ label, value: ids.map((ref) => choice.kind === "ability-score-increase" ? `${labelOf(String(ref.entityId))} +1` : labelOf(String(ref.entityId))).join(", ") });
+    rows.push({ label, value: ids.map((ref) => choice.kind === "ability-score-increase" ? `${labelOf(String(ref.entityId))} +1` : labelOf(String(ref.entityId))).join(", "), race: true });
   }
   // Talentos de qualquer origem (raça ou aumento de atributo trocado por talento), na mesma regra que a derivação usa.
   const seen = new Set<string>();

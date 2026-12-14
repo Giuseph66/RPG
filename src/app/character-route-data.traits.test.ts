@@ -37,10 +37,10 @@ describe("traitRowsFor", () => {
       pick("variant-human.language", ["elvish"], "variant-human"),
     ]);
     expect(traitRowsFor(pack, monk)).toEqual([
-      { label: "Raça", value: "Humano variante", rule: { category: "race", title: "Humano variante", entityId: "variant-human" } },
-      { label: "Aumento de atributo", value: "Destreza +1, Sabedoria +1" },
-      { label: "Perícia", value: "Percepção" },
-      { label: "Idioma", value: "Élfico" },
+      { label: "Raça", value: "Humano variante", rule: { category: "race", title: "Humano variante", entityId: "variant-human" }, race: true },
+      { label: "Aumento de atributo", value: "Destreza +1, Sabedoria +1", race: true },
+      { label: "Perícia", value: "Percepção", race: true },
+      { label: "Idioma", value: "Élfico", race: true },
       { label: "Talento", value: "Alerta", rule: { category: "feat", title: "Alerta", entityId: "alert" } },
     ]);
     // Humano comum sem escolhas registradas: só a raça, nenhum talento.

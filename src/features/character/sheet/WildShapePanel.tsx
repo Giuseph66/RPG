@@ -1,18 +1,30 @@
 import { useState } from "react";
+import { Eye } from "@phosphor-icons/react";
 import { Button, InlineStatus } from "@components/ui";
 import type { Character, EquipmentDisposition } from "@domain/contracts/character";
 import type { AppError, Result } from "@domain/contracts/errors";
 import type { DefinitionRef } from "@domain/contracts/ids";
+import type { CreatureStatBlock } from "@domain/creatures";
 import type { EligibleBeastSuggestion } from "@domain/rules/wild-shape";
 import type { AvailableAction } from "@domain/contracts/rules";
+import { ok } from "@domain/contracts/errors";
 import type { CharacterCommandOutcome } from "@application/character/commands";
 import { StatBlock } from "@components/creatures/StatBlock";
 import styles from "./wild-shape-panel.module.css";
+import { Panel } from "./SheetPanel";
+import { BeastSightingsModal } from "./BeastSightingsModal";
+import type { BeastSearchInput, ExpandedBeastPage, SightingBeast } from "./types";
 
 export interface WildShapePanelProps {
   readonly character: Character;
   readonly eligibleBeasts: readonly EligibleBeastSuggestion[];
   readonly catalogError?: string;
+  readonly bookBeasts?: readonly SightingBeast[];
+  readonly supplementBeasts?: readonly SightingBeast[];
+  readonly searchExpandedBeasts?: (input: BeastSearchInput) => Promise<Result<ExpandedBeastPage, AppError>>;
+  readonly maxChallenge?: number;
+  readonly loadBeast?: (id: string) => Promise<Result<CreatureStatBlock, AppError>>;
+  readonly onSaveSightings?: (beastIds: readonly string[]) => Promise<Result<unknown, AppError>>;
   readonly actionBudget?: { readonly tracked: boolean; readonly enterCost?: "action" | "bonus-action"; readonly exitCost?: "action" | "bonus-action"; readonly error?: string };
   readonly onEnter?: (beastRef: DefinitionRef, equipmentDisposition: EquipmentDisposition, actionCost?: "action" | "bonus-action") => Promise<Result<CharacterCommandOutcome, AppError>>;
   readonly onExit?: (actionCost?: "action" | "bonus-action") => Promise<Result<CharacterCommandOutcome, AppError>>;
@@ -35,7 +47,10 @@ function ruleMessage(outcome: CharacterCommandOutcome): string | undefined {
 }
 
 /** Controles de Forma Selvagem delegam limites e efeitos ao serviço de aplicação. */
-export function WildShapePanel({ character, eligibleBeasts, catalogError, actionBudget, onEnter, onExit, onAdvanceTime }: WildShapePanelProps) {
+export function WildShapePanel({ character, eligibleBeasts, catalogError, bookBeasts = [], supplementBeasts = [], searchExpandedBeasts, maxChallenge, loadBeast, onSaveSightings, actionBudget, onEnter, onExit, onAdvanceTime }: WildShapePanelProps) {
+  // Colapsável: a forma ativa fica sempre visível no cabeçalho, mesmo com o corpo fechado.
+  const [expanded, setExpanded] = useState(true);
+  const [sightingsOpen, setSightingsOpen] = useState(false);
   const [selectedId, setSelectedId] = useState("");
   const [disposition, setDisposition] = useState<EquipmentDisposition | "">("");
   const [busy, setBusy] = useState(false);
@@ -107,10 +122,15 @@ export function WildShapePanel({ character, eligibleBeasts, catalogError, action
   const enterDisabled = !onEnter || !selected || !disposition || busy || (actionBudget?.tracked && !actionBudget.enterCost);
   const exitDisabled = !onExit || busy || (actionBudget?.tracked && !actionBudget.exitCost);
 
-  return <section className={styles.panel} aria-labelledby="wild-shape-title">
-    <header><div><p className={styles.eyebrow}>Personagem · Druida</p><h2 id="wild-shape-title">Forma Selvagem</h2><p>Escolha apenas uma besta que este personagem registrou como vista.</p></div>
-      {transformation ? <span className={styles.active}>Transformado</span> : null}
-    </header>
+  const seenIds = (character.beastSightings ?? []).map((sighting) => String(sighting.beastRef.entityId));
+  const sightingsAction = onSaveSightings ? <button type="button" className={styles.sightingsButton} title="Bestas vistas" aria-label={`Bestas vistas: ${seenIds.length} marcada${seenIds.length === 1 ? "" : "s"}. Escolher as que já viu`} onClick={() => setSightingsOpen(true)}>
+      <Eye size={18} weight="regular" aria-hidden="true" />
+      <span className={styles.sightingsCount}>{seenIds.length}</span>
+    </button> : undefined;
+  return <>
+  <Panel heading="Forma Selvagem" headingLevel={2} action={sightingsAction} collapse={{ expanded, controls: "wild-shape-body", onToggle: () => setExpanded((value) => !value) }}>
+    {transformation ? <span className={styles.active}>Transformado</span> : null}
+    <p className={styles.hint}>Escolha apenas uma besta que este personagem registrou como vista.</p>
     {catalogError ? <InlineStatus tone="error" assertive>{catalogError}</InlineStatus> : null}
     {message ? <InlineStatus tone={message.tone} assertive={message.tone === "error"}>{message.text}</InlineStatus> : null}
 
@@ -147,7 +167,7 @@ export function WildShapePanel({ character, eligibleBeasts, catalogError, action
       <label><span>O que acontece com o equipamento?</span><select value={disposition} onChange={(event) => setDisposition(event.currentTarget.value as EquipmentDisposition | "")} disabled={busy}>
         <option value="">Escolha uma opção…</option>{DISPOSITIONS.map((option) => <option key={option} value={option}>{DISPOSITION_LABELS[option]}</option>)}
       </select></label>
-      {available.length === 0 ? <p className={styles.hint}>Nenhuma besta registrada como vista. No Compêndio, abra uma besta e escolha “Marcar como vista”.</p> : null}
+      {available.length === 0 ? <p className={styles.hint}>Nenhuma besta marcada como vista. Toque no olho ao lado de Forma Selvagem para escolher as bestas que este personagem já viu.</p> : null}
       {selected ? <StatBlock creature={selected} headingLevel={3} hiddenSpeeds={["flyCm", "swimCm"]} /> : null}
       {selectedSuggestion?.reasons.length ? <p className={styles.hint}>{selectedSuggestion.reasons.join(" ")}</p> : null}
       {selected?.speeds.flyCm !== undefined || selected?.speeds.swimCm !== undefined ? <p className={styles.hint}>Voo e natação não bloqueiam a escolha; esses deslocamentos ficam indisponíveis durante a forma.</p> : null}
@@ -155,5 +175,17 @@ export function WildShapePanel({ character, eligibleBeasts, catalogError, action
       {actionBudget?.error ? <InlineStatus tone="error">{actionBudget.error}</InlineStatus> : null}
       <Button type="submit" disabled={enterDisabled} busy={busy}>Transformar</Button>
     </form>}
-  </section>;
+  </Panel>
+  {onSaveSightings ? <BeastSightingsModal
+    open={sightingsOpen}
+    onClose={() => setSightingsOpen(false)}
+    bookBeasts={bookBeasts}
+    extraBeasts={supplementBeasts}
+    seenIds={seenIds}
+    maxChallenge={maxChallenge}
+    {...(searchExpandedBeasts ? { searchExpanded: searchExpandedBeasts } : {})}
+    {...(loadBeast ? { loadBeast } : {})}
+    onSave={async (ids) => { const result = await onSaveSightings(ids); if (result.ok) setSightingsOpen(false); return result.ok ? ok(undefined) : result; }}
+  /> : null}
+  </>;
 }

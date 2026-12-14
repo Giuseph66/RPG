@@ -500,7 +500,7 @@ describe("AppRouter", () => {
     }
   });
 
-  it("abre o catálogo pessoal somente para druida nível 2 e retorna à ficha", async () => {
+  it("oferece as bestas vistas na Forma Selvagem só para druida nível 2 e redireciona a rota antiga", async () => {
     const runtime = await createApplicationRuntime({ database: { name: `router-creatures-${Date.now()}` } });
     const characters = [
       { ...minimalCharacter, id: asUuid("00000000-0000-4000-8000-000000000051"), name: "Druida dois", classes: [{ classId: asEntityId("druid"), level: 2, choices: [] }] },
@@ -514,34 +514,37 @@ describe("AppRouter", () => {
       await runtime.services.character.select(druidTwo.id);
       const selected = runtime.services.character.store.getSnapshot();
       const sheet = await mountRoute(<AppRouter initialPath={`/character/${druidTwo.id}`} navigate={() => undefined} registry={runtime.registry} pack={runtime.pack} character={{ value: selected.value, status: selected.status }} diceOverlayController={runtime.diceOverlayController} />);
-      await vi.waitFor(() => expect([...sheet.container.querySelectorAll("h2")].some((heading) => heading.textContent === "Criaturas")).toBe(true));
-      const creatureHeading = [...sheet.container.querySelectorAll("h2")].find((heading) => heading.textContent === "Criaturas")!;
-      await click(creatureHeading.parentElement?.querySelector("button") as HTMLElement);
-      await vi.waitFor(() => expect(window.location.pathname).toBe(`/character/${druidTwo.id}/creatures`));
-      await vi.waitFor(() => expect(sheet.container.querySelector("h1")?.textContent).toBe("Gerenciar bestas"));
-      expect(sheet.container.querySelector('[aria-labelledby="creature-catalog-title"]')).not.toBeNull();
-      await click([...sheet.container.querySelectorAll("button")].find((button) => button.textContent?.includes("Voltar à ficha")) as HTMLElement);
-      await vi.waitFor(() => expect(window.location.pathname).toBe(`/character/${druidTwo.id}`));
+      await vi.waitFor(() => expect(sheet.container.querySelector('button[aria-label^="Bestas vistas"]')).not.toBeNull());
+      // A seção "Criaturas" de baixo saiu: a gestão de bestas fica no próprio cabeçalho da Forma Selvagem.
+      expect([...sheet.container.querySelectorAll("h2")].some((heading) => heading.textContent === "Criaturas")).toBe(false);
+      await click(sheet.container.querySelector('button[aria-label^="Bestas vistas"]') as HTMLElement);
+      await vi.waitFor(() => expect(document.body.textContent).toContain("Bestas vistas"));
+      expect(document.body.textContent).toContain("Livro");
+      await click(document.querySelector('[role="dialog"] button[aria-label="Fechar"]') as HTMLElement);
       await sheet.unmount();
 
       for (const restricted of characters.slice(1)) {
         await runtime.services.character.select(restricted.id);
         const snapshot = runtime.services.character.store.getSnapshot();
-        const manager = await mountRoute(<AppRouter initialPath={`/character/${restricted.id}/creatures`} navigate={() => undefined} registry={runtime.registry} pack={runtime.pack} character={{ value: snapshot.value, status: snapshot.status }} diceOverlayController={runtime.diceOverlayController} />);
+        const restrictedSheet = await mountRoute(<AppRouter initialPath={`/character/${restricted.id}`} navigate={() => undefined} registry={runtime.registry} pack={runtime.pack} character={{ value: snapshot.value, status: snapshot.status }} diceOverlayController={runtime.diceOverlayController} />);
         try {
-          expect(manager.container.textContent).toContain("O gerenciamento pessoal de bestas fica disponível para druidas a partir do nível 2.");
-          expect(manager.container.querySelector('[aria-labelledby="creature-catalog-title"]')).toBeNull();
+          await vi.waitFor(() => expect(restrictedSheet.container.querySelector("h1, h2")).not.toBeNull());
+          expect(restrictedSheet.container.querySelector('button[aria-label^="Bestas vistas"]')).toBeNull();
         } finally {
-          await manager.unmount();
+          await restrictedSheet.unmount();
         }
+      }
+
+      // Link antigo da gestão de bestas: volta para a ficha, onde a Forma Selvagem concentra o assunto.
+      const legacy = await mountRoute(<AppRouter initialPath={`/character/${druidTwo.id}/creatures`} navigate={() => undefined} registry={runtime.registry} pack={runtime.pack} character={{ value: selected.value, status: selected.status }} diceOverlayController={runtime.diceOverlayController} />);
+      try {
+        await vi.waitFor(() => expect(window.location.pathname).toBe(`/character/${druidTwo.id}`));
+      } finally {
+        await legacy.unmount();
       }
     } finally {
       window.history.replaceState({}, "", originalUrl);
       runtime.services.character.dispose();
-      runtime.services.campaign.dispose();
-      runtime.services.settings.dispose();
-      runtime.services.dice.dispose();
-      runtime.database.close();
     }
   });
 

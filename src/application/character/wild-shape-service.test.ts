@@ -141,6 +141,37 @@ describe("WildShapeApplicationService campaign forms", () => {
     characterService.dispose();
   });
 
+  it("marca besta do catálogo ampliado com cópia na ficha e a usa na Forma Selvagem depois de recarregar", async () => {
+    const loaded = loadPhbPtBrLocal2017();
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    const initial = characterWithCampaign(loaded.value.manifest.id);
+    // Besta fora do pack e sem registro de campanha: só existe na ficha, pela cópia salva com o conjunto.
+    const creatureService = { listCreatures: async () => ok([]), listSightings: async () => ok([]) } as unknown as CreatureService;
+    const repository = characterRepository(initial);
+    let id = 0;
+    const idGenerator: IdGenerator = {
+      uuid: () => asUuid(`dddddddd-dddd-4ddd-8ddd-${String(++id).padStart(12, "0")}`),
+      commandId: () => asCommandId(`wild-shape-expanded-${++id}`),
+    };
+    const characterService = createCharacterApplicationService({
+      repository,
+      debounceMs: 0,
+      commandDependencies: { clock: { now: () => asIsoTimestamp("2026-11-11T10:00:00.000Z") }, idGenerator },
+    });
+    await characterService.select(initial.id);
+    const wildShape = createWildShapeApplicationService({ characterService, creatureService, baseRulePack: loaded.value, idGenerator, currentAccountId: () => accountId });
+    const beastRef = { rulesetId: initial.rulesetRef.id, entityId: customBeast.id };
+    const set = await wildShape.setSightings({ characterId: initial.id, beastRefs: [beastRef], definitions: [customBeast] });
+    expect(set.ok && set.value.result.status, set.ok ? JSON.stringify(set.value.result) : JSON.stringify(set.error)).toBe("success");
+    await characterService.hydrate(initial.id);
+    const afterSet = characterService.store.getSnapshot().value!;
+    expect(afterSet.beastSightings?.[0]?.definition?.id).toBe(customBeast.id);
+    const entered = await wildShape.enter({ characterId: initial.id, expectedRevision: afterSet.revision, beastRef, equipmentDisposition: "worn", availableActions: ["action", "bonus-action"] });
+    expect(entered.ok && entered.value.result.status, entered.ok ? JSON.stringify(entered.value.result) : JSON.stringify(entered.error)).toBe("success");
+    characterService.dispose();
+  });
+
   it("não expõe nem registra como vista uma criatura de campanha sem revelação", async () => {
     const loaded = loadPhbPtBrLocal2017();
     expect(loaded.ok).toBe(true);
