@@ -371,6 +371,10 @@ button.itemRow:focus-visible { outline: 2px solid var(--color-focus); outline-of
 .moreLink a::after { content: "›"; color: var(--color-text-muted); font-size: 1.15rem; line-height: 1; }
 .moreLink a:hover { color: var(--color-text); background: color-mix(in srgb, var(--color-secondary) 18%, var(--color-surface-elevated)); border-color: var(--color-secondary); }
 .moreLink a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+button.moreLink { align-items: center; justify-content: center; padding: .35rem .75rem; color: var(--color-secondary); background: linear-gradient(180deg, color-mix(in srgb, var(--color-secondary) 12%, var(--color-surface-elevated)), var(--color-surface-elevated)); border: 1px solid color-mix(in srgb, var(--color-secondary) 45%, transparent); border-radius: var(--radius-control); font: inherit; font-size: .82rem; font-weight: 650; text-align: left; cursor: pointer; transition: background-color .15s ease, border-color .15s ease, color .15s ease; appearance: none; }
+button.moreLink:hover { color: var(--color-text); background: color-mix(in srgb, var(--color-secondary) 18%, var(--color-surface-elevated)); border-color: var(--color-secondary); }
+button.moreLink:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+button.moreLink:disabled { color: var(--color-text-muted); background: linear-gradient(180deg, color-mix(in srgb, var(--color-border) 24%, var(--color-surface-elevated)), var(--color-surface-elevated)); border-color: color-mix(in srgb, var(--color-border) 65%, transparent); cursor: not-allowed; opacity: .7; }
 
 /* Magias: Truques | Magias lado a lado, linhas compactas como Resistências */
 .spellColumns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; align-items: start; }

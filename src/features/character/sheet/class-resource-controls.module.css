@@ -1,7 +1,7 @@
 /* Aba Recursos — lista de recursos de classe. Apenas tokens do tema. */
 
 /* ---------- Resumo (topo da aba) ---------- */
-.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: var(--spacing-sm); margin: 0 0 var(--spacing-md); padding: 0; list-style: none; }
+.summary { display: none; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: var(--spacing-sm); margin: 0 0 var(--spacing-md); padding: 0; list-style: none; }
 .summaryMetric { display: grid; gap: .1rem; min-width: 0; padding: var(--spacing-sm) var(--spacing-md); background: var(--color-surface-elevated); border: 1px solid var(--color-border-soft); border-radius: var(--radius-control); }
 .summaryMetric > :first-child { color: var(--color-text-muted); font-size: .75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; overflow-wrap: anywhere; }
 .summaryMetric > :last-child { color: var(--color-secondary); font-family: var(--typography-numeric-font-family); font-size: var(--typography-numeric-font-size); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; overflow-wrap: anywhere; }

@@ -17,11 +17,13 @@ interface ManagedResource {
   readonly spend: readonly number[];
   readonly restore: readonly number[];
   readonly hint?: string;
+  /** Rótulos opcionais dos botões (padrão: "Gastar N" / "Restituir N"). */
+  readonly spendLabel?: string;
+  readonly restoreLabel?: string;
 }
 
 const DEDICATED_RESOURCE_IDS = new Set([
   "sorcerer.sorcery-points",
-  "druid.wild-shape",
   "wizard.arcane-recovery",
 ]);
 
@@ -29,6 +31,7 @@ const RECOVERY_BY_RESOURCE: Readonly<Record<string, string>> = {
   "monk.ki": "Descanso curto ou longo",
   "barbarian.rage": "Descanso longo",
   "cleric.channel-divinity": "Descanso curto ou longo",
+  "druid.wild-shape": "Descanso curto ou longo",
   "fighter.second-wind": "Descanso curto ou longo",
   "fighter.action-surge": "Descanso curto ou longo",
   "fighter.indomitable": "Descanso longo",
@@ -58,8 +61,7 @@ const GROUP_BY_RESOURCE: Readonly<Record<string, string>> = {
 };
 
 /**
- * Allowlist explícita. Fora dela: Pontos de Feitiçaria (SorceryPanel), Forma Selvagem (fluxo próprio com
- * transformação/PV), Recuperação Arcana (ArcaneRecoveryControl, com orçamento e descanso curto confirmado) e qualquer
+ * Allowlist explícita. Fora dela: Pontos de Feitiçaria (SorceryPanel), Recuperação Arcana (ArcaneRecoveryControl, com orçamento e descanso curto confirmado) e qualquer
  * recurso automático ou de magia concedida (ex.: usos de magia racial).
  */
 export const MANAGED_CLASS_RESOURCES: Readonly<Record<string, ManagedResource>> = {
@@ -75,6 +77,7 @@ export const MANAGED_CLASS_RESOURCES: Readonly<Record<string, ManagedResource>> 
   "battle-master.superiority-dice": { label: "Dados de Superioridade", spend: [1], restore: [1], hint: "Gaste 1 dado ao usar uma manobra (4d8 no 3º nível)." },
   "paladin.channel-divinity": { label: "Canalizar Divindade (Juramento)", spend: [1], restore: [1], hint: "Uso compartilhado por todas as opções do seu juramento." },
   "rogue.stroke-of-luck": { label: "Golpe de Sorte", spend: [1], restore: [1] },
+  "druid.wild-shape": { label: "Forma Selvagem", spend: [1], restore: [1], spendLabel: "Registrar uso", restoreLabel: "Recuperar uso", hint: "O botão de transformação do painel Forma Selvagem já registra o uso automaticamente. Use \"Registrar uso\" apenas para transformações feitas fora da ficha." },
   "bladesinging.bladesong-use": { label: "Canção da Lâmina", spend: [1], restore: [1], hint: "Gaste 1 uso ao iniciar a Canção; os benefícios são aplicados à mão." },
   "order-of-scribes.awakened-spellbook-ritual-use": { label: "Livro Desperto (ritual)", spend: [1], restore: [1], hint: "Gaste 1 uso ao conjurar um ritual de mago sem os 10 minutos extras." },
 };
@@ -122,7 +125,9 @@ export function ClassResourceControls({ character, capacities, canEdit, service,
 
   const bladesinger = character.classes.some((entry) => String(entry.classId) === "wizard" && String(entry.subclassId ?? "") === "bladesinging" && entry.level >= 2);
 
-  const resources = character.resources.filter((resource) => !DEDICATED_RESOURCE_IDS.has(resourceKey(resource)));
+  // Resumo conta todo recurso uma vez; a lista omite os que têm painel próprio.
+  const resources = character.resources;
+  const listed = resources.filter((resource) => !DEDICATED_RESOURCE_IDS.has(resourceKey(resource)));
   const available = resources.filter((resource) => {
     const capacity = capacities?.find((item) => item.definitionRef.entityId === resource.definitionRef.entityId)?.capacity.value;
     return capacity !== undefined && (capacity >= UNLIMITED || resource.spent < capacity);
@@ -131,7 +136,7 @@ export function ClassResourceControls({ character, capacities, canEdit, service,
     const capacity = capacities?.find((item) => item.definitionRef.entityId === resource.definitionRef.entityId)?.capacity.value;
     return capacity !== undefined && capacity < UNLIMITED;
   });
-  const groups = resources.reduce((result, resource) => {
+  const groups = listed.reduce((result, resource) => {
     const key = GROUP_BY_RESOURCE[resourceKey(resource)] ?? "Outros recursos";
     const group = result.get(key) ?? [];
     group.push(resource);
@@ -159,7 +164,7 @@ export function ClassResourceControls({ character, capacities, canEdit, service,
         const total = capacity?.capacity.value;
         const managed = MANAGED_CLASS_RESOURCES[resourceKey(resource)];
         const unlimited = total !== undefined && total >= UNLIMITED;
-        const remaining = total === undefined ? undefined : Math.max(0, total - resource.spent);
+        const remaining = total === undefined ? 0 : Math.max(0, total - resource.spent);
         const showControls = Boolean(managed && canEdit && total !== undefined && !unlimited);
         const depleted = total !== undefined && !unlimited && remaining === 0;
         const recovery = recoveryFor(resourceKey(resource), character);
@@ -175,10 +180,10 @@ export function ClassResourceControls({ character, capacities, canEdit, service,
             {showControls && managed && total !== undefined ? (
               <div className={styles.controls} role="group" aria-label={`Ajustar ${managed.label}`}>
                 {managed.spend.map((amount) => (
-                  <button type="button" key={`s${amount}`} className={styles.button} disabled={resource.spent + amount > total} aria-label={`Gastar ${amount} de ${managed.label}`} onClick={() => adjust(resource, total, amount)}>Gastar {amount}</button>
+                  <button type="button" key={`s${amount}`} className={styles.button} disabled={resource.spent + amount > total} aria-label={managed.spendLabel ? `${managed.spendLabel}: ${managed.label}` : `Gastar ${amount} de ${managed.label}`} onClick={() => adjust(resource, total, amount)}>{managed.spendLabel ?? `Gastar ${amount}`}</button>
                 ))}
                 {managed.restore.map((amount) => (
-                  <button type="button" key={`r${amount}`} className={styles.button} disabled={resource.spent < amount} aria-label={`Restituir ${amount} de ${managed.label}`} onClick={() => adjust(resource, total, -amount)}>Restituir {amount}</button>
+                  <button type="button" key={`r${amount}`} className={styles.button} disabled={resource.spent < amount} aria-label={managed.restoreLabel ? `${managed.restoreLabel}: ${managed.label}` : `Restituir ${amount} de ${managed.label}`} onClick={() => adjust(resource, total, -amount)}>{managed.restoreLabel ?? `Restituir ${amount}`}</button>
                 ))}
               </div>
             ) : null}
