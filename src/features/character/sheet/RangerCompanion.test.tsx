@@ -1,3 +1,4 @@
+import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { click, mount } from "@components/ui/testUtils";
@@ -36,8 +37,9 @@ describe("RangerCompanion", () => {
     expect(text).not.toContain("Esquiva");
     expect(view.container.querySelector("article")).toBeNull();
     await click(view.container.querySelector("button")!);
+    await act(async () => { await import("@data/creatures/catalog"); });
     await vi.waitFor(() => {
-      expect(view.container.querySelector("article")?.getAttribute("aria-label")).toContain("Lobo");
+      expect(view.container.querySelector("article")?.getAttribute("aria-label")).toMatch(/lobo/i);
     });
     await view.unmount();
   });

@@ -106,19 +106,8 @@ function activeInvocationIds(character: Character, selections: readonly ChoiceSe
   return chosenOptionIds([...character.choices, ...selections]);
 }
 
-function applySelections(character: Character, pack: RulePack, active: readonly CastingSource[], selections: readonly ChoiceSelection[], next: Mutable, options: SpellSyncOptions, newId: NewId): void {
+function applySelections(pack: RulePack, active: readonly CastingSource[], selections: readonly ChoiceSelection[], next: Mutable, options: SpellSyncOptions, newId: NewId): void {
   for (const selection of selections) {
-    const rangerCantripSwap = /^ranger\.druidic-warrior-cantrip-swap\.\d+$/.test(selection.choiceId);
-    if (rangerCantripSwap) {
-      const sourceIndex = next.sources.findIndex((entry) => String(entry.grantingRef.entityId) === "ranger");
-      if (sourceIndex >= 0) {
-        const source = next.sources[sourceIndex];
-        const cantrips = source.knownSpellRefs.filter((ref) => pack.spells.get(ref.entityId)?.level === 0);
-        const desired = selection.selectedIds.filter((ref) => pack.spells.get(ref.entityId)?.level === 0);
-        next.sources[sourceIndex] = { ...source, knownSpellRefs: desired.length === 2 ? [...source.knownSpellRefs.filter((ref) => !cantrips.some((old) => sameRef(old, ref))), ...desired.filter((ref) => !hasRef(source.knownSpellRefs, ref))] : source.knownSpellRefs };
-      }
-      continue;
-    }
     const parsed = parseEvolutionChoiceId(selection.choiceId);
     if (!parsed || selection.selectedIds.length === 0) continue;
     const sourceKey = SUBCLASS_BONUS_CANTRIPS[parsed.key]?.classId ?? parsed.key;
@@ -549,7 +538,7 @@ export function syncSpellcasting(character: Character, pack: RulePack, selection
   const next: Mutable = { sources: [...character.castingSources], slots: [...character.spellSlots], spellbook: [...character.spellbookEntries], prepared: [...character.preparedSelections], resources: [...character.resources] };
   const newId = idFactory(character, options);
   ensureSources(pack, active, next, newId);
-  applySelections(character, pack, active, selections, next, options, newId);
+  applySelections(pack, active, selections, next, options, newId);
   applyAutomaticSpells(character, pack, active, selections, next, options, newId);
   reconcileWarlockBook(character, pack, selections, next, newId);
   applySubclassGrants(character, pack, active, next);

@@ -288,7 +288,6 @@ function deriveHp(
   character: Character,
   scores: readonly AbilityScoreDerived[],
   pack: RulePack,
-  total: number,
   modifiers: readonly AppliedModifier[],
 ): Result<Explanation<number>, AppError> {
   const expected = new Set<string>();
@@ -307,32 +306,21 @@ function deriveHp(
   for (const [key, entry] of gains) {
     if (!expected.has(key)) return err(appError.validation("progressionHistory", `Ganho de PV fora dos níveis declarados: ${key}.`));
     if (!Number.isInteger(entry.hitPointGain.amount) || entry.hitPointGain.amount < 1) return err(appError.validation("progressionHistory.hitPointGain.amount", `Ganho de PV inválido: ${entry.hitPointGain.amount}.`));
-    const [classId] = key.split(":");
-    const perLevelBonus = perLevel.reduce((sum, applied) => {
-      if (applied.modifier.value.kind !== "number") return sum;
-      const target = applied.modifier.target;
-      if (target.kind === "hit-points-per-level" && target.classRef && target.classRef.entityId !== classId) return sum;
-      return sum + applied.modifier.value.amount;
-    }, 0);
-    const gain = Math.max(1, entry.hitPointGain.amount + con.value + perLevelBonus);
-    base += gain;
-    contributions.push(contribution({ rulesetId: pack.manifest.id, entityId: entry.classId }, entry.hitPointGain.amount, `ganho de PV registrado no nível ${entry.level}`));
-    if (con.value !== 0) contributions.push(contribution(sourceRef(pack), con.value, `CON no ganho do nível ${entry.level}`));
-    if (perLevelBonus !== 0) contributions.push(contribution(sourceRef(pack), perLevelBonus, `bônus por nível no ganho ${entry.level}`));
+    const applicable = perLevel.filter(({ modifier }) => modifier.target.kind === "hit-points-per-level"
+      && (!modifier.target.classRef || modifier.target.classRef.entityId === entry.classId));
+    const raw = entry.hitPointGain.amount + con.value;
+    const breakdown = [
+      contribution({ rulesetId: pack.manifest.id, entityId: entry.classId }, entry.hitPointGain.amount, `ganho de PV registrado no nível ${entry.level}`),
+      ...(con.value === 0 ? [] : [contribution(sourceRef(pack), con.value, `CON no ganho do nível ${entry.level}`)]),
+    ];
+    const gain = numeric(raw, applicable, breakdown);
+    if (!gain.ok) return gain;
+    const amount = Math.max(1, gain.value.value);
+    base += amount;
+    contributions.push(...gain.value.contributions);
+    if (amount > gain.value.value) contributions.push(contribution(sourceRef(pack), amount - gain.value.value, "ganho mínimo de PV por nível"));
   }
-  const expanded: AppliedModifier[] = [];
-  for (const entry of perLevel) {
-    if (entry.modifier.value.kind === "number") continue;
-    const target = entry.modifier.target;
-    const levels = target.kind === "hit-points-per-level" && target.classRef
-      ? character.classes.find((classLevel) => classLevel.classId === target.classRef!.entityId)?.level ?? 0
-      : total;
-    expanded.push({
-      ...entry,
-      modifier: { ...entry.modifier, value: { kind: "number", amount: entry.modifier.value.amount * levels } },
-    });
-  }
-  return numeric(base, [...expanded, ...matchingModifiers(modifiers, { kind: "hit-points-max" })], contributions);
+  return numeric(base, matchingModifiers(modifiers, { kind: "hit-points-max" }), contributions);
 }
 
 function deriveSpeed(
@@ -680,7 +668,7 @@ export function deriveCharacter(
     : equipmentArmorClass;
   const armorClass = numeric(armorClassBase.value, matchingModifiers(effectiveRules.modifiers, { kind: "armor-class" }), armorClassBase.contributions);
   if (!armorClass.ok) return armorClass;
-  const hitPoints = deriveHp(character, abilities, pack, total, effectiveRules.modifiers);
+  const hitPoints = deriveHp(character, abilities, pack, effectiveRules.modifiers);
   if (!hitPoints.ok) return hitPoints;
   const speeds = deriveSpeed(character, pack, effectiveRules.modifiers);
   if (!speeds.ok) return speeds;

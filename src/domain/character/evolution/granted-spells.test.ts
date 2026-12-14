@@ -151,6 +151,23 @@ describe("magias concedidas por subclasse, raça de escolha e características",
     expect(ids(ranger.castingSources[0].preparedSpellRefs)).toContain("disfarcar-se");
   });
 
+  it("troca os truques do Guerreiro Druídico sem duplicá-los na fonte de classe", () => {
+    const [kept, removed, learned] = spellsOf("druid", 0);
+    const withStyle = { ...createTashaRanger(), optionalRuleSelections: [{ supplementId: TASHA_RANGER_SUPPLEMENT_ID, optionId: asEntityId("ranger.optional-fighting-style"), selectedFeatureRefs: [] }] };
+    const ranger = mustEvolve(withStyle, "ranger", 2, { choices: [
+      pick("ranger.fighting-style.2", ["ranger.druidic-warrior"], 2, "ranger"),
+      pick("ranger.cantrips.2", [kept, removed], 2, "ranger.druidic-warrior"),
+    ] });
+    const evolved = mustEvolve(ranger, "ranger", 3, { subclassId: "swarmkeeper", choices: [
+      pick("ranger.druidic-warrior-cantrip-swap.3", [kept, learned], 3, "ranger"),
+    ] });
+    const classSource = evolved.castingSources.find((source) => source.grantingRef.entityId === asEntityId("ranger"));
+    const styleSource = evolved.castingSources.find((source) => source.grantingRef.entityId === asEntityId("ranger.druidic-warrior"));
+    expect(ids(classSource?.knownSpellRefs ?? [])).toContain("maos-magicas");
+    expect(ids(classSource?.knownSpellRefs ?? [])).not.toContain(learned);
+    expect(ids(styleSource?.knownSpellRefs ?? []).sort()).toEqual([kept, learned].sort());
+  });
+
   it("Andarilho Feérico aprende magias extras nos níveis 3 e 5, sem consumir escolhas, após JSON reload", () => {
     let ranger = createTashaRanger();
     const level2Picks = spellsOf("ranger", 1).slice(0, 2);

@@ -138,7 +138,7 @@ describe("progressão de personagem", () => {
       ...minimalCharacter,
       xp: 900,
       classes: [{ classId: asEntityId("wizard"), level: 2, choices: [] }],
-      abilityGeneration: { ...minimalCharacter.abilityGeneration, baseScores: { ...minimalCharacter.abilityGeneration.baseScores, ...scores } },
+      abilityGeneration: { ...minimalCharacter.abilityGeneration, baseScores: { ...minimalCharacter.abilityGeneration.baseScores, int: 13, ...scores } },
     });
     const codes = (scores: { str: number; dex: number }) => {
       const preview = buildLevelUpPreview(wizardLevelOne(scores), baseRequest, catalog);
@@ -146,8 +146,8 @@ describe("progressão de personagem", () => {
     };
     expect(codes({ str: 13, dex: 8 })).not.toContain("multiclass-prerequisite");
     expect(codes({ str: 8, dex: 13 })).not.toContain("multiclass-prerequisite");
-    expect(codes({ str: 12, dex: 12 })).toContain("multiclass-prerequisite");
-    const rejected = buildLevelUpPreview(wizardLevelOne({ str: 12, dex: 12 }), baseRequest, catalog);
+    expect(codes({ str: 11, dex: 11 })).toContain("multiclass-prerequisite");
+    const rejected = buildLevelUpPreview(wizardLevelOne({ str: 11, dex: 11 }), baseRequest, catalog);
     const message = JSON.stringify(rejected);
     expect(message).toContain("FOR 13 ou DES 13");
   });

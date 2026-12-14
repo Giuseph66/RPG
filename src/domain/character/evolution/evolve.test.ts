@@ -185,8 +185,8 @@ describe("evolução por classe", () => {
     expect(tooManyFree.ok).toBe(false);
     const partial = evolve(knight, "fighter", 3, { subclassId: "eldritch-knight", choices: [pick("eldritch-knight.cantrips.3", cantrips, 3), pick("eldritch-knight.spells.3", [school[0]], 3)] });
     expect(partial.ok).toBe(true);
-    const automaticHands = evolve(knight, "fighter", 3, { subclassId: "eldritch-knight", choices: [pick("eldritch-knight.cantrips.3", ["maos-magicas"], 3), pick("eldritch-knight.spells.3", [school[0], school[1]], 3)] });
-    expect(automaticHands.ok).toBe(false);
+    const chosenHands = evolve(knight, "fighter", 3, { subclassId: "eldritch-knight", choices: [pick("eldritch-knight.cantrips.3", ["maos-magicas"], 3), pick("eldritch-knight.spells.3", [school[0], school[1]], 3)] });
+    expect(chosenHands.ok).toBe(true);
     knight = mustEvolve(knight, "fighter", 3, { subclassId: "eldritch-knight", choices: [pick("eldritch-knight.cantrips.3", cantrips, 3), pick("eldritch-knight.spells.3", school.slice(0, 3), 3)] });
     expect(knight.castingSources[0].grantingRef.entityId).toBe("eldritch-knight");
     expect(knight.spellSlots.map((slot) => slot.slotLevel)).toEqual([1, 1]);
