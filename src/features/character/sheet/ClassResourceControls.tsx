@@ -7,6 +7,10 @@ import type { ResourceCapacityDerived } from "@domain/contracts/derived";
 import styles from "./class-resource-controls.module.css";
 import type { CharacterSheetService } from "./types";
 import { adjustClassResource } from "@domain/character/evolution/class-resource";
+import { useRuleHint } from "@features/compendium";
+import { GiSparkles } from "react-icons/gi";
+import { SpellIcon } from "./SpellIcon";
+import sheetStyles from "./character-sheet.module.css";
 
 /** Capacidade 999 no pack = usos ilimitados (Fúria no 20º nível). */
 const UNLIMITED = 999;
@@ -88,6 +92,13 @@ const MONK_TRADITION_REMINDERS: Readonly<Record<string, string>> = {
   "way-of-the-four-elements": "Quatro Elementos: disciplinas elementais gastam Chi; o custo e o limite por uso seguem a descrição de cada disciplina.",
 };
 
+const SHADOW_SPELLS = [
+  ["Escuridão", "escuridao", "evocation"],
+  ["Visão No Escuro", "visao-no-escuro", "transmutation"],
+  ["Passos sem Pegadas", "passos-sem-pegadas", "abjuration"],
+  ["Silêncio", "silencio", "illusion"],
+] as const;
+
 export interface ClassResourceControlsProps {
   readonly character: Character;
   readonly capacities: readonly ResourceCapacityDerived[] | undefined;
@@ -107,6 +118,7 @@ const recoveryFor = (key: string, character: Character): string | undefined => {
 /** Lista de recursos com controle assistido (mestre/jogador decide quando gastar) para recursos de classe permitidos. */
 export function ClassResourceControls({ character, capacities, canEdit, service, renderLabel }: ClassResourceControlsProps) {
   const [message, setMessage] = useState<string>();
+  const rule = useRuleHint();
 
   const adjust = (resource: ResourceState, total: number, delta: number) => {
     if (!service) { setMessage("Ficha sem serviço de gravação."); return; }
@@ -193,7 +205,35 @@ export function ClassResourceControls({ character, capacities, canEdit, service,
               <details className={styles.reminder}><summary>Lembrete de treinamento</summary><p>Treinamento na Guerra e na Música: a proficiência com um tipo de arma corpo a corpo de uma mão é escolhida e registrada à mão na ficha; confira se ela foi anotada.</p></details>
             ) : null}
             {resourceKey(resource) === "monk.ki" && tradition ? (
-              <details className={styles.reminder}><summary>Lembrete da tradição</summary><p>{tradition}</p></details>
+              String(monk?.subclassId) === "way-of-shadow" ? (
+                <details className={[styles.reminder, styles.shadowReminder].join(" ")}>
+                  <summary><span>Artes Sombrias</span><small>nível 3</small></summary>
+                  <div className={styles.shadowContent}>
+                    <p className={styles.shadowLead}>Use seu Chi para simular magias. Escolha uma delas quando usar a habilidade.</p>
+                    <div className={styles.shadowMeta} aria-label="Regras de Artes Sombrias">
+                      <span>2 Chi</span><span>1 ação</span><span>sem componentes materiais</span>
+                    </div>
+                    <div className={styles.shadowSpellSection}>
+                      <strong className={styles.shadowSectionTitle}>Magias simuladas</strong>
+                      <p className={styles.shadowHint}>Toque e segure uma magia para abrir os detalhes.</p>
+                      <div className={styles.shadowSpellGrid}>
+                        {SHADOW_SPELLS.map(([title, entityId, school]) => (
+                          <button {...rule({ category: "spell", title, entityId })} type="button" className={[sheetStyles.spellRow, styles.shadowSpellCard].join(" ")} key={entityId} aria-label={`Ver detalhes de ${title}`}>
+                            <span className={[sheetStyles.spellIcon, sheetStyles[`school_${school}`] ?? ""].join(" ")} aria-hidden="true"><SpellIcon spellId={entityId} fallback={<GiSparkles />} /></span>
+                            <span className={sheetStyles.spellRowInfo}>
+                              <span className={sheetStyles.spellRowName}>{title}</span>
+                              <span className={sheetStyles.spellRowMeta}>2 Chi · 1 ação</span>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className={styles.shadowCantrip}><strong>Truque concedido</strong><button {...rule({ category: "spell", title: "Ilusão Menor", entityId: "ilusao-menor" })} type="button" className={[sheetStyles.spellRow, styles.shadowCantripCard].join(" ")} aria-label="Ver detalhes de Ilusão Menor"><span className={[sheetStyles.spellIcon, sheetStyles.school_illusion].join(" ")} aria-hidden="true"><SpellIcon spellId="ilusao-menor" fallback={<GiSparkles />} /></span><span className={sheetStyles.spellRowInfo}><span className={sheetStyles.spellRowName}>Ilusão Menor</span><span className={sheetStyles.spellRowMeta}>Truque · concedido pela tradição</span></span></button></div>
+                  </div>
+                </details>
+              ) : (
+                <details className={styles.reminder}><summary>Lembrete da tradição</summary><p>{tradition}</p></details>
+              )
             ) : null}
           </div>
         );

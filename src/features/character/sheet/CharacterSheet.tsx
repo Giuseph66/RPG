@@ -802,6 +802,18 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
           {wizardSummary ? <div id="recuperacao-arcana"><ArcaneRecoveryControl character={character} capacity={derived?.resourceCapacities.find((item) => String(item.definitionRef.entityId) === "wizard.arcane-recovery")?.capacity.value} canEdit={canEdit && !transformation} onRestore={restoreArcane} /></div> : null}
           {wizardSummary ? <CantripFormulaControl character={{ ...character, castingSources }} options={spellById} canEdit={canEdit && !transformation} onSwap={swapCantrip} /> : null}
         </Panel>
+
+        {character.resources.length === 0 && !character.classes.some((entry) => String(entry.classId) === "cleric" && entry.level >= 10) ? null : <Panel heading="Recursos" headingLevel={2}>
+          {wildShape || wizardSummary ? <nav aria-label="Painéis de recursos" className={styles.moreLink}>
+            {wildShape ? <a href="#forma-selvagem">Forma Selvagem</a> : null}
+            {wildShape && wizardSummary ? " · " : null}
+            {wizardSummary ? <a href="#recuperacao-arcana">Recuperação Arcana</a> : null}
+          </nav> : null}
+          {character.resources.filter((resource) => String(resource.definitionRef.entityId) === SORCERY_POINTS_RESOURCE_ID).map((resource) => (
+            <SorceryPanel key={resource.id} character={character} resourceStateId={resource.id} capacity={derived?.resourceCapacities.find((item) => item.definitionRef.entityId === resource.definitionRef.entityId)?.capacity.value} canEdit={canEdit && !transformation} onApply={applySorcery} />
+          ))}
+          <ClassResourceControls character={character} capacities={derived?.resourceCapacities} canEdit={canEdit && !transformation} service={service} renderLabel={(resource, capacity) => <><strong>{name("resource", resource.definitionRef)}</strong><Provenance explanation={capacity?.capacity} label={name("resource", resource.definitionRef)} /></>} />
+        </Panel>}
       </section>
 
       <Panel heading="Resistências" headingLevel={2} hint={rule({ category: "rules", title: "Testes De Resistência" })}>
@@ -850,18 +862,6 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
         <div className={styles.traitList}>{visibleTraitRows.map((row, index) => <p {...rule(row.rule)} className={styles.traitRow} key={`${row.label}-${index}`}><span>{row.label}</span><strong>{row.value}</strong></p>)}</div>
         {visibleTraitRows.some((row) => row.rule) ? <p className={styles.traitHint}>Segure sobre a raça ou o talento para ler a regra.</p> : null}
       </Panel> : null}
-
-      {character.resources.length === 0 && !character.classes.some((entry) => String(entry.classId) === "cleric" && entry.level >= 10) ? null : <Panel heading="Recursos" headingLevel={2}>
-        {wildShape || wizardSummary ? <nav aria-label="Painéis de recursos" className={styles.moreLink}>
-          {wildShape ? <a href="#forma-selvagem">Forma Selvagem</a> : null}
-          {wildShape && wizardSummary ? " · " : null}
-          {wizardSummary ? <a href="#recuperacao-arcana">Recuperação Arcana</a> : null}
-        </nav> : null}
-        {character.resources.filter((resource) => String(resource.definitionRef.entityId) === SORCERY_POINTS_RESOURCE_ID).map((resource) => (
-          <SorceryPanel key={resource.id} character={character} resourceStateId={resource.id} capacity={derived?.resourceCapacities.find((item) => item.definitionRef.entityId === resource.definitionRef.entityId)?.capacity.value} canEdit={canEdit && !transformation} onApply={applySorcery} />
-        ))}
-        <ClassResourceControls character={character} capacities={derived?.resourceCapacities} canEdit={canEdit && !transformation} service={service} renderLabel={(resource, capacity) => <><strong>{name("resource", resource.definitionRef)}</strong><Provenance explanation={capacity?.capacity} label={name("resource", resource.definitionRef)} /></>} />
-      </Panel>}
 
       <RangerCompanion character={character} proficiencyBonus={derived?.proficiencyBonus.value} />
 

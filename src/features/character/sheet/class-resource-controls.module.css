@@ -63,6 +63,26 @@
 .hint, .reminder p { margin: 0; color: var(--color-text-muted); font-size: .8rem; line-height: 1.4; overflow-wrap: anywhere; }
 .reminder { font-size: .85rem; color: var(--color-text-muted); }
 .reminder summary { cursor: pointer; min-height: var(--size-touch-target); display: flex; align-items: center; color: var(--color-secondary); }
+.shadowReminder { overflow: hidden; background: linear-gradient(135deg, color-mix(in srgb, var(--color-magic) 10%, transparent), color-mix(in srgb, var(--color-border) 8%, transparent)); border: 1px solid color-mix(in srgb, var(--color-magic) 38%, var(--color-border-soft)); border-radius: var(--radius-control); }
+.shadowReminder summary { justify-content: space-between; gap: var(--spacing-sm); padding: .15rem var(--spacing-md); color: var(--color-text); font-weight: 700; list-style: none; }
+.shadowReminder summary::-webkit-details-marker { display: none; }
+.shadowReminder summary::after { content: "＋"; color: var(--color-secondary); font-size: 1rem; }
+.shadowReminder[open] summary::after { content: "−"; }
+.shadowReminder summary small { margin-left: auto; padding: .15rem .45rem; color: var(--color-magic); background: color-mix(in srgb, var(--color-magic) 12%, transparent); border: 1px solid color-mix(in srgb, var(--color-magic) 35%, transparent); border-radius: var(--radius-pill); font-size: .68rem; letter-spacing: .04em; text-transform: uppercase; }
+.shadowContent { display: grid; gap: var(--spacing-sm); padding: 0 var(--spacing-md) var(--spacing-md); border-top: 1px solid color-mix(in srgb, var(--color-magic) 22%, transparent); }
+.shadowLead, .shadowSpells, .shadowCantrip { margin: 0; font-size: .8rem; line-height: 1.45; }
+.shadowLead { padding-top: var(--spacing-sm); color: var(--color-text); }
+.shadowMeta { display: flex; flex-wrap: wrap; gap: .35rem; }
+.shadowMeta span { padding: .2rem .5rem; color: var(--color-magic); background: color-mix(in srgb, var(--color-magic) 13%, transparent); border: 1px solid color-mix(in srgb, var(--color-magic) 30%, transparent); border-radius: var(--radius-pill); font-size: .68rem; font-weight: 700; }
+.shadowSpellSection { display: grid; gap: .45rem; }
+.shadowSectionTitle { color: var(--color-text); font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; }
+.shadowHint { margin: 0; color: var(--color-text-muted); font-size: .72rem; }
+.shadowSpellGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
+.shadowSpellCard, .shadowCantripCard { width: 100%; justify-content: flex-start; text-align: left; cursor: pointer; }
+.shadowSpellCard:hover, .shadowCantripCard:hover { border-color: color-mix(in srgb, var(--color-secondary) 70%, transparent); }
+.shadowSpellCard:focus-visible, .shadowCantripCard:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.shadowCantrip { display: grid; gap: .4rem; padding-top: var(--spacing-sm); color: var(--color-text-muted); border-top: 1px solid var(--color-border-soft); }
+.shadowCantripCard { min-height: var(--size-touch-target); }
 .status { margin: 0; min-height: 1.1rem; color: var(--color-text-muted); font-size: .8rem; }
 
 /* ---------- Mobile (≈390px): sem overflow, alvos de toque grandes ---------- */
@@ -74,4 +94,5 @@
   .label strong { white-space: normal; overflow-wrap: anywhere; }
   .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .button { padding-inline: var(--spacing-sm); }
+  .shadowSpellGrid { grid-template-columns: 1fr; }
 }
