@@ -4,7 +4,7 @@
 
 IMPLEMENTAÇÃO DO SOFTWARE INICIADA. `CORE-001`, `DATA-001`, `DATA-002`, `DATA-003`, `DATA-004`, `DATA-005`, `DICE-001`, `DICE-002`, `ITEM-001`, `RULE-001`, `UI-001`, `UI-002` e `STATE-001` estão `DONE`; `SPELL-001`, `ITEM-002` e `CHAR-002` estão em execução com Luna.
 
-42 tarefas, IDs estáveis. O campo “bloqueia” é o inverso exato de “dependências”; [DEPENDENCIES](DEPENDENCIES.md) deriva deste registro. Contratos comuns estão em 09/10/11 e dados/schemas; DATA-001 os materializa antes dos consumidores. Pendências semânticas de fonte continuam registradas em decisoes/PENDENCIAS, nunca resolvidas por default silencioso.
+43 tarefas, IDs estáveis. O campo “bloqueia” é o inverso exato de “dependências”; [DEPENDENCIES](DEPENDENCIES.md) deriva deste registro. Contratos comuns estão em 09/10/11 e dados/schemas; DATA-001 os materializa antes dos consumidores. Pendências semânticas de fonte continuam registradas em decisoes/PENDENCIAS, nunca resolvidas por default silencioso.
 
 Arquivos abaixo são caminhos PROPOSTOS, não criados nesta etapa. `**` inclui apenas descendentes da área nomeada. Testes unitários locais `*.test.ts(x)` podem ser colocados pelo owner dentro da própria área; suítes transversais possuem owners QA exclusivos. Alterar configuração compartilhada exige handoff a CORE-001, inclusive durante PWA.
 
@@ -325,6 +325,24 @@ Arquivos abaixo são caminhos PROPOSTOS, não criados nesta etapa. `**` inclui a
 - Critério de aceite: Prévia lista ganhos e escolhas; commit único após resolução; valores não sobrescrevem recursos atuais sem política; opções não suportadas não aparecem como prontas.
 - Testes: Limiares XP, níveis consecutivos, PV por método, troca/adição de escolhas, tentativa de salto sem decisões e rollback de falha.
 - Handoff: entregar exports públicos/contratos usados, arquivos tocados, casos provados com comandos/resultados, limitações e pendências ao coordenador; consumidores destravados somente após revisão e `DONE`: CORE-002, DATA-006, QA-001. Passo principal: 08.
+
+## CHAR-005 — Exportação PDF da ficha
+
+- ID: `CHAR-005`
+- Título: Exportação PDF da ficha.
+- Status: `DONE` — tradução e quarta página revisadas em 15/12/2026.
+- Responsável: `/root/character_pdf_export`.
+- Lane/modelo/esforço: Codex `gpt-5.6-luna` / `medium`; Claude Code indisponível conforme override vigente.
+- Workspace: branch `main`, workspace compartilhado; revisão-base `da191a3155d7b759c5f8754073285fed1f375a13`.
+- Prioridade: P1.
+- Dependências: CHAR-002, UI-002.
+- Bloqueia: nenhuma.
+- Escopo: Preencher o formulário PDF anexado, preservar seu visual, acrescentar páginas para dados excedentes e ajustar a posição do botão.
+- Arquivos próprios: `src/features/character/sheet/**`; integração autorizada em `src/app/router.tsx`.
+- Testes: Validação autorizada em 15/12/2026.
+- Critério de aceite: PDF exportado a partir do formulário original. Botão após o inventário, largura total no celular e alinhado à esquerda no desktop.
+- Evidência: download do AcroForm original preenchido via `pdf-lib` no navegador, com autorização do usuário. Chromium confirmou botão após o inventário, à esquerda em 1280 px e com largura disponível inteira em 390 px. PDF de exemplo com três páginas, nome, moedas e PV validados. Conjuração e excedentes verificados separadamente com dados de exemplo.
+- Handoff: 27 testes focados e build passaram. Chromium validou equipamento sem estado, proficiências em português e Monge / Caminho da Sombra com Sabedoria. Prévia de quatro páginas revisada; texto longo continua em páginas com o mesmo cabeçalho. Caminho da rota devolvido a UI-002. Passo principal: 05.
 
 ## SPELL-001 — Catálogo de magias e acesso
 

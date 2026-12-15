@@ -20,6 +20,7 @@ flowchart TD
   DATA_005["DATA-005: Classes, subclasses, antecedentes e talentos"]
   CHAR_001["CHAR-001: Domínio de criação e validação"]
   CHAR_002["CHAR-002: Ficha rápida e expandida"]
+  CHAR_005["CHAR-005: Exportação PDF da ficha"]
   CHAR_003["CHAR-003: Wizard de criação e seleção"]
   CHAR_004["CHAR-004: Progressão e escolhas de nível"]
   SPELL_001["SPELL-001: Catálogo de magias e acesso"]
@@ -67,6 +68,8 @@ flowchart TD
   STATE_001 --> CHAR_002
   CHAR_001 --> CHAR_003
   CHAR_002 --> CHAR_003
+  CHAR_002 --> CHAR_005
+  UI_002 --> CHAR_005
   CHAR_001 --> CHAR_004
   DATA_005 --> CHAR_004
   DATA_002 --> SPELL_001

@@ -563,6 +563,17 @@ button.moreLink:disabled { color: var(--color-text-muted); background: linear-gr
 .sorceryRow select { min-height: var(--size-touch-target); padding: 0 .5rem; }
 .slotList small { color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
 
+.exportAction {
+  display: grid;
+  gap: var(--spacing-sm);
+  justify-items: start;
+  margin-top: var(--spacing-md);
+}
+
+@media (max-width: 560px) {
+  .exportAction > button { width: 100%; }
+}
+
 /* Título recolhível de painel (Forma Selvagem): mesma tipografia do título, com alvo de toque de 44px. */
 .panelToggle { display: inline-flex; align-items: center; gap: .45rem; min-height: var(--size-touch-target); margin: 0; padding: 0; color: inherit; background: none; border: 0; border-radius: var(--radius-control); font: inherit; text-align: left; cursor: pointer; }
 .panelToggle:hover { color: var(--color-secondary); }

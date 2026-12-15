@@ -47,6 +47,7 @@ import { composeCharacterRuleContent } from "@domain/character/creation/optional
 import { equipmentBundles } from "@data/equipment/bundles";
 import { RACE_CHOICE_ALLOWED_OPTIONS } from "@data/races/races";
 import { attackRollsFor, carryingFor, conditionOptionsFor, featureInfoFor, racialTraitsFor, spellInfoFor, traitRowsFor, subclassInfoFor, equipmentCatalog, equipmentInfo, restInfoFor, spellOptionsFor, spellRollsFor, unequippedWeaponsFor, walkSpeedFor } from "./character-route-data";
+import { LANGUAGE_LABELS, PROFICIENCY_GROUP_LABELS, PROFICIENCY_LABELS, formatRef as formatCharacterRef } from "@features/character/creation/mapping";
 
 const LazyCampaignLog = lazy(() => import("@features/campaign-log").then((module) => ({ default: module.CampaignLog })));
 const LazyChatScreen = lazy(() => import("@features/chat").then((module) => ({ default: module.ChatScreen })));
@@ -446,6 +447,7 @@ function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerI
   const wildShape = registry.creatures?.wildShape;
   const [eligibleBeasts, setEligibleBeasts] = useState<readonly EligibleBeastSuggestion[]>([]);
   const [catalogError, setCatalogError] = useState<string>();
+  const [pdfExportTarget, setPdfExportTarget] = useState<HTMLDivElement | null>(null);
   const turnBudget = useMemo(() => validId ? readTurnActionBudget(String(validId)) : undefined, [validId, character?.value?.revision]);
   const currentCharacter = validId && character?.value?.id === validId ? character.value : undefined;
   const canView = currentCharacter ? canViewCharacter(currentCharacter, viewerId, isCampaignMaster, activeCampaignId) : true;
@@ -630,7 +632,57 @@ function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerI
       },
     } } : {}),
   });
-  return <RuleLookupBoundary registry={registry}><div><Sheet {...sheetProps} />{registry.inventory.pendingDependencies.length ? <InlineStatus tone="warning">{registry.inventory.pendingDependencies.join(" ")}</InlineStatus> : null}<Inventory {...registry.inventory.bindProps({ items: inventory, currency: currentCharacter.currency, catalog: equipmentCatalog(pack), carrying: carryingFor(currentCharacter, sheetProps.derived, pack) })} /></div></RuleLookupBoundary>;
+  const race = pack?.races.get(currentCharacter.raceRef.entityId)
+    ?? [...(pack?.optionalRulePacks?.values() ?? [])].flatMap((supplement) => supplement.races ?? [])
+      .find((entry) => entry.id === currentCharacter.raceRef.entityId);
+  const selected = [...currentCharacter.choices, ...currentCharacter.classes.flatMap((entry) => entry.choices)]
+    .flatMap((choice) => choice.selectedIds.map((ref) => String(ref.entityId)));
+  const languageNames = [...new Set([
+    ...(race?.languages ?? []).map((id) => LANGUAGE_LABELS[id] ?? formatCharacterRef(id)),
+    ...selected.flatMap((id) => LANGUAGE_LABELS[id] ? [LANGUAGE_LABELS[id]] : []),
+  ])];
+  const knownProficiencyLabel = (id: string) => PROFICIENCY_GROUP_LABELS[id] ?? PROFICIENCY_LABELS[id]
+    ?? pack?.equipment.get(asEntityId(id.replace(/^proficiency\./, "")))?.name
+    ?? (id === "proficiency.shortsword" ? "Espada curta" : undefined);
+  const proficiencies = [
+    ...(race?.proficiencies ?? []),
+    ...currentCharacter.classes.flatMap((entry, index) => {
+      const definition = pack?.classes.get(entry.classId);
+      return (index === 0 ? definition?.initialProficiencies : definition?.multiclassProficiencies) ?? [];
+    }),
+  ].map(({ entityId }) => knownProficiencyLabel(entityId) ?? formatCharacterRef(entityId.replace(/^proficiency\./, "")));
+  const selectedProficiencies = selected.filter((id) => id.startsWith("proficiency.")).flatMap((id) => knownProficiencyLabel(id) ?? []);
+  const proficiencyNames = [...new Set([...proficiencies, ...selectedProficiencies])];
+  const pdfProficiencies = [
+    ...(languageNames.length ? [`Idiomas: ${languageNames.join(", ")}`] : []),
+    ...(proficiencyNames.length ? [`Proficiências: ${proficiencyNames.join(", ")}`] : []),
+  ];
+  const pdfCastingLabel = (id: string): string | undefined => {
+    for (const owned of currentCharacter.classes) {
+      const definition = pack?.classes.get(owned.classId);
+      const subclass = owned.subclassId ? pack?.subclasses.get(owned.subclassId) : undefined;
+      if (id === owned.classId) return definition?.name;
+      if (subclass && (subclass.id === id || subclass.featureGrants.some(({ featureRef }) => featureRef.entityId === id))) {
+        return [definition?.name, subclass.name].filter(Boolean).join(" / ");
+      }
+      if (definition?.progression.some(({ featureRefs }) => featureRefs.some((ref) => ref.entityId === id))) {
+        return [definition.name, pack?.features.get(asEntityId(id))?.name].filter(Boolean).join(" / ");
+      }
+    }
+    const ref = asEntityId(id);
+    return race?.id === ref ? race.name
+      : pack?.features.get(ref)?.name ?? pack?.feats.get(ref)?.name ?? pack?.subraces.get(ref)?.name;
+  };
+  return (
+    <RuleLookupBoundary registry={registry}>
+      <div>
+        <Sheet {...sheetProps} pdfExportTarget={pdfExportTarget} pdfProficiencies={pdfProficiencies} pdfCastingLabel={pdfCastingLabel} />
+        {registry.inventory.pendingDependencies.length ? <InlineStatus tone="warning">{registry.inventory.pendingDependencies.join(" ")}</InlineStatus> : null}
+        <Inventory {...registry.inventory.bindProps({ items: inventory, currency: currentCharacter.currency, catalog: equipmentCatalog(pack), carrying: carryingFor(currentCharacter, sheetProps.derived, pack) })} />
+        <div ref={setPdfExportTarget} />
+      </div>
+    </RuleLookupBoundary>
+  );
 }
 
 /** A gestão de bestas agora fica na Forma Selvagem da ficha; links antigos voltam para ela. */

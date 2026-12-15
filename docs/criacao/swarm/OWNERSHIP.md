@@ -20,6 +20,7 @@ Os caminhos são PROPOSTOS para implementação futura. O registro abaixo é exc
 | CHAR-002 | `src/features/character/sheet/**` |
 | CHAR-003 | `src/features/character/creation/**`<br>`src/features/character/selection/**` |
 | CHAR-004 | `src/domain/character/progression/**`<br>`src/features/character/progression/**` |
+| CHAR-005 | `src/features/character/sheet/**` |
 | SPELL-001 | `src/data/spells/**` |
 | ITEM-001 | `src/data/equipment/**` |
 | ITEM-002 | `src/domain/inventory/**` |
@@ -44,6 +45,12 @@ Os caminhos são PROPOSTOS para implementação futura. O registro abaixo é exc
 ## Documentação e arquivos compartilhados
 
 Durante a implementação, coordenador mantém somente metadados em `docs/criacao/swarm/**` e painel: reserva, lane/modelo/esforço, status, evidências, handoff, dependências aprovadas e decisão de integração. Alteração semântica de arquitetura/contratos vai ao responsável DATA-001 para revisão. Coordenador não edita produto. A arquitetura documental permanece baseline versionada. Agentes não modificam regras/fontes para fazer teste passar. `README.md` e demais arquivos fora da matriz exigem atribuição explícita antes de edição; não há ownership implícito “qualquer agente”.
+
+UI-002 cedeu temporariamente `CharacterDetailRoute` a CHAR-005 para os rótulos do PDF e recebeu a rota de volta após a validação.
+
+UI-002 cedeu `CharacterDetailRoute` a CHAR-005 em 15/12/2026 para integrar os dados do formulário e posicionar o botão. Após a validação, a rota voltou a UI-002.
+
+Handoff temporário de UI-002 para CHAR-005 em `src/app/router.tsx`, exclusivamente para renderizar o controle PDF depois de `Inventory` em `CharacterDetailRoute`; integração entregue e caminho devolvido a UI-002 em `2026-12-15T14:10:38-06:00`. A reserva anterior de `router.tsx` de CRIATURAS-DRUIDA-FIX foi liberada após inspeção do workspace e ausência de executor/diff ativo; o owner mantém `wild-shape-service`.
 
 Subagente Codex e Claude Code via MCP são executores temporários, não owners adicionais. Ambos recebem um único owner/tarefa, paths desta tabela e retornam handoff ao coordenador. Claude só usa lane `claude-sonnet` ou `claude-opus` quando a identidade/modelo efetivo estiver comprovado; fallback não altera ownership. A lane/modelo não cria permissão para editar path de outro owner.
 

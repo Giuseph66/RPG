@@ -120,6 +120,9 @@ export interface ExpandedBeastPage {
 }
 
 export interface CharacterSheetProps {
+  readonly pdfExportTarget?: HTMLElement | null;
+  readonly pdfProficiencies?: readonly string[];
+  readonly pdfCastingLabel?: (entityId: string) => string | undefined;
   /** The selected aggregate. Omitting it renders the explicit empty state. */
   readonly character?: Character;
   /** Projection read-only from the application; edits and saves always target `character`. */

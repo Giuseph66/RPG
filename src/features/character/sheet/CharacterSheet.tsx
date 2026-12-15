@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import type { ElementType, ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { Badge, Button, InlineStatus, VisuallyHidden } from "@components/ui";
 import { CaretRight, PencilSimple, X } from "@phosphor-icons/react";
@@ -54,6 +55,7 @@ import { hasWizardlyQuill, restoreArcaneRecovery, specialistSchool, swapWizardCa
 
 import {
   ABILITY_LABELS,
+  DAMAGE_LABELS,
   EQUIPMENT_CATEGORY_LABELS,
   SKILL_ABILITY,
   SKILL_LABELS,
@@ -219,7 +221,7 @@ const WIZARD_OPERATION_DONE: Readonly<Record<WizardBookOperationKind, string>> =
   unprepare: "Preparação removida; a magia segue no grimório.",
 };
 
-export function CharacterSheet({ character: storedCharacter, effectiveCharacter, wildShape, derived, service, status = "clean", error, initialView = "quick", onViewChange, onRoll, onDraftChange, resolveName, equipmentInfo, spellOptions, spellInfo, onLevelUp, conditionOptions, traitRows, portrait }: CharacterSheetProps) {
+export function CharacterSheet({ character: storedCharacter, effectiveCharacter, wildShape, derived, service, status = "clean", error, initialView = "quick", onViewChange, onRoll, onDraftChange, pdfExportTarget, pdfProficiencies, pdfCastingLabel, resolveName, equipmentInfo, spellOptions, spellInfo, onLevelUp, conditionOptions, traitRows, portrait }: CharacterSheetProps) {
   const character = effectiveCharacter ?? storedCharacter;
   const rule = useRuleHint();
   const [view, setView] = useState<CharacterSheetView>(initialView);
@@ -232,6 +234,8 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
   const [viewingPortrait, setViewingPortrait] = useState(false);
   const [hpAmount, setHpAmount] = useState("");
   const [conditionToAdd, setConditionToAdd] = useState("");
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [exportError, setExportError] = useState(false);
   const [portraitUrl, setPortraitUrl] = useState<string>();
   const draftPortraitId = "portraitAssetId" in draft ? draft.portraitAssetId : character?.portraitAssetId;
   const portraitCampaignId = character?.campaignId ? String(character.campaignId) : undefined;
@@ -635,6 +639,152 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
     setConditionToAdd("");
   };
 
+  const exportPdf = async () => {
+    setExportingPdf(true);
+    setExportError(false);
+    try {
+      const { downloadCharacterPdf } = await import("./export-character-pdf");
+      const original = storedCharacter ?? character;
+      const fields: Record<string, string | number | boolean | undefined> = {
+        "Classe e Nível": original.classes.map((entry) => `${name("class", entry.classId)} ${entry.level}`).join(" / "),
+        Antecedente: original.backgroundRef ? name("background", original.backgroundRef) : undefined,
+        "Nome do Jogador": original.playerName,
+        Raça: name("race", original.raceRef),
+        Tendência: original.alignment ? formatRef(original.alignment) : undefined,
+        "Pontos de Experiência": valueOr(draft, "xp", original.xp),
+        Inspiration: valueOr(draft, "inspiration", original.inspiration) ? "Sim" : undefined,
+        ProfBonus: derived ? formatModifier(derived.proficiencyBonus.value) : undefined,
+        Passive: derived?.passivePerception.value,
+        AC: derived?.armorClass.value,
+        Iniciativa: derived ? formatModifier(derived.initiative.value) : undefined,
+        Deslocamento: primarySpeed === undefined ? undefined : `${Number(primarySpeed) / 100} m`,
+        PV: maxHp,
+        "PV TOTAL": hp.current,
+        "PV Temporários": hp.temp,
+        PC: original.currency.cp,
+        PP: original.currency.sp,
+        PE: original.currency.ep,
+        PO: original.currency.gp,
+        PL: original.currency.pp,
+        "Traços de Personalidade": original.personalityTraits.join("\n"),
+        Ideais: original.ideals.join("\n"),
+        Ligações: original.bonds.join("\n"),
+        Defeitos: original.flaws.join("\n"),
+        "História do Personagem": original.history,
+        "Idiomas e outras Proficiências": pdfProficiencies?.join("\n"),
+        Equipamento: original.inventory.map((item) =>
+          `${item.customName || name("equipment", item.equipmentRef)} ×${item.quantity}`,
+        ).join("\n"),
+        "Dados de Vida": totalLevel,
+        "Dados de Vida0": original.hitDiceSpent.map((entry) => {
+          const level = original.classes.find((item) => item.classId === entry.classId)?.level ?? 0;
+          return `${level - entry.spent}d${entry.hitDie}`;
+        }).join(" + "),
+      };
+      for (const item of derived?.abilityScores ?? []) {
+        const key = item.ability.toUpperCase();
+        fields[key] = item.score.value;
+        fields[`${key}mod`] = formatModifier(item.modifier.value);
+      }
+      for (const save of derived?.savingThrows ?? []) {
+        const key = save.ability.toUpperCase();
+        fields[`Res-${key}`] = formatModifier(save.modifier.value);
+        fields[`RB-${key}-R`] = save.proficient;
+      }
+      const formSkills: Partial<Record<Skill, string>> = {
+        "animal-handling": "Lidar-com-Animais",
+        deception: "Blefar",
+      };
+      for (const skill of derived?.skills ?? []) {
+        const label = formSkills[skill.skill] ?? SKILL_LABELS[skill.skill];
+        fields[skill.skill === "acrobatics" ? "Acrobatics" : label] = formatModifier(skill.modifier.value);
+        fields[`RB-${label}`] = skill.proficient || skill.expertise;
+      }
+      for (let index = 0; index < 3; index++) {
+        fields[`Check Box ${index + 1}`] = index < deathSaves.successes;
+        fields[`Check Box ${index + 4}`] = index < deathSaves.failures;
+      }
+      const attacks = derived?.attacks.map((attack) => ({
+        name: attack.label || formatRef(String(attack.sourceRef.entityId)),
+        bonus: formatModifier(attack.attackModifier.value),
+        damage: attack.damageParts.map((part) =>
+          `${part.expression.quantity}d${part.expression.faces}${part.modifierBonus.value ? formatModifier(part.modifierBonus.value) : ""} ${DAMAGE_LABELS[part.damageType]}`,
+        ).join(" + "),
+      })) ?? [];
+      attacks.slice(0, 3).forEach((attack, index) => {
+        fields[`Arma ${index + 1}`] = attack.name;
+        fields[`Bônus ${index + 1}`] = attack.bonus;
+        fields[`Dano / Tipo ${index + 1}`] = attack.damage;
+      });
+      fields["Ataques e Magias"] = attacks.slice(3).map(({ name, bonus, damage }) => `${name} ${bonus} · ${damage}`).join("\n");
+
+      const magic = castingSources.map((state) => {
+        const stats = derived?.spellcastingSources.find((entry) => entry.castingSourceId === state.id);
+        return {
+          label: pdfCastingLabel?.(state.grantingRef.entityId)
+            ?? name(isClassSource(state) ? "class" : "feature", state.grantingRef),
+          ability: ABILITY_LABELS[state.ability].name,
+          dc: stats?.spellSaveDc.value,
+          bonus: stats ? formatModifier(stats.spellAttackModifier.value) : undefined,
+        };
+      });
+      if (magic.length) {
+        fields["Classe de Conjurador"] = [...new Set(magic.map(({ label }) => label))].join(" / ");
+        fields.SpellcastingAbility = [...new Set(magic.map(({ ability }) => ability))].join(" / ");
+        fields.SpellSaveDC = [...new Set(magic.flatMap(({ dc }) => dc ?? []))].join(" / ");
+        fields.SpellAtkBonus = [...new Set(magic.flatMap(({ bonus }) => bonus ?? []))].join(" / ");
+      }
+
+      const spells = new Map(spellEntries.map((entry) => [String(entry.ref.entityId), {
+        name: entry.option?.name ?? name("spell", entry.ref),
+        level: entry.option?.level,
+        prepared: entry.prepared,
+      }]));
+      if (wizardSummary) {
+        for (const entry of [...wizardSummary.learned, ...wizardSummary.copied, ...wizardSummary.legacy]) {
+          if (spells.has(entry.spellId)) continue;
+          spells.set(entry.spellId, { name: name("spell", entry.spellId), level: entry.level, prepared: entry.prepared });
+        }
+      }
+
+      const classResources = original.resources.map((resource) => {
+        const capacity = derived?.resourceCapacities.find((entry) => entry.definitionRef.entityId === resource.definitionRef.entityId)?.capacity.value;
+        const label = name("resource", resource.definitionRef);
+        return capacity === undefined
+          ? `${label}: ${resource.spent} gastos`
+          : `${label}: ${Math.max(0, capacity - resource.spent)}/${capacity} disponíveis`;
+      });
+      const formState = transformation
+        ? `Forma Selvagem: ${formatRef(String(transformation.formRef.entityId))} · PV da forma ${hp.current}/${maxHp ?? "—"} · PV originais ${original.hp.current}`
+        : wildShape ? "Forma Selvagem: forma normal" : "";
+      fields["Caracteristicas e Habilidades"] = (traitRows ?? []).map((row) => `${row.label}: ${row.value}`).join("\n");
+      fields["Outras Características e Habilidades"] = [
+        original.appearance ? `Aparência: ${original.appearance}` : "",
+        ...classResources,
+        formState,
+        ...conditions.map((condition) => `Condição: ${name("condition", condition.definitionRef)}`),
+      ].filter(Boolean).join("\n");
+
+      await downloadCharacterPdf({
+        name: displayName,
+        fields,
+        spells: [...spells.values()],
+        slots: slotGroups,
+        portraitUrl,
+        supplements: magic.length > 1 ? [{
+          title: "Fontes de conjuração",
+          lines: magic.map(({ label, ability, dc, bonus }) =>
+            [label, ability, dc === undefined ? "" : `CD ${dc}`, bonus ? `Ataque ${bonus}` : ""].filter(Boolean).join(" · "),
+          ),
+        }] : [],
+      });
+    } catch {
+      setExportError(true);
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   const canEdit = Boolean(service);
 
   return (
@@ -864,6 +1014,16 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
       </Panel> : null}
 
       <RangerCompanion character={character} proficiencyBonus={derived?.proficiencyBonus.value} />
+
+      {pdfExportTarget ? createPortal(
+        <div className={styles.exportAction}>
+          <Button type="button" variant="secondary" disabled={exportingPdf} onClick={() => void exportPdf()}>
+            {exportingPdf ? "Gerando PDF…" : "Exportar ficha como PDF"}
+          </Button>
+          {exportError ? <InlineStatus tone="error">Não foi possível exportar a ficha. Tente novamente.</InlineStatus> : null}
+        </div>,
+        pdfExportTarget,
+      ) : null}
 
       <EditCharacterModal
         open={editing}
