@@ -244,11 +244,12 @@ export class AggregateStore<T extends RevisableAggregate> extends ExternalStore<
 
   private async performSave(id: T["id"], version: number, value: T): Promise<Result<Revision, AppError>> {
     const entry = this.entry(id);
+    const currentValue = entry.value ?? value;
     if (entry.version === version) {
       entry.status = "saving";
       if (this.selected === id) this.publishEntry(id);
     }
-    const result = await this.repository.save(value, value.revision);
+    const result = await this.repository.save(currentValue, currentValue.revision);
     if (result.ok) {
       entry.queuedVersion = undefined;
       entry.error = undefined;

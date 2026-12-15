@@ -187,8 +187,10 @@ export function ClassResourceControls({ character, capacities, canEdit, service,
               <span className={styles.value}>{total === undefined ? "—" : unlimited ? "Ilimitado" : `${remaining} / ${total}`}</span>
             </div>
             {total !== undefined && total > 0 && !unlimited ? <div className={styles.meter} role="progressbar" aria-label={`${remaining} de ${total} usos disponíveis`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={remaining}><span className={styles.meterFill} style={{ width: `${Math.min(100, (remaining / total) * 100)}%` }} /></div> : null}
-            {depleted ? <span className={[styles.state, styles.depleted].join(" ")}>Esgotado</span> : null}
-            {recovery ? <span className={[styles.state, styles.recovery].join(" ")}>{recovery}</span> : null}
+            {depleted || recovery ? <div className={styles.states}>
+              {depleted ? <span className={[styles.state, styles.depleted].join(" ")}>Esgotado</span> : null}
+              {recovery ? <span className={[styles.state, styles.recovery].join(" ")}>{recovery}</span> : null}
+            </div> : null}
             {showControls && managed && total !== undefined ? (
               <div className={styles.controls} role="group" aria-label={`Ajustar ${managed.label}`}>
                 {managed.spend.map((amount) => (
