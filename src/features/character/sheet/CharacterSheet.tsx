@@ -91,6 +91,7 @@ const CLASS_ALIASES: Readonly<Record<string, string>> = {
   patrulheiro: "ranger",
   bardo: "bard",
   bruxo: "warlock",
+  monge: "monk",
 };
 const SKILL_ICONS: Readonly<Record<Skill, ReactNode>> = {
   athletics: <GiCrossedSwords />,

@@ -5,7 +5,7 @@ import { artworkForClass, defaultAdventurer } from "../../assets/art/fantasy";
 import type { HomePanelProps } from "./types";
 import styles from "./home.module.css";
 
-const CLASS_ALIASES: Readonly<Record<string, string>> = { guerreiro: "fighter", paladino: "paladin", ladino: "rogue", mago: "wizard", feiticeiro: "sorcerer", clérigo: "cleric", clerigo: "cleric", bárbaro: "barbarian", barbaro: "barbarian", patrulheiro: "ranger", bardo: "bard", bruxo: "warlock", druida: "druid" };
+const CLASS_ALIASES: Readonly<Record<string, string>> = { guerreiro: "fighter", paladino: "paladin", ladino: "rogue", mago: "wizard", feiticeiro: "sorcerer", clérigo: "cleric", clerigo: "cleric", bárbaro: "barbarian", barbaro: "barbarian", patrulheiro: "ranger", bardo: "bard", bruxo: "warlock", druida: "druid", monge: "monk" };
 
 function artworkFor(classId?: string) {
   if (!classId) return defaultAdventurer;

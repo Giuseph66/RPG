@@ -10,7 +10,7 @@ function errorMessage(error: unknown): string {
 
 
 function classArtwork(classId?: string) {
-  const aliases: Readonly<Record<string, string>> = { guerreiro: "fighter", paladino: "paladin", ladino: "rogue", mago: "wizard", feiticeiro: "sorcerer", clérigo: "cleric", clerigo: "cleric", bárbaro: "barbarian", barbaro: "barbarian", patrulheiro: "ranger", bardo: "bard", bruxo: "warlock", druida: "druid" };
+  const aliases: Readonly<Record<string, string>> = { guerreiro: "fighter", paladino: "paladin", ladino: "rogue", mago: "wizard", feiticeiro: "sorcerer", clérigo: "cleric", clerigo: "cleric", bárbaro: "barbarian", barbaro: "barbarian", patrulheiro: "ranger", bardo: "bard", bruxo: "warlock", druida: "druid", monge: "monk" };
   const key = String(classId ?? "").toLowerCase();
   return artworkForClass(aliases[key] ?? key);
 }

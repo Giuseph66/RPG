@@ -116,7 +116,7 @@ export const PHB_PTBR_LOCAL_2017_MANIFEST: RulePackManifest = {
     subclass: "fdab0a2a",
     background: "80d1be8a",
     feat: "728c508b",
-    feature: "a0de026b",
+    feature: "b3977942",
     resource: "0dd89161",
     condition: "f3d0e02c",
     equipment: "dc3203c4",

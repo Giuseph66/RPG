@@ -1,5 +1,4 @@
 import emptyAdventurer from "./empty-adventurer.webp";
-import fighterPaladin from "./fighter-paladin.webp";
 import rogue from "./rogue.webp";
 import wizardSorcerer from "./wizard-sorcerer.webp";
 import cleric from "./cleric.webp";
@@ -8,6 +7,10 @@ import barbarian from "./barbarian.webp";
 import ranger from "./ranger.webp";
 import bard from "./bard.webp";
 import warlock from "./warlock.webp";
+import fighterPaladin from "./fighter-paladin.webp";
+import sorceress from "./feiticeira.png";
+import fighter from "./guerreiro.png";
+import monk from "./monge.png";
 
 /** Supported class identifiers. Domain code should pass a class key, never a file path. */
 export type FantasyClass =
@@ -16,6 +19,7 @@ export type FantasyClass =
   | "cleric"
   | "druid"
   | "fighter"
+  | "monk"
   | "paladin"
   | "ranger"
   | "rogue"
@@ -31,6 +35,10 @@ export const defaultAdventurer: FantasyArtwork = {
 };
 
 const fighterArtwork: FantasyArtwork = {
+  src: fighter,
+  alt: "Guerreiro armado em uma paisagem fantástica",
+};
+const paladinArtwork: FantasyArtwork = {
   src: fighterPaladin,
   alt: "Guerreiro blindado diante de uma cidadela",
 };
@@ -42,6 +50,14 @@ const wizardArtwork: FantasyArtwork = {
   src: wizardSorcerer,
   alt: "Mago canalizando magia numa biblioteca arcana",
 };
+const sorcererArtwork: FantasyArtwork = {
+  src: sorceress,
+  alt: "Feiticeira canalizando magia",
+};
+const monkArtwork: FantasyArtwork = {
+  src: monk,
+  alt: "Monge preparado para o combate",
+};
 
 /** Canonical class-to-art map. Every unsupported class resolves to the fallback. */
 export const classArtwork: Readonly<Record<FantasyClass, FantasyArtwork>> = {
@@ -50,10 +66,11 @@ export const classArtwork: Readonly<Record<FantasyClass, FantasyArtwork>> = {
   cleric: { src: cleric, alt: "Clérigo em ruínas banhadas por luz" },
   druid: { src: druid, alt: "Druida numa floresta antiga" },
   fighter: fighterArtwork,
-  paladin: fighterArtwork,
+  paladin: paladinArtwork,
+  monk: monkArtwork,
   ranger: { src: ranger, alt: "Patrulheiro observando o vale" },
   rogue: rogueArtwork,
-  sorcerer: wizardArtwork,
+  sorcerer: sorcererArtwork,
   warlock: { src: warlock, alt: "Bruxo invocando energia carmesim" },
   wizard: wizardArtwork,
 };

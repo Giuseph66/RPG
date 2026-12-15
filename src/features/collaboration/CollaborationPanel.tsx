@@ -109,7 +109,7 @@ function CharacterStatusRow({ character, onEdit }: { readonly character: Collabo
 const classArtworkAliases: Readonly<Record<string, string>> = {
   barbaro: "barbarian", "bárbaro": "barbarian", bardo: "bard", clerigo: "cleric", "clérigo": "cleric",
   druida: "druid", guerreiro: "fighter", ladino: "rogue", mago: "wizard", feiticeiro: "sorcerer",
-  paladino: "paladin", patrulheiro: "ranger", bruxo: "warlock",
+  paladino: "paladin", patrulheiro: "ranger", bruxo: "warlock", monge: "monk",
 };
 
 function Corners() {

@@ -74,7 +74,10 @@ export function generatedChoices(character: Pick<Character, "classes"> & Partial
   if (subclass) {
     const subclassKey = String(subclass);
     const bonus = SUBCLASS_BONUS_CANTRIPS[subclassKey];
-    if (bonus && bonus.classId === classId && targetLevel === bonus.level) out.push(spellChoice(`${subclassKey}.cantrip.${bonus.level}`, "cantrip", 1, refs, "cantrip"));
+    // Artes Sombrias concede Ilusão Menor automaticamente; não abre uma escolha
+    // livre de truque na evolução. As demais subclasses continuam escolhendo o
+    // truque extra previsto por suas regras.
+    if (bonus && bonus.classId === classId && targetLevel === bonus.level && subclassKey !== "way-of-shadow") out.push(spellChoice(`${subclassKey}.cantrip.${bonus.level}`, "cantrip", 1, refs, "cantrip"));
     if (subclassKey === "college-of-lore" && targetLevel === 6) out.push(spellChoice("college-of-lore.additional-secrets.6", "spell", 2, refs));
   }
   return out;
