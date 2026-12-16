@@ -34,7 +34,7 @@ export function svgPersonagem(C, opts = {}) {
   const ctx = new Ctx(opts.prefixo ?? `${C.id}-`, estilo);
   const r = renderEntidade(C, { ...opts, estilo, ctx });
   const A = r.anat;
-  const H = A.total * 1.24, W = Math.max(A.total * 0.92, A.comprimento ? A.comprimento * 1.5 : 0);
+  const H = A.total * 1.24, W = Math.max(A.total * 0.92, A.comprimento ? A.comprimento * 2.1 : 0);
   const vb = `${n(-W / 2)} ${n(-A.total * 1.16)} ${n(W)} ${n(H)}`;
   const escalaSaida = (opts.altura ?? 720) / H;
   const sombra = opts.sombraChao === false ? '' : `<ellipse cx="0" cy="${n(A.h * 0.02)}" rx="${n((A.comprimento ?? A.ombrosW) * 0.7)}" ry="${n(A.h * 0.09)}" fill="#1e1a28" opacity=".22"/>`;

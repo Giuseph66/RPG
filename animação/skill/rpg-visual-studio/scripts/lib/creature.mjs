@@ -12,7 +12,44 @@ const SOMBRA = (c) => mix(c, '#1e1830', 0.26);
 const TINT = { cor: '#2a2340', forca: 0.28 };
 const S = (d, k, dx = 0, dy = 0) => tpath(d, { sx: k, sy: k, dx, dy });
 // utilidades entregues aos módulos de ajuste por criatura (criaturas/<id>.mjs)
-const UTIL = { rr, ell, capsule, tpath, mix, n, S, SOMBRA, rng };
+const UTIL = { rr, ell, capsule, tpath, mix, n, S, SOMBRA, rng, fita: (...a) => fita(...a) };
+
+// ---- fita afunilada ao longo de uma cúbica (caudas, tentáculos, rabos)
+// P = 4 pontos [x,y]; w(t) = meia-largura; retorna { L, R, eixo, tan } (amostras)
+const cub = (P, t) => { const m = 1 - t; return [0, 1].map((k) => m * m * m * P[0][k] + 3 * m * m * t * P[1][k] + 3 * m * t * t * P[2][k] + t * t * t * P[3][k]); };
+function fita(P, w, N = 28) {
+  const L = [], R = [], eixo = [], tan = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, [x, y] = cub(P, t);
+    const [xa, ya] = cub(P, Math.max(0, t - 0.01)), [xb, yb] = cub(P, Math.min(1, t + 0.01));
+    const l = Math.hypot(xb - xa, yb - ya) || 1, dx = (xb - xa) / l, dy = (yb - ya) / l;
+    const ww = w(t);
+    eixo.push([x, y]); tan.push([dx, dy]);
+    L.push([x - dy * ww, y + dx * ww]); R.push([x + dy * ww, y - dx * ww]);
+  }
+  return { L, R, eixo, tan };
+}
+// franja de pelo (dente de serra): cada tufo cobre `passo` amostras; base larga, ponta varrida para a ponta da fita
+function franja(lado, F, sinal, i0, i1, amp, passo = 3, R0 = null) {
+  const out = [];
+  let i = 0;
+  while (i < lado.length) {
+    out.push(lado[i]);
+    if (i >= i0 && i + passo <= Math.min(i1, lado.length - 1)) {
+      const j = i + passo, [dx, dy] = F.tan[j], k = amp * (0.75 + 0.5 * (R0 ? R0() : 0.5));
+      const [x, y] = lado[j];
+      out.push([x + sinal * dy * k + dx * k * 0.8, y - sinal * dx * k + dy * k * 0.8]);
+      // volta para dentro (meia amostra antes do próximo tufo) — dá o "V" entre tufos
+      const [mx, my] = lado[j];
+      out.push([mx - sinal * dy * k * 0.15, my + sinal * dx * k * 0.15]);
+      i = j + 1;
+      continue;
+    }
+    i++;
+  }
+  return out;
+}
+const pl = (pts) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${n(x)},${n(y)}`).join(' ');
 
 export const PLANOS_CORPORAIS = ['quadrupede', 'aracnideo'];
 
@@ -113,7 +150,7 @@ function quadrupede(ctx, Cr, opts) {
   const Lc = (Cr.dimensoes?.comprimentoCm ?? 120) * K;
   const pal = Cr.paleta;
   const pel = pal.pelagem, pelS = pal.sombra ?? SOMBRA(pel), ventre = pal.ventre ?? mix(pel, '#ffffff', 0.25);
-  const ang = { pescoco: 0, cauda: 0, cabeca: 0, ombroR: 0, cotoveloR: 0, ombroL: 0, cotoveloL: 0, quadrilR: -8, jarreteR: 14, quadrilL: -8, jarreteL: 14, raizDy: 0, raizRot: 0, ...(opts.pose?.vistas?.lado?.angulos ?? {}) };
+  const ang = { pescoco: 0, cauda: 0, cabeca: 0, ombroR: 0, cotoveloR: 0, ombroL: 0, cotoveloL: 0, quadrilR: 10, jarreteR: -18, quadrilL: 10, jarreteL: -18, raizDy: 0, raizRot: 0, ...(opts.pose?.vistas?.lado?.angulos ?? {}) };
   const near = opts.vista === 'lado-esq' ? 'L' : 'R', far = near === 'R' ? 'L' : 'R';
   const topY = -Hc;
   const D = Hc * ar.prof;
@@ -127,18 +164,66 @@ function quadrupede(ctx, Cr, opts) {
   ctx.junta('corpo', null, [0, (topY + bellyY) / 2]);
 
   // ---- cauda
-  const cx0 = -Lc * 0.5, cy0 = topY + D * 0.2;
+  // raiz: dentro da garupa (a base fica escondida sob o corpo, que é desenhado depois)
+  const raizPadrao = { peluda: [-Lc * 0.46, topY + D * 0.3], tufo: [-Lc * 0.47, topY + D * 0.28] };
+  const [cx0, cy0] = cus.caudaRaiz ? cus.caudaRaiz(api()) : (raizPadrao[f.cauda ?? 'peluda'] ?? [-Lc * 0.5, topY + D * 0.2]);
   ctx.junta('cauda', 'corpo', [cx0, cy0]);
   const c = Hc;
-  const caudas = {
-    peluda: `M${n(cx0 + c * 0.06)},${n(cy0 - c * 0.06)} C${n(cx0 - c * 0.3)},${n(cy0 - c * 0.04)} ${n(cx0 - c * 0.5)},${n(cy0 + c * 0.24)} ${n(cx0 - c * 0.56)},${n(cy0 + c * 0.5)} C${n(cx0 - c * 0.42)},${n(cy0 + c * 0.42)} ${n(cx0 - c * 0.22)},${n(cy0 + c * 0.2)} ${n(cx0 + c * 0.03)},${n(cy0 + c * 0.12)} Z`,
-    curta: ell(cx0 - c * 0.05, cy0 + c * 0.02, c * 0.08, c * 0.07),
-    branca: `M${n(cx0 + c * 0.02)},${n(cy0 - c * 0.01)} C${n(cx0 - c * 0.05)},${n(cy0 - c * 0.12)} ${n(cx0 - c * 0.13)},${n(cy0 - c * 0.11)} ${n(cx0 - c * 0.12)},${n(cy0 - c * 0.01)} C${n(cx0 - c * 0.1)},${n(cy0 + c * 0.05)} ${n(cx0 - c * 0.04)},${n(cy0 + c * 0.07)} ${n(cx0 + c * 0.02)},${n(cy0 + c * 0.04)} Z`,
-    longa: `M${n(cx0 + c * 0.02)},${n(cy0 - c * 0.03)} C${n(cx0 - c * 0.5)},${n(cy0 + c * 0.1)} ${n(cx0 - c * 0.6)},${n(cy0 + c * 0.6)} ${n(cx0 - c * 0.9)},${n(cy0 + c * 0.5)} C${n(cx0 - c * 1.0)},${n(cy0 + c * 0.44)} ${n(cx0 - c * 0.98)},${n(cy0 + c * 0.36)} ${n(cx0 - c * 0.9)},${n(cy0 + c * 0.38)} C${n(cx0 - c * 0.62)},${n(cy0 + c * 0.46)} ${n(cx0 - c * 0.5)},${n(cy0 + c * 0.06)} ${n(cx0 + c * 0.02)},${n(cy0 + c * 0.06)} Z`,
-    tufo: `M${n(cx0 + c * 0.02)},${n(cy0 - c * 0.02)} C${n(cx0 - c * 0.1)},${n(cy0 + c * 0.1)} ${n(cx0 - c * 0.12)},${n(cy0 + c * 0.24)} ${n(cx0 - c * 0.1)},${n(cy0 + c * 0.34)} L${n(cx0 - c * 0.16)},${n(cy0 + c * 0.44)} L${n(cx0 - c * 0.06)},${n(cy0 + c * 0.4)} L${n(cx0 - c * 0.02)},${n(cy0 + c * 0.46)} L${n(cx0 - c * 0.04)},${n(cy0 + c * 0.32)} C${n(cx0 - c * 0.04)},${n(cy0 + c * 0.2)} ${n(cx0 - c * 0.02)},${n(cy0 + c * 0.1)} ${n(cx0 + c * 0.04)},${n(cy0 + c * 0.03)} Z`,
-  };
   const corCauda = f.cauda === 'branca' ? (pal.cauda ?? '#f2ece0') : pel;
-  out.push(`<g id="${ctx.id('cauda')}" data-pivot="${n(cx0)},${n(cy0)}" transform="rotate(${n(ang.cauda)},${n(cx0)},${n(cy0)})">` + ctx.part('cauda-forma', caudas[f.cauda ?? 'peluda'], corCauda, SOMBRA(corCauda), { tex: 'cabelo' }) + '</g>');
+  const caudaPeluda = () => {
+    // cauda de canídeo: sai arqueada da garupa e cai em direção ao jarrete; fofa no meio, ponta afilada
+    const k = f.caudaEscala ?? 1, amp = c * 0.06 * (f.caudaPelo ?? 1);
+    const P = [[cx0 + c * 0.14, cy0 + c * 0.05], [cx0 - c * 0.16 * k, cy0 - c * 0.03], [cx0 - c * 0.36 * k, cy0 + c * 0.16 * k], [cx0 - c * 0.42 * k, cy0 + c * 0.6 * k]];
+    const larg = c * 0.075 * (f.caudaLargura ?? 1);
+    const F = fita(P, (t) => larg * (0.8 + 0.75 * Math.sin(Math.PI * Math.min(1, Math.pow(t, 0.7) * 0.92))) * (t > 0.78 ? 0.15 + 0.85 * (1 - t) / 0.22 : 1));
+    const R0 = rng(f.caudaSemente ?? 7);
+    const Nn = F.L.length - 1;
+    const Lf = franja(F.L, F, -1, Math.round(Nn * 0.28), Nn - 2, amp, 4, R0);
+    const Rf = franja(F.R, F, 1, Math.round(Nn * 0.5), Nn - 2, amp * 0.75, 4, R0);
+    const [tx, ty] = F.eixo[Nn], [dx, dy] = F.tan[Nn];
+    const ponta = [tx + dx * c * 0.05, ty + dy * c * 0.05];
+    const d = pl([...Lf, ponta, ...Rf.reverse()]) + ' Z';
+    // ponta escura recortada pela própria cauda (sem contorno próprio)
+    let inner = '';
+    const corPonta = pal.caudaPonta;
+    if (corPonta) {
+      const i0 = Math.round(Nn * 0.74), out = (pt, s, i) => [pt[0] + s * F.tan[i][1] * c * 0.2, pt[1] - s * F.tan[i][0] * c * 0.2];
+      const zona = [...F.L.slice(i0).map((p, j) => out(p, -1, i0 + j)), [ponta[0] + dx * c * 0.1, ponta[1] + dy * c * 0.1], ...F.R.slice(i0).map((p, j) => out(p, 1, i0 + j)).reverse()];
+      // borda irregular (franja da ponta)
+      const [ax, ay] = F.eixo[i0], [bx, by] = F.tan[i0], w0 = larg * 1.6;
+      const serra = [-1, -0.5, 0, 0.5, 1].map((s, j) => [ax - by * w0 * s + bx * c * (j % 2 ? -0.07 : 0), ay + bx * w0 * s + by * c * (j % 2 ? -0.07 : 0)]);
+      inner = ctx.flat(pl([...serra, ...zona]) + ' Z', corPonta);
+    }
+    return ctx.part('cauda-forma', d, corCauda, SOMBRA(corCauda), { tex: 'cabelo', inner });
+  };
+  const caudaTufo = () => {
+    // rabo fino de suíno: cai rente à garupa com leve dobra e termina num pincel de cerdas
+    const k = f.caudaEscala ?? 1, w = c * 0.026 * (f.caudaLargura ?? 1);
+    const P = [[cx0 + c * 0.08, cy0 + c * 0.02], [cx0 - c * 0.12 * k, cy0 - c * 0.03], [cx0 - c * 0.12 * k, cy0 + c * 0.14 * k], [cx0 - c * 0.15 * k, cy0 + c * 0.27 * k]];
+    const F = fita(P, (t) => w * (1.25 - 0.45 * t), 20);
+    const Nn = F.L.length - 1, [tx, ty] = F.eixo[Nn], [dx, dy] = F.tan[Nn];
+    // pincel em gota: alarga depois da ponta do rabo e fecha em 3 pontas de cerdas
+    const T = c * 0.17 * (f.caudaPelo ?? 1), W = w * 1.6, ux = dx, uy = dy, vx = -dy, vy = dx;
+    const P2 = (u, v) => [tx + ux * u + vx * v, ty + uy * u + vy * v];
+    const tufo = [[0.25, 1], [0.6, 0.9], [0.85, 0.5], [0.8, 0.28], [1.1, 0.02], [0.86, -0.18], [0.92, -0.38], [0.62, -0.88], [0.25, -1]].map(([u, v]) => P2(u * T, v * W));
+    const d = pl([...F.L, ...tufo, ...F.R.slice().reverse()]) + ' Z';
+    // cerdas escuras (cor da crina) recortadas pela silhueta
+    const corT = pal.juba ?? mix(corCauda, '#000', 0.3);
+    const zona = [[0.15, 2], [0.3, 0.6], [0.42, 0.75], [0.5, 0.05], [0.4, -0.5], [0.25, -2], [1.6, -2], [1.6, 2]].map(([u, v]) => P2(u * T, v * W));
+    const inner = ctx.flat(pl(zona) + ' Z', corT);
+    return ctx.part('cauda-forma', d, corCauda, SOMBRA(corCauda), { tex: 'cabelo', lw: ctx.lw * 0.85, inner });
+  };
+  const caudas = {
+    curta: () => ell(cx0 - c * 0.05, cy0 + c * 0.02, c * 0.08, c * 0.07),
+    branca: () => `M${n(cx0 + c * 0.02)},${n(cy0 - c * 0.01)} C${n(cx0 - c * 0.05)},${n(cy0 - c * 0.12)} ${n(cx0 - c * 0.13)},${n(cy0 - c * 0.11)} ${n(cx0 - c * 0.12)},${n(cy0 - c * 0.01)} C${n(cx0 - c * 0.1)},${n(cy0 + c * 0.05)} ${n(cx0 - c * 0.04)},${n(cy0 + c * 0.07)} ${n(cx0 + c * 0.02)},${n(cy0 + c * 0.04)} Z`,
+    longa: () => `M${n(cx0 + c * 0.02)},${n(cy0 - c * 0.03)} C${n(cx0 - c * 0.5)},${n(cy0 + c * 0.1)} ${n(cx0 - c * 0.6)},${n(cy0 + c * 0.6)} ${n(cx0 - c * 0.9)},${n(cy0 + c * 0.5)} C${n(cx0 - c * 1.0)},${n(cy0 + c * 0.44)} ${n(cx0 - c * 0.98)},${n(cy0 + c * 0.36)} ${n(cx0 - c * 0.9)},${n(cy0 + c * 0.38)} C${n(cx0 - c * 0.62)},${n(cy0 + c * 0.46)} ${n(cx0 - c * 0.5)},${n(cy0 + c * 0.06)} ${n(cx0 + c * 0.02)},${n(cy0 + c * 0.06)} Z`,
+  };
+  const tipoCauda = f.cauda ?? 'peluda';
+  const caudaForma = cus.cauda ? cus.cauda(api({ cx0, cy0, corCauda }))
+    : tipoCauda === 'peluda' ? caudaPeluda()
+    : tipoCauda === 'tufo' ? caudaTufo()
+    : ctx.part('cauda-forma', (caudas[tipoCauda] ?? caudas.curta)(), corCauda, SOMBRA(corCauda), { tex: 'cabelo' });
+  out.push(`<g id="${ctx.id('cauda')}" data-pivot="${n(cx0)},${n(cy0)}" transform="rotate(${n(ang.cauda)},${n(cx0)},${n(cy0)})">` + caudaForma + '</g>');
 
   // ---- patas
   const pata = (lado, frontal) => {
@@ -187,7 +272,6 @@ function quadrupede(ctx, Cr, opts) {
   let cab = `<g id="${ctx.id('pescoco')}" data-pivot="${n(nx)},${n(ny)}" transform="rotate(${n(ang.pescoco)},${n(nx)},${n(ny)})">`;
   const nw = Hc * ar.pescoco;
   cab += ctx.part('pescoco-forma', `M${n(Lc * 0.14)},${n(topY + D * 0.04 - corcova * 0.6)} C${n(Lc * 0.3)},${n(topY - corcova - nw * 0.1)} ${n(hx - hr * 1.3)},${n(hy - hr * 0.9)} ${n(hx - hr * 0.5)},${n(hy - hr * 0.6)} L${n(hx + hr * 0.1)},${n(hy + hr * 0.62)} C${n(hx - hr * 0.6)},${n(hy + hr * 1.2)} ${n(chest + Lc * 0.04)},${n(topY + D * 0.3)} ${n(chest - Lc * 0.02)},${n(topY + D * 0.7)} L${n(Lc * 0.2)},${n(topY + D * 0.5)} Z`, pel, pelS, { tex: 'cabelo' });
-  if (f.juba && tipo !== 'suino' && false) cab += ctx.part('juba-pescoco', `M${n(nx - nw * 0.7)},${n(ny + nw * 0.1)} L${n(nx - nw * 0.5)},${n(ny - nw * 0.5)} L${n(nx - nw * 0.2)},${n(ny - nw * 0.1)} L${n(nx)},${n(ny - nw * 0.8)} L${n(nx + nw * 0.25)},${n(ny - nw * 0.25)} L${n(hx - hr * 1.2)},${n(hy - hr * 0.9)} L${n(hx - hr * 0.6)},${n(hy - hr * 0.5)} L${n(nx + nw * 0.4)},${n(ny + nw * 0.6)} Z`, pal.juba ?? mix(pel, '#000000', 0.25), pelS, { tex: 'cabelo', lw: ctx.lw * 0.85 });
   ctx.junta('cabeca', 'pescoco', [hx, hy]);
   let H = `<g id="${ctx.id('cabeca')}" data-pivot="${n(hx)},${n(hy)}" transform="rotate(${n(ang.cabeca)},${n(hx)},${n(hy)})">`;
   if (cus.cabeca) H += cus.cabeca(api()); else {
@@ -251,7 +335,7 @@ function quadrupede(ctx, Cr, opts) {
   if (cus.final) out.push(cus.final(api()));
 
   const dy = (ang.raizDy ?? 0) * Hc;
-  const total = Hc + Math.max(0, -(hy - hr * (f.chifres ? 2.6 : 1.6)) - Hc);
+  const total = Hc + Math.max(0, -(hy - hr * (f.chifres ? 3.8 : 1.6)) - Hc);
   return {
     svg: `<g id="${ctx.id('raiz')}" data-pivot="0,0" transform="translate(0,${n(dy)}) rotate(${n(ang.raizRot ?? 0)},0,${n(-Hc / 2)})">${out.join('\n')}</g>`,
     anat: { total: Math.max(Hc * 1.2, total), h: hr * 2, ombrosW: Lc * 0.8, comprimento: Lc + hr * 2.4 },
@@ -289,10 +373,11 @@ function aracnideo(ctx, Cr, opts) {
   const cyBody = -H * 0.78 + corpoDy;
   const cefX = L * 0.2, abdX = -L * 0.32;
   const out = [];
-  const l1 = L * 0.8, l2 = L * 1.0, w = L * 0.075;
+  const l1 = L * 0.8, l2 = L * 1.0, w = L * (Cr.forma?.pernaW ?? 0.075);
   const pes = [1.3, 0.62, -0.5, -1.25]; // x dos pés (pares 1..4) em L
   const pata = (lado, i) => {
-    const ax = cefX + L * (0.12 - i * 0.07), ay = cyBody + L * 0.02;
+    // pares distribuídos ao longo do cefalotórax (frente → trás), levemente abaixo do centro
+    const ax = cefX + L * (0.2 - i * 0.13), ay = cyBody + L * 0.04;
     const [ddx, ddy] = alvos[i + 1] ?? [0, 0];
     const off = lado === near ? 0 : L * 0.12;
     const fx = L * (pes[i] + ddx) + off, fy = ddy * L;
@@ -305,7 +390,7 @@ function aracnideo(ctx, Cr, opts) {
     g += `<g transform="rotate(${n(s.r2)},${n(ax)},${n(ay + l1)})">` + ctx.part(`${nome}-tibia`, tpath(capsule(l2, w, w * 0.45), { dx: ax, dy: ay + l1 }), pernas, SOMBRA(pernas), { tex: 'cabelo', lw: ctx.lw * 0.85,
       inner: ctx.det >= 1 ? ctx.stroke(`M${n(ax - w * 0.6)},${n(ay + l1 + l2 * 0.3)} l${n(-w * 0.5)},${n(-w * 0.3)} M${n(ax - w * 0.5)},${n(ay + l1 + l2 * 0.55)} l${n(-w * 0.5)},${n(-w * 0.3)}`, ctx.iw * 0.6, SOMBRA(pernas)) : '' })
       + (pal.faixas ? ctx.stroke(`M${n(ax - w * 0.6)},${n(ay + l1 + l2 * 0.1)} L${n(ax + w * 0.6)},${n(ay + l1 + l2 * 0.1)}`, w * 0.35, pal.faixas) : '') + '</g>';
-    if (cus.pata) g += cus.pata(api({ nome, lado, i, ax, ay, kx: s.kx, ky: s.ky, fx, fy }));
+    if (cus.pata) g += cus.pata(api({ nome, lado, i, ax, ay, kx: s.kx, ky: s.ky, fx, fy, r1: s.r1, r2: s.r2 }));
     return g + '</g>';
   };
   let abdW = 0, abdH = 0, cw = 0, ch = 0, qx = 0, qy = 0;

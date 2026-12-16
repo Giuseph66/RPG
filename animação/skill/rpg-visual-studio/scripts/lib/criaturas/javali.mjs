@@ -9,6 +9,9 @@ const yTopo = (g, x) => {
 };
 
 export default {
+  // raiz do rabo no topo da garupa (a garupa do javali é mais baixa que a do molde)
+  caudaRaiz({ geo: g }) { return [-0.47 * g.Lc, g.topY + 0.28 * g.Hc]; },
+
   corpo({ geo: g, u: { n } }) {
     const { Lc, Hc, D, topY, bellyY } = g;
     const p = (a, b) => `${n(a)},${n(b)}`;

@@ -49,13 +49,7 @@ export default {
     g += `<g transform="rotate(${n(ang.pescoco)},${n(nx)},${n(ny)})">`
       + ctx.part('lobo-gola', r, ruffC, mix(ruffC, '#1e1830', 0.2), { lw: ctx.lw * 0.8, noRim: true }) + '</g>';
 
-    // ---- cauda: ponta escura e franja (gira junto com a cauda)
-    const cx0 = -Lc * 0.5, cy0 = Hc * -1 + D * 0.2, c = Hc;
-    const tip = mix(pel, '#2a2a2e', 0.55);
-    const tx = cx0 - c * 0.56, ty = cy0 + c * 0.5;
-    g += `<g transform="rotate(${n(ang.cauda)},${n(cx0)},${n(cy0)})">`
-      + ctx.part('lobo-cauda-ponta', `M${n(tx + c * 0.1)},${n(ty - c * 0.16)} C${n(tx - c * 0.02)},${n(ty - c * 0.12)} ${n(tx - c * 0.08)},${n(ty - c * 0.02)} ${n(tx - c * 0.1)},${n(ty + c * 0.08)} L${n(tx - c * 0.03)},${n(ty + c * 0.02)} L${n(tx - c * 0.03)},${n(ty + c * 0.1)} L${n(tx + c * 0.03)},${n(ty + c * 0.03)} L${n(tx + c * 0.06)},${n(ty + c * 0.08)} L${n(tx + c * 0.09)},${n(ty - c * 0.02)} L${n(tx + c * 0.14)},${n(ty - c * 0.04)} Z`, tip, mix(tip, '#000', 0.2), { lw: ctx.lw * 0.8, noRim: true })
-      + '</g>';
+    // ponta escura da cauda: agora no motor (paleta.caudaPonta), recortada pela própria cauda
     return g;
   },
 

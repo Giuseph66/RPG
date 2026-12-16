@@ -10,14 +10,14 @@
         "cotoveloR": 6,
         "ombroL": -14,
         "cotoveloL": 4,
-        "quadrilR": 14,
-        "jarreteR": 34,
-        "quadrilL": 6,
-        "jarreteL": 32,
-        "raizDy": 0.06,
+        "quadrilR": 26,
+        "jarreteR": -42,
+        "quadrilL": 20,
+        "jarreteL": -40,
+        "raizDy": 0.1,
         "raizRot": 3,
-        "pescoco": 14,
-        "cabeca": -6,
+        "pescoco": 18,
+        "cabeca": -4,
         "cauda": -16
       }
     }

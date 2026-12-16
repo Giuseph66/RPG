@@ -14,3 +14,10 @@ Quadrúpede (`geo`: Hc, Lc, D, topY, bellyY, legTop, legW, shX, hipX, corcova, n
 
 Aracnídeo (`geo`: L, H, cyBody, cefX, abdX, abdW, abdH, cw, ch, qx, qy, w, l1, l2):
 - `abdomen(api)`, `cefalotorax(api)` → substituem as peças; `pata(api)` → extra por pata (nome, lado, i, ax, ay, kx, ky, fx, fy); `final(api)`
+
+## Cauda (quadrúpede)
+- `caudaRaiz(api) -> [x, y]`: ponto de encaixe (pivô) da cauda; use quando o `corpo` customizado muda a garupa. Padrão: dentro da garupa.
+- `cauda(api)`: substitui a forma inteira (recebe `cx0`, `cy0`, `corCauda`).
+- Tipos prontos: `peluda` (canídeo, fita com franja), `tufo` (suíno, rabo fino + pincel), `curta`, `branca`, `longa`.
+- Ajustes em `forma`: `caudaEscala` (comprimento), `caudaLargura`, `caudaPelo` (tamanho dos tufos), `caudaSemente`. Em `paleta`: `caudaPonta` (ponta escura recortada).
+- `u.fita(P, w, N)`: fita afunilada ao longo de uma cúbica `P` (4 pontos) com meia-largura `w(t)`; retorna `{ L, R, eixo, tan }`.

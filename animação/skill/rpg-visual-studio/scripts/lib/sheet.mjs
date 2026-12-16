@@ -13,7 +13,7 @@ export function camera(A, tipo) {
   const h = A.h, T = A.total;
   if (tipo === 'retrato') return { x: -0.95 * h, y: A.chinY - 1.28 * h, w: 1.9 * h, h: 1.9 * h };
   if (tipo === 'horizontal') return { x: -T * 0.58, y: -T * 0.42, w: T * 1.3, h: T * 0.5 };
-  if (tipo === 'criatura') return { x: -(A.comprimento ?? T) * 0.85, y: -T * 1.02, w: (A.comprimento ?? T) * 1.75, h: T * 1.12 };
+  if (tipo === 'criatura') return { x: -(A.comprimento ?? T) * 1.05, y: -T * 1.06, w: (A.comprimento ?? T) * 2.1, h: T * 1.16 };
   return { x: -T * 0.55, y: -T * 1.14, w: T * 1.1, h: T * 1.2 };
 }
 

@@ -10,8 +10,8 @@
       "nome": "pata-4-L",
       "pai": "aranha-lado-dir-corpo",
       "pivo": [
-        27.15,
-        -78.5
+        2.47,
+        -73.56
       ],
       "ordem": 0
     },
@@ -20,8 +20,8 @@
       "nome": "pata-3-L",
       "pai": "aranha-lado-dir-corpo",
       "pivo": [
-        44.43,
-        -78.5
+        34.56,
+        -73.56
       ],
       "ordem": 1
     },
@@ -30,8 +30,8 @@
       "nome": "pata-2-L",
       "pai": "aranha-lado-dir-corpo",
       "pivo": [
-        61.71,
-        -78.5
+        66.65,
+        -73.56
       ],
       "ordem": 2
     },
@@ -40,8 +40,8 @@
       "nome": "pata-1-L",
       "pai": "aranha-lado-dir-corpo",
       "pivo": [
-        78.99,
-        -78.5
+        98.74,
+        -73.56
       ],
       "ordem": 3
     },
@@ -70,8 +70,8 @@
       "nome": "pata-4-R",
       "pai": "aranha-lado-dir-corpo",
       "pivo": [
-        27.15,
-        -78.5
+        2.47,
+        -73.56
       ],
       "ordem": 6
     },
@@ -80,8 +80,8 @@
       "nome": "pata-3-R",
       "pai": "aranha-lado-dir-corpo",
       "pivo": [
-        44.43,
-        -78.5
+        34.56,
+        -73.56
       ],
       "ordem": 7
     },
@@ -90,8 +90,8 @@
       "nome": "pata-2-R",
       "pai": "aranha-lado-dir-corpo",
       "pivo": [
-        61.71,
-        -78.5
+        66.65,
+        -73.56
       ],
       "ordem": 8
     },
@@ -100,8 +100,8 @@
       "nome": "pata-1-R",
       "pai": "aranha-lado-dir-corpo",
       "pivo": [
-        78.99,
-        -78.5
+        98.74,
+        -73.56
       ],
       "ordem": 9
     }

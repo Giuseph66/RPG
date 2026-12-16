@@ -31,7 +31,8 @@
     "pelagem": "#8a8f96",
     "ventre": "#d6d8da",
     "focinho": "#c9ccce",
-    "olhos": "#d9a23a"
+    "olhos": "#d9a23a",
+    "caudaPonta": "#3c3e44"
   },
   "regras": {
     "fonte": "Compêndio rpg.neurelix.com.br (Manual dos Monstros, apêndice A)",

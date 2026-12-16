@@ -87,3 +87,11 @@ node personagens/gerar-personagens.mjs bromm,iris  # só alguns
 - Cenários da campanha: taverna, masmorra e floresta já existem como base; criar os locais reais das sessões.
 - Composições por sessão em 1080×1920, com luz compartilhada (dia, crepúsculo, noite, tocha, mágica).
 - Roteiro e sessões: só quando o usuário liberar a fase narrativa.
+
+## 8. Bestiário (2026-12-16)
+- Criaturas pedidas: aranha, aranha gigante, lobo, lobo atroz, alce, veado e urso negro. Acrescentadas como proposta: urso marrom, pantera e javali (Formas Selvagens prováveis do Bromm e encontros de floresta).
+- Regras visuais vêm do compêndio do app (`docs/fontes/complementos-2026-11/05-manual-dos-monstros-apendice-a.txt`): tamanho, deslocamento e traços.
+- Dados em `criaturas/<id>/v1.0.0/criatura.json`; gerador `criaturas/gerar-criaturas.mjs [id]`; ajustes por criatura em `skill/rpg-visual-studio/scripts/lib/criaturas/<id>.mjs` (ganchos em `LEIA-ME.md`).
+- Feitas por 10 subagentes em paralelo (um por criatura), com revisão e correções do motor no fim: jarrete das patas traseiras estava invertido, faltava gancho de cauda, as patas da aranha nasciam todas no mesmo ponto, e o enquadramento cortava galhadas.
+- Pendências: galhada do alce exagerada (parece leque); patas ainda são cápsulas retas, sem gancho para trocar o formato; a flor lilás no pescoço do urso marrom (referência ao Bromm) precisa de validação; só há vistas laterais.
+- Caudas refeitas (pedido do usuário: rabos dos lobos e do javali estavam desconexos). Causa: a raiz ficava acima do dorso, com corte reto aparecendo, e no javali flutuava longe da garupa. Agora a cauda é uma fita afunilada (`fita()` no motor) com a raiz enterrada sob a garupa. Lobos: franja de tufos e ponta escura recortada dentro da própria cauda (`paleta.caudaPonta`); o atroz tem cauda maior e mais eriçada (`forma.caudaEscala`, `caudaPelo`, `caudaLargura`). Javali: rabo curto e fino com pincel de cerdas na cor da crina e raiz própria (gancho `caudaRaiz`).
