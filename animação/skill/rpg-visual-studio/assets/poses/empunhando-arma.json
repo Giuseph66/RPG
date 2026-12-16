@@ -1,0 +1,43 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "empunhando-arma",
+  "nome": "Empunhando uma arma",
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "tronco": -6,
+        "quadrilR": -22,
+        "joelhoR": 16,
+        "quadrilL": 18,
+        "joelhoL": 12,
+        "ombroR": -48,
+        "cotoveloR": -40,
+        "ombroL": -30,
+        "cotoveloL": -60
+      },
+      "raiz": {
+        "dyPerna": 0.04
+      },
+      "itens": {
+        "mao-R": {
+          "angulo": 40,
+          "mundo": true
+        }
+      }
+    },
+    "frente": {
+      "angulos": {
+        "ombroR": 22,
+        "cotoveloR": -96,
+        "quadrilR": 6,
+        "quadrilL": -6
+      },
+      "itens": {
+        "mao-R": {
+          "angulo": -25,
+          "mundo": true
+        }
+      }
+    }
+  }
+}

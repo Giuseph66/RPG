@@ -1,0 +1,16 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "conversando",
+  "nome": "Conversando",
+  "vistas": {
+    "frente": {
+      "angulos": {
+        "cabeca": 4,
+        "ombroR": 14,
+        "cotoveloR": -10,
+        "ombroL": -24,
+        "cotoveloL": -72
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "adaga-amom",
+  "nome": "Adaga de Amom",
+  "categoria": "adaga",
+  "material": "aço",
+  "dimensoes": {
+    "comprimentoCm": 34
+  },
+  "paleta": {
+    "base": "#9aa3a8",
+    "cabo": "#2a2420",
+    "guarda": "#5f6469"
+  },
+  "encaixe": {
+    "tipos": [
+      "cinto-R",
+      "cinto-L"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo"
+}

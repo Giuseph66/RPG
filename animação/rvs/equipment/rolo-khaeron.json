@@ -1,0 +1,28 @@
+{
+  "id": "rolo-khaeron",
+  "nome": "Rolo de dormir de Khaeron",
+  "categoria": "rolo",
+  "material": "tecido",
+  "dimensoes": {
+    "alturaCm": 48,
+    "diametroCm": 20
+  },
+  "paleta": {
+    "base": "#4e4238",
+    "tira": "#2a2224"
+  },
+  "encaixe": {
+    "tipos": [
+      "costas"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo"
+}

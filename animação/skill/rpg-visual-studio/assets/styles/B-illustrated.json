@@ -1,0 +1,5 @@
+{ "id": "B-illustrated", "nome": "B — Illustrated Fantasy Cartoon", "status": "proposta",
+  "geometria": "suave", "contorno": { "largura": 3.6, "cor": "#2b211c", "interna": 0.55 },
+  "detalhe": 2, "texturas": true,
+  "luz": { "offset": [6, 5], "tintSombra": null, "forcaTint": 0, "recorte": false },
+  "cenario": { "detalhe": 2, "luz": "dia" } }

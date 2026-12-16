@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "sentado",
+  "nome": "Sentado",
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "tronco": 4,
+        "quadrilR": -88,
+        "joelhoR": 88,
+        "quadrilL": -84,
+        "joelhoL": 84,
+        "ombroR": -28,
+        "cotoveloR": -44,
+        "ombroL": -24,
+        "cotoveloL": -50
+      },
+      "raiz": {
+        "dyCoxa": 1
+      }
+    }
+  }
+}

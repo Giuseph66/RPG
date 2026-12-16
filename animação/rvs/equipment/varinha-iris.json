@@ -1,0 +1,28 @@
+{
+  "id": "varinha-iris",
+  "nome": "Varinha de Iris",
+  "categoria": "varinha",
+  "material": "madeira e cristal",
+  "dimensoes": {
+    "comprimentoCm": 34
+  },
+  "paleta": {
+    "base": "#4a3428",
+    "cristal": "#9a5ac8"
+  },
+  "encaixe": {
+    "tipos": [
+      "mao-R",
+      "mao-L"
+    ]
+  },
+  "orientacao": {
+    "angulo": -8,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo"
+}

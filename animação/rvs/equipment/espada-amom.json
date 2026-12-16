@@ -1,0 +1,29 @@
+{
+  "id": "espada-amom",
+  "nome": "Espada curta de Amom",
+  "categoria": "espada",
+  "material": "aço",
+  "dimensoes": {
+    "comprimentoCm": 78
+  },
+  "paleta": {
+    "base": "#9aa3a8",
+    "cabo": "#2a2420",
+    "guarda": "#5f6469"
+  },
+  "encaixe": {
+    "tipos": [
+      "cinto-L",
+      "mao-R"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo"
+}

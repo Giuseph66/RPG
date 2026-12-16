@@ -1,0 +1,29 @@
+{
+  "id": "bolsa-aerendir",
+  "nome": "Bolsa de Aerendir",
+  "categoria": "bolsa",
+  "material": "couro",
+  "dimensoes": {
+    "larguraCm": 11,
+    "alturaCm": 12
+  },
+  "paleta": {
+    "base": "#3e2c20",
+    "detalhe": "#8d7a5a"
+  },
+  "encaixe": {
+    "tipos": [
+      "cinto-R",
+      "cinto-L"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo"
+}

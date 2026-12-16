@@ -1,0 +1,17 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "carregando",
+  "nome": "Carregando equipamento",
+  "requer": "item volumoso em mao-L ou costas",
+  "vistas": {
+    "frente": {
+      "angulos": {
+        "tronco": 2,
+        "ombroL": -14,
+        "cotoveloL": 150,
+        "ombroR": 14,
+        "cotoveloR": -10
+      }
+    }
+  }
+}

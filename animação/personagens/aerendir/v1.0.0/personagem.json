@@ -1,0 +1,127 @@
+{
+  "$schema": "../../../skill/rpg-visual-studio/schemas/character.schema.json",
+  "tipo": "humanoide",
+  "versao": "1.0.0",
+  "aprovacao": "rascunho",
+  "armadura": [],
+  "adornos": [],
+  "acessorios": [],
+  "id": "aerendir",
+  "nome": "Aerendir",
+  "especie": "elfo",
+  "classe": "patrulheiro",
+  "idadeAparente": "adulto",
+  "alturaCm": 179,
+  "corpo": {
+    "tipo": "esguio"
+  },
+  "paleta": {
+    "pele": "#e3c6aa",
+    "olhos": "#1c1512"
+  },
+  "rosto": {
+    "orelhas": "pontuda",
+    "nariz": "pequeno",
+    "sobrancelhaEspessura": 0.05
+  },
+  "cabelo": {
+    "estilo": "liso-longo",
+    "cor": "#c9ccce"
+  },
+  "barba": {
+    "estilo": "nenhuma"
+  },
+  "roupa": {
+    "tunica": {
+      "cor": "#4a3c33",
+      "comprimento": "coxa",
+      "barra": "rasgada",
+      "manga": "longa",
+      "mangaCor": "#3e3631"
+    },
+    "calca": {
+      "cor": "#352f2c"
+    },
+    "botas": {
+      "cor": "#3b2c22",
+      "altura": "canela"
+    },
+    "capa": {
+      "cor": "#3d3936",
+      "comprimento": "tornozelo",
+      "capuz": "levantado",
+      "barra": "rasgada"
+    },
+    "cinto": {
+      "cor": "#2e2219",
+      "fivela": "#8d7a5a"
+    },
+    "bandoleira": {
+      "cor": "#2e2219"
+    },
+    "bracadeiras": {
+      "cor": "#3a2d24"
+    },
+    "luvas": {
+      "cor": "#2c2622"
+    }
+  },
+  "equipamento": [
+    {
+      "item": "arco-aerendir",
+      "encaixe": "mao-L"
+    },
+    {
+      "item": "aljava-aerendir",
+      "encaixe": "costas"
+    },
+    {
+      "item": "bolsa-aerendir",
+      "encaixe": "cinto-R"
+    },
+    {
+      "item": "bolsa-aerendir",
+      "encaixe": "cinto-L"
+    }
+  ],
+  "permanentes": [
+    "elfo",
+    "1,79 m",
+    "capuz levantado",
+    "capa longa carvão de barra rasgada",
+    "cabelo claro longo",
+    "arco longo",
+    "aljava nas costas"
+  ],
+  "modificaveis": [
+    "capuz (pode baixar)",
+    "expressão",
+    "pose"
+  ],
+  "desconhecidas": [
+    "cor dos olhos"
+  ],
+  "fontes": {
+    "especie": "confirmado",
+    "classe": "confirmado",
+    "alturaCm": "confirmado",
+    "cabelo.cor": "referencia",
+    "roupa.capa": "referencia",
+    "roupa.tunica": "referencia",
+    "roupa.botas": "referencia",
+    "roupa.bandoleira": "referencia",
+    "equipamento": "referencia",
+    "paleta.olhos": "proposta",
+    "roupa.calca.cor": "proposta"
+  },
+  "referencias": [
+    "referencias/Aerendir.jpeg"
+  ],
+  "historico": [
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-16",
+      "mudanca": "Primeira conversão das referências para o estilo cartoon (proposta B provisória)."
+    }
+  ]
+}

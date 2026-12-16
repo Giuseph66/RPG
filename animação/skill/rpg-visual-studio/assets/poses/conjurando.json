@@ -1,0 +1,45 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "conjurando",
+  "nome": "Conjurando magia",
+  "magia": true,
+  "vistas": {
+    "frente": {
+      "angulos": {
+        "cabeca": -4,
+        "quadrilR": 8,
+        "quadrilL": -8,
+        "ombroR": 138,
+        "cotoveloR": 28,
+        "ombroL": -72,
+        "cotoveloL": -28
+      },
+      "itens": {
+        "mao-R": {
+          "angulo": -12,
+          "mundo": true
+        }
+      },
+      "magia": "mao-L"
+    },
+    "lado": {
+      "angulos": {
+        "tronco": -4,
+        "ombroR": -150,
+        "cotoveloR": -24,
+        "ombroL": -82,
+        "cotoveloL": -18,
+        "quadrilR": -14,
+        "joelhoR": 8,
+        "quadrilL": 10
+      },
+      "itens": {
+        "mao-R": {
+          "angulo": 10,
+          "mundo": true
+        }
+      },
+      "magia": "mao-L"
+    }
+  }
+}

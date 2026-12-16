@@ -1,0 +1,29 @@
+{
+  "id": "bolsa-ceelyn",
+  "nome": "Bolsa de Ceelyn",
+  "categoria": "bolsa",
+  "material": "couro",
+  "dimensoes": {
+    "larguraCm": 13,
+    "alturaCm": 13
+  },
+  "paleta": {
+    "base": "#7a5232",
+    "detalhe": "#c9a24a"
+  },
+  "encaixe": {
+    "tipos": [
+      "cinto-R",
+      "cinto-L"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo"
+}

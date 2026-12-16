@@ -1,0 +1,236 @@
+{
+  "$schema": "../../schemas/expression.schema.json",
+  "versao": "1.0.0",
+  "expressoes": {
+    "neutra": {
+      "nome": "Neutralidade"
+    },
+    "alegria": {
+      "nome": "Alegria",
+      "olhos": "aberto",
+      "sobrancelhas": {
+        "altura": 0.5,
+        "interna": 0.2
+      },
+      "boca": {
+        "forma": "sorriso-aberto",
+        "abertura": 0.6
+      },
+      "cabeca": {
+        "inclinacao": 3
+      }
+    },
+    "tristeza": {
+      "nome": "Tristeza",
+      "olhar": [
+        0,
+        0.6
+      ],
+      "sobrancelhas": {
+        "interna": 1,
+        "altura": 0
+      },
+      "boca": {
+        "forma": "triste"
+      },
+      "cabeca": {
+        "inclinacao": 5
+      }
+    },
+    "raiva": {
+      "nome": "Raiva",
+      "olhos": "aberto",
+      "sobrancelhas": {
+        "interna": -1.1,
+        "altura": -0.3
+      },
+      "boca": {
+        "forma": "dentes"
+      },
+      "cabeca": {
+        "inclinacao": -2
+      }
+    },
+    "medo": {
+      "nome": "Medo",
+      "olhos": "arregalado",
+      "sobrancelhas": {
+        "interna": 1,
+        "altura": 0.9
+      },
+      "boca": {
+        "forma": "aberta",
+        "abertura": 0.35
+      },
+      "extras": [
+        "suor"
+      ],
+      "cabeca": {
+        "inclinacao": -4
+      }
+    },
+    "surpresa": {
+      "nome": "Surpresa",
+      "olhos": "arregalado",
+      "sobrancelhas": {
+        "altura": 1.1,
+        "interna": 0.2
+      },
+      "boca": {
+        "forma": "o",
+        "abertura": 0.7
+      }
+    },
+    "confusao": {
+      "nome": "Confusão",
+      "olhar": [
+        0.6,
+        -0.3
+      ],
+      "sobrancelhas": {
+        "assimetria": 0.9,
+        "interna": 0.3
+      },
+      "boca": {
+        "forma": "ondulada"
+      },
+      "cabeca": {
+        "inclinacao": 8
+      }
+    },
+    "desconfianca": {
+      "nome": "Desconfiança",
+      "olhos": "semicerrado",
+      "olhar": [
+        -0.7,
+        0
+      ],
+      "sobrancelhas": {
+        "interna": -0.5,
+        "assimetria": -0.5
+      },
+      "boca": {
+        "forma": "torta"
+      },
+      "cabeca": {
+        "inclinacao": -4
+      }
+    },
+    "determinacao": {
+      "nome": "Determinação",
+      "sobrancelhas": {
+        "interna": -0.7,
+        "altura": -0.15
+      },
+      "boca": {
+        "forma": "reta-tensa"
+      },
+      "cabeca": {
+        "inclinacao": -2
+      }
+    },
+    "cansaco": {
+      "nome": "Cansaço",
+      "olhos": "cansado",
+      "sobrancelhas": {
+        "interna": 0.35,
+        "altura": -0.35
+      },
+      "boca": {
+        "forma": "neutra"
+      },
+      "cabeca": {
+        "inclinacao": 6
+      }
+    },
+    "dor": {
+      "nome": "Dor",
+      "olhos": "apertado",
+      "sobrancelhas": {
+        "interna": 1.1,
+        "altura": 0.1
+      },
+      "boca": {
+        "forma": "dentes"
+      },
+      "extras": [
+        "suor"
+      ],
+      "cabeca": {
+        "inclinacao": 6
+      }
+    },
+    "preocupacao": {
+      "nome": "Preocupação",
+      "olhar": [
+        -0.5,
+        0.2
+      ],
+      "sobrancelhas": {
+        "interna": 0.9,
+        "altura": 0.2
+      },
+      "boca": {
+        "forma": "ondulada"
+      }
+    },
+    "vergonha": {
+      "nome": "Vergonha",
+      "olhar": [
+        -0.6,
+        0.7
+      ],
+      "sobrancelhas": {
+        "interna": 0.6
+      },
+      "boca": {
+        "forma": "ondulada"
+      },
+      "extras": [
+        "rubor"
+      ],
+      "cabeca": {
+        "inclinacao": -7
+      }
+    },
+    "desespero": {
+      "nome": "Desespero",
+      "olhos": "arregalado",
+      "sobrancelhas": {
+        "interna": 1.3,
+        "altura": 0.6
+      },
+      "boca": {
+        "forma": "aberta",
+        "abertura": 0.9
+      },
+      "extras": [
+        "lagrima"
+      ],
+      "cabeca": {
+        "inclinacao": 4
+      }
+    },
+    "concentracao": {
+      "nome": "Concentração",
+      "olhos": "semicerrado",
+      "sobrancelhas": {
+        "interna": -0.4,
+        "altura": -0.2
+      },
+      "boca": {
+        "forma": "reta-tensa"
+      },
+      "extras": [
+        "rugas-testa"
+      ]
+    },
+    "olhos-fechados": {
+      "nome": "Olhos fechados",
+      "olhos": "fechado",
+      "boca": {
+        "forma": "neutra"
+      }
+    }
+  }
+}

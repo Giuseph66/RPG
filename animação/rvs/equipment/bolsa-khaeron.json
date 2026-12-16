@@ -1,0 +1,29 @@
+{
+  "id": "bolsa-khaeron",
+  "nome": "Bolsa de Khaeron",
+  "categoria": "bolsa",
+  "material": "couro",
+  "dimensoes": {
+    "larguraCm": 11,
+    "alturaCm": 13
+  },
+  "paleta": {
+    "base": "#2e2628",
+    "detalhe": "#9aa3a8"
+  },
+  "encaixe": {
+    "tipos": [
+      "cinto-R",
+      "cinto-L"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo"
+}

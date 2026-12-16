@@ -1,0 +1,5 @@
+{ "id": "A-simple-cutout", "nome": "A — Simple Cutout Fantasy", "status": "proposta",
+  "geometria": "primitiva", "contorno": { "largura": 4.2, "cor": "#2b211c", "interna": 0.55 },
+  "detalhe": 0, "texturas": false,
+  "luz": { "offset": [5, 4], "tintSombra": null, "forcaTint": 0, "recorte": false },
+  "cenario": { "detalhe": 1, "luz": "dia" } }

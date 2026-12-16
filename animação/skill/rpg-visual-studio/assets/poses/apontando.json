@@ -1,0 +1,24 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "apontando",
+  "nome": "Apontando",
+  "vistas": {
+    "frente": {
+      "angulos": {
+        "ombroL": -86,
+        "cotoveloL": -2,
+        "ombroR": 14,
+        "cotoveloR": -10,
+        "cabeca": -3
+      }
+    },
+    "lado": {
+      "angulos": {
+        "ombroL": -88,
+        "cotoveloL": 0,
+        "ombroR": -22,
+        "cotoveloR": -34
+      }
+    }
+  }
+}

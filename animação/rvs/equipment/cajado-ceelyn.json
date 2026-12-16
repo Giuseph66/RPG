@@ -1,0 +1,31 @@
+{
+  "id": "cajado-ceelyn",
+  "nome": "Cajado lunar de Ceelyn",
+  "categoria": "cajado",
+  "material": "madeira e ouro",
+  "dimensoes": {
+    "comprimentoCm": 178
+  },
+  "paleta": {
+    "base": "#2e3550",
+    "sombra": "#1e2338",
+    "espiral": "#c9a24a",
+    "topo": "lua",
+    "gema": "#3a66d0"
+  },
+  "encaixe": {
+    "tipos": [
+      "mao-R",
+      "mao-L"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo"
+}

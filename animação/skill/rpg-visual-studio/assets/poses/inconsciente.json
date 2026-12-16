@@ -1,0 +1,30 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "inconsciente",
+  "nome": "Inconsciente",
+  "horizontal": true,
+  "expressao": "olhos-fechados",
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "cabeca": 14,
+        "ombroR": 12,
+        "cotoveloR": 4,
+        "ombroL": -4,
+        "cotoveloL": -18,
+        "quadrilR": -4,
+        "joelhoR": 14,
+        "quadrilL": 4,
+        "joelhoL": 4
+      },
+      "raiz": {
+        "rot": 90,
+        "dyPerna": 1,
+        "dy": -0.32
+      },
+      "ocultarItens": [
+        "mao-R"
+      ]
+    }
+  }
+}

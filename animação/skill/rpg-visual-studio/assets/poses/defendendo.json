@@ -1,0 +1,30 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "defendendo",
+  "nome": "Defendendo-se",
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "tronco": -8,
+        "quadrilR": -26,
+        "joelhoR": 32,
+        "tornozeloR": -6,
+        "quadrilL": 16,
+        "joelhoL": 24,
+        "ombroR": -72,
+        "cotoveloR": -62,
+        "ombroL": -58,
+        "cotoveloL": -74
+      },
+      "raiz": {
+        "dyPerna": 0.06
+      },
+      "itens": {
+        "mao-R": {
+          "angulo": 75,
+          "mundo": true
+        }
+      }
+    }
+  }
+}

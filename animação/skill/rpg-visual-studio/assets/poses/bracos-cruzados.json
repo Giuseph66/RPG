@@ -1,0 +1,19 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "bracos-cruzados",
+  "nome": "Braços cruzados",
+  "vistas": {
+    "frente": {
+      "angulos": {
+        "ombroR": 6,
+        "cotoveloR": -112,
+        "ombroL": -6,
+        "cotoveloL": 112
+      },
+      "ocultarItens": [
+        "mao-R",
+        "mao-L"
+      ]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "descansando",
+  "nome": "Descansando",
+  "vistas": {
+    "frente": {
+      "angulos": {
+        "tronco": 3,
+        "cabeca": 5,
+        "quadrilR": 3,
+        "quadrilL": -6,
+        "joelhoL": 6,
+        "ombroR": 16,
+        "cotoveloR": -30,
+        "ombroL": -35,
+        "cotoveloL": 82
+      }
+    }
+  }
+}

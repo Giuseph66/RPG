@@ -1,0 +1,5 @@
+{ "id": "C-atmospheric", "nome": "C — Atmospheric Fantasy Cartoon", "status": "proposta",
+  "geometria": "suave", "contorno": { "largura": 3.6, "cor": "#2b211c", "interna": 0.55 },
+  "detalhe": 1, "texturas": false,
+  "luz": { "offset": [10, 8], "tintSombra": "#2f3157", "forcaTint": 0.32, "recorte": true, "corRecorte": "#ffcf8a", "opacidadeRecorte": 0.7 },
+  "cenario": { "detalhe": 1, "luz": "crepusculo" } }

@@ -1,0 +1,26 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "deitado",
+  "nome": "Deitado",
+  "horizontal": true,
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "ombroR": -8,
+        "cotoveloR": -6,
+        "ombroL": 6,
+        "cotoveloL": -10,
+        "quadrilL": -6,
+        "joelhoL": 10
+      },
+      "raiz": {
+        "rot": 90,
+        "dyPerna": 1,
+        "dy": -0.32
+      },
+      "ocultarItens": [
+        "mao-R"
+      ]
+    }
+  }
+}

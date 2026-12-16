@@ -1,0 +1,29 @@
+{
+  "id": "escudo-bromm",
+  "nome": "Escudo redondo de Bromm",
+  "categoria": "escudo",
+  "material": "madeira",
+  "dimensoes": {
+    "diametroCm": 62
+  },
+  "paleta": {
+    "base": "#7a5634",
+    "aro": "#8d969c",
+    "material": "madeira"
+  },
+  "encaixe": {
+    "tipos": [
+      "costas",
+      "antebraco-L"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo"
+}

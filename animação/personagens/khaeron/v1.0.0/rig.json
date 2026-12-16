@@ -1,0 +1,161 @@
+{
+  "personagem": "khaeron",
+  "versao": "1.0.0",
+  "vista": "frente",
+  "estilo": "B-illustrated",
+  "unidade": "px do personagem (pés em y=0)",
+  "alturaPx": 488,
+  "cabecaPx": 98,
+  "juntas": [
+    {
+      "id": "khaeron-frente-raiz",
+      "nome": "raiz",
+      "pai": null,
+      "pivo": [
+        0,
+        -209.94
+      ],
+      "ordem": 0
+    },
+    {
+      "id": "khaeron-frente-tronco",
+      "nome": "tronco",
+      "pai": "khaeron-frente-raiz",
+      "pivo": [
+        0,
+        -209.94
+      ],
+      "ordem": 1
+    },
+    {
+      "id": "khaeron-frente-coxa-R",
+      "nome": "coxa-R",
+      "pai": "khaeron-frente-raiz",
+      "pivo": [
+        -20.53,
+        -209.94
+      ],
+      "ordem": 2
+    },
+    {
+      "id": "khaeron-frente-canela-R",
+      "nome": "canela-R",
+      "pai": "khaeron-frente-coxa-R",
+      "pivo": [
+        -20.53,
+        -104.97
+      ],
+      "ordem": 3
+    },
+    {
+      "id": "khaeron-frente-pe-R",
+      "nome": "pe-R",
+      "pai": "khaeron-frente-canela-R",
+      "pivo": [
+        -20.53,
+        -16.8
+      ],
+      "ordem": 4
+    },
+    {
+      "id": "khaeron-frente-coxa-L",
+      "nome": "coxa-L",
+      "pai": "khaeron-frente-raiz",
+      "pivo": [
+        20.53,
+        -209.94
+      ],
+      "ordem": 5
+    },
+    {
+      "id": "khaeron-frente-canela-L",
+      "nome": "canela-L",
+      "pai": "khaeron-frente-coxa-L",
+      "pivo": [
+        20.53,
+        -104.97
+      ],
+      "ordem": 6
+    },
+    {
+      "id": "khaeron-frente-pe-L",
+      "nome": "pe-L",
+      "pai": "khaeron-frente-canela-L",
+      "pivo": [
+        20.53,
+        -16.8
+      ],
+      "ordem": 7
+    },
+    {
+      "id": "khaeron-frente-braco-R",
+      "nome": "braco-R",
+      "pai": "khaeron-frente-tronco",
+      "pivo": [
+        -44.13,
+        -354.45
+      ],
+      "ordem": 8
+    },
+    {
+      "id": "khaeron-frente-antebraco-R",
+      "nome": "antebraco-R",
+      "pai": "khaeron-frente-braco-R",
+      "pivo": [
+        -44.13,
+        -266.57
+      ],
+      "ordem": 9
+    },
+    {
+      "id": "khaeron-frente-mao-R",
+      "nome": "mao-R",
+      "pai": "khaeron-frente-antebraco-R",
+      "pivo": [
+        -44.13,
+        -190.41
+      ],
+      "ordem": 10
+    },
+    {
+      "id": "khaeron-frente-braco-L",
+      "nome": "braco-L",
+      "pai": "khaeron-frente-tronco",
+      "pivo": [
+        44.13,
+        -354.45
+      ],
+      "ordem": 11
+    },
+    {
+      "id": "khaeron-frente-antebraco-L",
+      "nome": "antebraco-L",
+      "pai": "khaeron-frente-braco-L",
+      "pivo": [
+        44.13,
+        -266.57
+      ],
+      "ordem": 12
+    },
+    {
+      "id": "khaeron-frente-mao-L",
+      "nome": "mao-L",
+      "pai": "khaeron-frente-antebraco-L",
+      "pivo": [
+        44.13,
+        -190.41
+      ],
+      "ordem": 13
+    },
+    {
+      "id": "khaeron-frente-cabeca",
+      "nome": "cabeca",
+      "pai": "khaeron-frente-tronco",
+      "pivo": [
+        0,
+        -386.68
+      ],
+      "ordem": 14
+    }
+  ]
+}

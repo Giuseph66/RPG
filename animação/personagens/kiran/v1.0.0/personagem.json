@@ -1,0 +1,111 @@
+{
+  "$schema": "../../../skill/rpg-visual-studio/schemas/character.schema.json",
+  "tipo": "humanoide",
+  "versao": "1.0.0",
+  "aprovacao": "rascunho",
+  "armadura": [],
+  "adornos": [],
+  "acessorios": [],
+  "id": "kiran",
+  "nome": "Kiran",
+  "especie": "humano",
+  "classe": "monge",
+  "idadeAparente": "adulto maduro",
+  "alturaCm": 190,
+  "corpo": {
+    "tipo": "robusto"
+  },
+  "paleta": {
+    "pele": "#d9b08a",
+    "olhos": "#1c1512"
+  },
+  "rosto": {
+    "orelhas": "humana",
+    "nariz": "largo",
+    "rugas": true,
+    "sobrancelhaEspessura": 0.05
+  },
+  "cabelo": {
+    "estilo": "coque",
+    "cor": "#b9b6b0"
+  },
+  "barba": {
+    "estilo": "bigode",
+    "cor": "#6e6a64"
+  },
+  "roupa": {
+    "tunica": {
+      "cor": "#d6cfc0",
+      "comprimento": "canela",
+      "manga": "longa",
+      "mangaCor": "#cfc8b6"
+    },
+    "casaco": {
+      "cor": "#8b8072",
+      "comprimento": "joelho",
+      "fecho": "transpassado",
+      "manga": "curta",
+      "barra": "rasgada"
+    },
+    "cinto": {
+      "tipo": "faixa",
+      "cor": "#c4bcac"
+    },
+    "calca": {
+      "cor": "#6e675e",
+      "larga": true,
+      "perneiras": "#cfc8b8"
+    },
+    "botas": {
+      "cor": "#3a322e",
+      "altura": "sapato"
+    },
+    "bracadeiras": {
+      "cor": "#3a302c"
+    },
+    "capa": {
+      "cor": "#8b8072",
+      "comprimento": "gola",
+      "capuz": "abaixado"
+    }
+  },
+  "equipamento": [
+    {
+      "item": "medalhao-kiran",
+      "encaixe": "pescoco"
+    }
+  ],
+  "permanentes": [
+    "humano",
+    "1,90 m (o mais alto)",
+    "cabelo grisalho em coque",
+    "bigode",
+    "túnica bege transpassada com faixa",
+    "braçadeiras escuras",
+    "medalhão no peito"
+  ],
+  "modificaveis": [
+    "expressão",
+    "pose"
+  ],
+  "desconhecidas": [],
+  "fontes": {
+    "especie": "confirmado",
+    "classe": "confirmado",
+    "alturaCm": "confirmado",
+    "cabelo": "referencia",
+    "barba": "referencia",
+    "roupa": "referencia",
+    "equipamento": "referencia"
+  },
+  "referencias": [
+    "referencias/Kiran1.jpeg"
+  ],
+  "historico": [
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-16",
+      "mudanca": "Primeira conversão das referências para o estilo cartoon (proposta B provisória)."
+    }
+  ]
+}

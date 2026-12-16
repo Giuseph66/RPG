@@ -1,0 +1,31 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "caindo",
+  "nome": "Caindo",
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "tronco": 18,
+        "cabeca": -10,
+        "ombroR": -150,
+        "cotoveloR": -20,
+        "ombroL": -120,
+        "cotoveloL": -30,
+        "quadrilR": -34,
+        "joelhoR": 30,
+        "quadrilL": -8,
+        "joelhoL": 44
+      },
+      "raiz": {
+        "rot": 24,
+        "dyPerna": -0.1
+      },
+      "itens": {
+        "mao-R": {
+          "angulo": 40,
+          "mundo": true
+        }
+      }
+    }
+  }
+}

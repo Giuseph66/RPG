@@ -1,0 +1,29 @@
+{
+  "id": "bolsa-bromm",
+  "nome": "Bolsa de couro de Bromm",
+  "categoria": "bolsa",
+  "material": "couro",
+  "dimensoes": {
+    "larguraCm": 14,
+    "alturaCm": 15
+  },
+  "paleta": {
+    "base": "#6a4a30",
+    "detalhe": "#b98a4a"
+  },
+  "encaixe": {
+    "tipos": [
+      "cinto-R",
+      "cinto-L"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo"
+}

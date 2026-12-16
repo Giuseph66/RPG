@@ -1,0 +1,23 @@
+{
+  "A": {
+    "nome": "A — Geometria primitiva",
+    "resumo": "Formas puras (círculo, trapézio, cápsula). Mão-luva, pé-bloco, 3 dentes na barra.",
+    "geo": "primitiva",
+    "detail": 1,
+    "light": "base"
+  },
+  "B": {
+    "nome": "B — Textura e equipamento",
+    "resumo": "Mesma forma da base; costuras, grão de couro, veio da madeira, rebites, brilho no metal.",
+    "geo": "suave",
+    "detail": 2,
+    "light": "base"
+  },
+  "C": {
+    "nome": "C — Sombra e luz atmosférica",
+    "resumo": "Mesma forma e detalhe da base; sombra fria maior, luz de recorte quente, brilho da lanterna, névoa.",
+    "geo": "suave",
+    "detail": 1,
+    "light": "atmos"
+  }
+}

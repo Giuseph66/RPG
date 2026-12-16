@@ -1,0 +1,41 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "guarda-marcial",
+  "nome": "Guarda marcial",
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "tronco": -6,
+        "cabeca": 4,
+        "ombroL": -58,
+        "cotoveloL": -96,
+        "ombroR": -30,
+        "cotoveloR": -118,
+        "quadrilR": -26,
+        "joelhoR": 28,
+        "tornozeloR": -4,
+        "quadrilL": 20,
+        "joelhoL": 22,
+        "tornozeloL": 6
+      },
+      "raiz": {
+        "dyPerna": 0.07
+      }
+    },
+    "frente": {
+      "angulos": {
+        "ombroR": 30,
+        "cotoveloR": -112,
+        "ombroL": -30,
+        "cotoveloL": 112,
+        "quadrilR": 10,
+        "quadrilL": -10,
+        "joelhoR": 4,
+        "joelhoL": -4
+      },
+      "raiz": {
+        "dyPerna": 0.03
+      }
+    }
+  }
+}

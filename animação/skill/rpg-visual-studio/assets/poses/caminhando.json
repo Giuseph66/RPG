@@ -1,0 +1,25 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "caminhando",
+  "nome": "Caminhando",
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "tronco": -3,
+        "quadrilR": -24,
+        "joelhoR": 8,
+        "tornozeloR": -4,
+        "quadrilL": 20,
+        "joelhoL": 22,
+        "tornozeloL": 6,
+        "ombroR": -18,
+        "cotoveloR": -26,
+        "ombroL": 22,
+        "cotoveloL": -14
+      },
+      "raiz": {
+        "dyPerna": 0.04
+      }
+    }
+  }
+}

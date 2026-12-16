@@ -1,0 +1,33 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "atirando-arco",
+  "nome": "Atirando com arco",
+  "requer": "arco em mao-L",
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "tronco": -2,
+        "cabeca": -2,
+        "ombroL": -88,
+        "cotoveloL": -2,
+        "punhoL": 0,
+        "ombroR": 84,
+        "cotoveloR": -164,
+        "quadrilR": -14,
+        "joelhoR": 6,
+        "quadrilL": 14,
+        "joelhoL": 4
+      },
+      "itens": {
+        "mao-L": {
+          "angulo": 0,
+          "mundo": true,
+          "puxadaCm": 58
+        }
+      },
+      "ocultarItens": [
+        "mao-R"
+      ]
+    }
+  }
+}

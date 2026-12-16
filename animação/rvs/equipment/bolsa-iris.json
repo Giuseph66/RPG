@@ -1,0 +1,29 @@
+{
+  "id": "bolsa-iris",
+  "nome": "Bolsa de Iris",
+  "categoria": "bolsa",
+  "material": "couro",
+  "dimensoes": {
+    "larguraCm": 9,
+    "alturaCm": 11
+  },
+  "paleta": {
+    "base": "#5a3d29",
+    "detalhe": "#c9a24a"
+  },
+  "encaixe": {
+    "tipos": [
+      "cinto-R",
+      "cinto-L"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo"
+}

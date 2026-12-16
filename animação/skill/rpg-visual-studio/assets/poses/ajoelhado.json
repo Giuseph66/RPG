@@ -1,0 +1,24 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "ajoelhado",
+  "nome": "Ajoelhado",
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "tronco": -4,
+        "quadrilR": 0,
+        "joelhoR": 90,
+        "tornozeloR": -10,
+        "quadrilL": -82,
+        "joelhoL": 82,
+        "ombroR": -26,
+        "cotoveloR": -30,
+        "ombroL": -40,
+        "cotoveloL": -52
+      },
+      "raiz": {
+        "dyPerna": 0.5
+      }
+    }
+  }
+}

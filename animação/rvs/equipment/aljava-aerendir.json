@@ -1,0 +1,28 @@
+{
+  "id": "aljava-aerendir",
+  "nome": "Aljava de Aerendir",
+  "categoria": "aljava",
+  "material": "couro",
+  "dimensoes": {
+    "alturaCm": 62
+  },
+  "paleta": {
+    "base": "#4a3424",
+    "flecha": "#6c4d32",
+    "pena": "#3a3632"
+  },
+  "encaixe": {
+    "tipos": [
+      "costas"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo"
+}

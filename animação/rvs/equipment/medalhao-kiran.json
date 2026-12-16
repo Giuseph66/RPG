@@ -1,0 +1,27 @@
+{
+  "id": "medalhao-kiran",
+  "nome": "Medalhão de Kiran",
+  "categoria": "amuleto",
+  "material": "prata",
+  "dimensoes": {
+    "diametroCm": 8
+  },
+  "paleta": {
+    "base": "#b9c2c6",
+    "gema": "#e8e4da"
+  },
+  "encaixe": {
+    "tipos": [
+      "pescoco"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo"
+}

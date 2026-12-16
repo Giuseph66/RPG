@@ -1,0 +1,4 @@
+{ "id": "cajado-simples", "nome": "Cajado simples", "categoria": "cajado", "material": "madeira",
+  "dimensoes": { "comprimentoCm": 172 }, "paleta": { "base": "#8c6643", "sombra": "#6c4d32", "amarra": "#7a573a" },
+  "camadas": ["haste", "no", "amarra"], "encaixe": { "tipos": ["mao-R", "mao-L"], "ponto": [0, 0] },
+  "orientacao": { "angulo": 0, "mundo": true }, "escala": 1, "compatibilidade": ["humanoide"], "estado": "novo" }

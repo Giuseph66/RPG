@@ -1,0 +1,4 @@
+{ "id": "bolsa-couro", "nome": "Bolsa de couro", "categoria": "bolsa", "material": "couro",
+  "dimensoes": { "larguraCm": 11, "alturaCm": 12 }, "paleta": { "base": "#5a3d29", "detalhe": "#c79a45" },
+  "camadas": ["corpo", "aba"], "encaixe": { "tipos": ["cinto-R", "cinto-L"], "ponto": [0, 0] },
+  "orientacao": { "angulo": 0, "mundo": false }, "escala": 1, "compatibilidade": ["humanoide"], "estado": "novo" }

@@ -1,0 +1,32 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "correndo",
+  "nome": "Correndo",
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "tronco": -12,
+        "cabeca": 6,
+        "quadrilR": -55,
+        "joelhoR": 55,
+        "tornozeloR": 6,
+        "quadrilL": 30,
+        "joelhoL": 75,
+        "tornozeloL": 20,
+        "ombroR": 40,
+        "cotoveloR": -70,
+        "ombroL": -50,
+        "cotoveloL": -80
+      },
+      "raiz": {
+        "dyPerna": -0.06
+      },
+      "itens": {
+        "mao-R": {
+          "angulo": 25,
+          "mundo": true
+        }
+      }
+    }
+  }
+}

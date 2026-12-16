@@ -1,0 +1,43 @@
+{
+  "$schema": "../../../schemas/character.schema.json",
+  "id": "aventureiro-teste",
+  "nome": "Aventureiro de teste",
+  "tipo": "humanoide",
+  "versao": "1.0.0",
+  "aprovacao": "rascunho",
+  "especie": "humano",
+  "idadeAparente": "adulto (30-40)",
+  "alturaCm": 175,
+  "corpo": { "tipo": "medio" },
+  "paleta": {
+    "pele": "#dcae88",
+    "olhos": "#1c1512",
+    "magia": "#9fd8ff"
+  },
+  "rosto": { "orelhas": "humana", "nariz": "pequeno", "sobrancelhaEspessura": 0.055, "marcas": [] },
+  "cabelo": { "estilo": "curto-baguncado", "cor": "#5b3b29" },
+  "barba": { "estilo": "curta", "cor": "#4e3223" },
+  "roupa": {
+    "tunica": { "cor": "#5f7052", "comprimento": "coxa", "barra": "rasgada", "manga": "curta" },
+    "calca": { "cor": "#4a423d" },
+    "botas": { "cor": "#5a3d29", "altura": "canela" },
+    "capa": { "cor": "#7a573a", "comprimento": "joelho", "capuz": "abaixado", "barra": "rasgada" },
+    "cinto": { "cor": "#3e2b20", "fivela": "#c79a45" },
+    "bracadeiras": { "cor": "#4f3626" }
+  },
+  "armadura": [],
+  "equipamento": [
+    { "item": "cajado-simples", "encaixe": "mao-R" },
+    { "item": "bolsa-couro", "encaixe": "cinto-R" }
+  ],
+  "permanentes": ["humano adulto", "cabelo castanho curto", "barba curta castanha", "túnica verde", "capa marrom", "botas de couro", "cajado simples"],
+  "modificaveis": ["expressão", "pose", "estado do cajado"],
+  "desconhecidas": [],
+  "fontes": {
+    "especie": "confirmado", "idadeAparente": "confirmado", "cabelo.cor": "confirmado", "barba.estilo": "confirmado",
+    "roupa.tunica.cor": "confirmado", "roupa.capa": "confirmado", "roupa.botas": "confirmado", "equipamento.cajado-simples": "confirmado",
+    "cabelo.estilo": "proposta", "paleta.pele": "proposta", "roupa.cinto": "proposta", "roupa.bracadeiras": "proposta", "equipamento.bolsa-couro": "proposta"
+  },
+  "referencias": [],
+  "historico": [{ "versao": "1.0.0", "data": "2026-12-16", "mudanca": "Personagem de teste para comparar as propostas A/B/C (definido no brief)." }]
+}

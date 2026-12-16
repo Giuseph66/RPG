@@ -1,0 +1,29 @@
+{
+  "id": "adaga-ceelyn",
+  "nome": "Adaga de Ceelyn",
+  "categoria": "adaga",
+  "material": "aço",
+  "dimensoes": {
+    "comprimentoCm": 30
+  },
+  "paleta": {
+    "base": "#b9c2c6",
+    "cabo": "#7a5232",
+    "guarda": "#c9a24a"
+  },
+  "encaixe": {
+    "tipos": [
+      "coxa-R",
+      "coxa-L"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo"
+}

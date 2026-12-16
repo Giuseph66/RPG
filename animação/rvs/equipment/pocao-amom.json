@@ -1,0 +1,28 @@
+{
+  "id": "pocao-amom",
+  "nome": "Frascos de Amom",
+  "categoria": "pocao",
+  "material": "vidro",
+  "dimensoes": {
+    "alturaCm": 12
+  },
+  "paleta": {
+    "liquido": "#6a4a8a",
+    "base": "#5a3d29"
+  },
+  "encaixe": {
+    "tipos": [
+      "cinto-R",
+      "cinto-L"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo"
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "em-pe",
+  "nome": "Em pé",
+  "vistas": {
+    "frente": {
+      "angulos": {
+        "ombroR": 14,
+        "cotoveloR": -10
+      }
+    },
+    "lado": {
+      "angulos": {
+        "ombroR": -22,
+        "cotoveloR": -34
+      }
+    }
+  }
+}

@@ -1,0 +1,140 @@
+{
+  "$schema": "../../../skill/rpg-visual-studio/schemas/character.schema.json",
+  "tipo": "humanoide",
+  "versao": "1.0.0",
+  "aprovacao": "rascunho",
+  "armadura": [],
+  "adornos": [],
+  "acessorios": [
+    {
+      "tipo": "tiara",
+      "cor": "#c9a24a",
+      "gema": "#3fa6c9"
+    },
+    {
+      "tipo": "brincos",
+      "cor": "#c9a24a",
+      "gema": "#3fa6c9"
+    }
+  ],
+  "id": "ceelyn",
+  "nome": "Ceelyn",
+  "especie": "elfo",
+  "subespecie": "alta elfa",
+  "classe": "feiticeira",
+  "idadeAparente": "adulta jovem",
+  "alturaCm": 170,
+  "corpo": {
+    "tipo": "esguio",
+    "forma": "feminina"
+  },
+  "paleta": {
+    "pele": "#8a5a3e",
+    "olhos": "#1c1512",
+    "magia": "#7fb0ff"
+  },
+  "rosto": {
+    "orelhas": "pontuda",
+    "nariz": "pequeno",
+    "cilios": true,
+    "sobrancelhaEspessura": 0.04
+  },
+  "cabelo": {
+    "estilo": "cacheado-longo",
+    "cor": "#2e1e16"
+  },
+  "barba": {
+    "estilo": "nenhuma"
+  },
+  "roupa": {
+    "tunica": {
+      "cor": "#4a3a8c",
+      "comprimento": "tornozelo",
+      "manga": "sem",
+      "fenda": "ambas",
+      "decote": "frente-unica",
+      "padrao": "luas",
+      "corPadrao": "#d1a84a",
+      "camadas": [
+        {
+          "cor": "#6f5ab0",
+          "comprimento": "tornozelo"
+        }
+      ]
+    },
+    "calca": {
+      "cor": "#8a5a3e"
+    },
+    "botas": {
+      "cor": "#8a5a30",
+      "altura": "sandalia"
+    },
+    "mangas": {
+      "cor": "#6a5ab8",
+      "translucida": true
+    },
+    "braceletes": {
+      "cor": "#c9a24a"
+    },
+    "cinto": {
+      "cor": "#7a5232",
+      "fivela": "#c9a24a"
+    }
+  },
+  "equipamento": [
+    {
+      "item": "cajado-ceelyn",
+      "encaixe": "mao-R"
+    },
+    {
+      "item": "bolsa-ceelyn",
+      "encaixe": "cinto-L"
+    },
+    {
+      "item": "adaga-ceelyn",
+      "encaixe": "coxa-R"
+    },
+    {
+      "item": "adaga-ceelyn",
+      "encaixe": "coxa-L"
+    }
+  ],
+  "permanentes": [
+    "alta elfa",
+    "1,70 m",
+    "pele marrom",
+    "cabelo castanho escuro longo e muito cacheado",
+    "tiara dourada com gema azul",
+    "vestido violeta frente única com luas douradas",
+    "cajado com lua crescente e orbe azul"
+  ],
+  "modificaveis": [
+    "adagas",
+    "expressão",
+    "pose"
+  ],
+  "desconhecidas": [],
+  "fontes": {
+    "especie": "confirmado",
+    "classe": "confirmado",
+    "alturaCm": "confirmado",
+    "paleta.pele": "referencia",
+    "cabelo": "referencia",
+    "roupa": "referencia",
+    "acessorios": "referencia",
+    "equipamento": "referencia"
+  },
+  "referencias": [
+    "referencias/Ceelyn1.png",
+    "referencias/Ceelyn2.png",
+    "referencias/Ceelyn3.png",
+    "referencias/Ceelyn4.png"
+  ],
+  "historico": [
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-16",
+      "mudanca": "Primeira conversão das referências para o estilo cartoon (proposta B provisória)."
+    }
+  ]
+}

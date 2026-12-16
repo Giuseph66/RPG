@@ -1,0 +1,28 @@
+{
+  "id": "arco-aerendir",
+  "nome": "Arco longo de Aerendir",
+  "categoria": "arco",
+  "material": "madeira",
+  "dimensoes": {
+    "comprimentoCm": 146
+  },
+  "paleta": {
+    "base": "#6b4a30",
+    "corda": "#d8ccb0"
+  },
+  "encaixe": {
+    "tipos": [
+      "mao-R",
+      "mao-L"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo"
+}

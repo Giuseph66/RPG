@@ -1,0 +1,15 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "segurando-objeto",
+  "nome": "Segurando um objeto",
+  "vistas": {
+    "frente": {
+      "angulos": {
+        "ombroR": 6,
+        "cotoveloR": -62,
+        "ombroL": -9,
+        "cotoveloL": 4
+      }
+    }
+  }
+}
