@@ -1,0 +1,25 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "a-atacando",
+  "nome": "Atacando",
+  "corpo": "aracnideo",
+  "vistas": {
+    "lado": {
+      "alvos": {
+        "1": [
+          -0.05,
+          -1.05
+        ],
+        "2": [
+          0.1,
+          -0.45
+        ]
+      },
+      "angulos": {
+        "raizRot": -12,
+        "raizDy": -0.12,
+        "queliceras": 18
+      }
+    }
+  }
+}

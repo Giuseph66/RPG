@@ -1,0 +1,99 @@
+{
+  "criatura": "urso-negro",
+  "versao": "1.0.0",
+  "corpo": "quadrupede",
+  "vista": "lado-dir",
+  "ampliacao": 1,
+  "juntas": [
+    {
+      "id": "urso-negro-lado-dir-corpo",
+      "nome": "corpo",
+      "pai": null,
+      "pivo": [
+        0,
+        -175.27
+      ],
+      "ordem": 0
+    },
+    {
+      "id": "urso-negro-lado-dir-cauda",
+      "nome": "cauda",
+      "pai": "urso-negro-lado-dir-corpo",
+      "pivo": [
+        -205.71,
+        -218.22
+      ],
+      "ordem": 1
+    },
+    {
+      "id": "urso-negro-lado-dir-pata-traseira-L",
+      "nome": "pata-traseira-L",
+      "pai": "urso-negro-lado-dir-corpo",
+      "pivo": [
+        -139.89,
+        -168.11
+      ],
+      "ordem": 2
+    },
+    {
+      "id": "urso-negro-lado-dir-pata-dianteira-L",
+      "nome": "pata-dianteira-L",
+      "pai": "urso-negro-lado-dir-corpo",
+      "pivo": [
+        139.89,
+        -168.11
+      ],
+      "ordem": 3
+    },
+    {
+      "id": "urso-negro-lado-dir-pescoco",
+      "nome": "pescoco",
+      "pai": "urso-negro-lado-dir-corpo",
+      "pivo": [
+        156.34,
+        -215.36
+      ],
+      "ordem": 4
+    },
+    {
+      "id": "urso-negro-lado-dir-cabeca",
+      "nome": "cabeca",
+      "pai": "urso-negro-lado-dir-pescoco",
+      "pivo": [
+        253.11,
+        -207.36
+      ],
+      "ordem": 5
+    },
+    {
+      "id": "urso-negro-lado-dir-pata-dianteira-R",
+      "nome": "pata-dianteira-R",
+      "pai": "urso-negro-lado-dir-corpo",
+      "pivo": [
+        139.89,
+        -168.11
+      ],
+      "ordem": 6
+    },
+    {
+      "id": "urso-negro-lado-dir-pata-traseira-R",
+      "nome": "pata-traseira-R",
+      "pai": "urso-negro-lado-dir-corpo",
+      "pivo": [
+        -139.89,
+        -168.11
+      ],
+      "ordem": 7
+    },
+    {
+      "id": "urso-negro-lado-dir-pata-dianteira-R",
+      "nome": "pata-dianteira-R",
+      "pai": "urso-negro-lado-dir-corpo",
+      "pivo": [
+        139.89,
+        -168.11
+      ],
+      "ordem": 8
+    }
+  ]
+}

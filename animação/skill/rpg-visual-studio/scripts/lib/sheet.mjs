@@ -173,3 +173,60 @@ export const REFERENCIA = {
 };
 
 export { mix };
+
+/**
+ * Ficha de criatura: vistas laterais, poses, escala ao lado de um humano de 175 cm,
+ * paleta e traços de regra que afetam o visual.
+ */
+export function fichaCriatura(Cr, lib, { estilo, poses = [] } = {}) {
+  const W = 1900, H = 1180, M = 32;
+  let defs = '', body = '';
+  const avisos = [];
+  const add = (c) => { defs += c.defs; body += c.svg; avisos.push(...c.avisos); return c; };
+  const amp = Cr.ampliacaoFicha ?? 1;
+  const reg = Cr.regras ?? {};
+  body += rotulo(M, 50, `${Cr.nome} · ${reg.tipo ?? ''} ${reg.tamanho ?? ''} · ND ${reg.nd ?? '?'} · v${Cr.versao ?? '?'} · ${Cr.aprovacao ?? 'rascunho'}`, 28, '#2b211c', 'start', 700);
+  const pre = Cr.corpo === 'aracnideo' ? 'a-' : 'q-';
+  const vw = 600, vh = 420, vy = 80;
+  [['lado-dir', 'Lateral direita'], ['lado-esq', 'Lateral esquerda']].forEach(([v, t], i) => {
+    const x = M + i * (vw + 16);
+    body += `<rect x="${x}" y="${vy}" width="${vw}" height="${vh}" rx="12" fill="#dfe0d6"/>`;
+    add(celula(Cr, { estilo, vista: v, pose: lib.poses[pre + 'parado'], ampliacao: amp }, x, vy, vw, vh, 'criatura'));
+    body += rotulo(x + vw / 2, vy + vh + 26, t + (amp > 1 ? ` (ampliada ${amp}×)` : ''), 18);
+  });
+  // escala
+  const ex = M + 2 * (vw + 16), ew = W - ex - M;
+  body += rotulo(ex, vy - 8, 'Escala (humano de 1,75 m)', 18, '#2b211c', 'start', 700);
+  body += `<rect x="${ex}" y="${vy}" width="${ew}" height="${vh}" rx="12" fill="#f4f3ee"/>`;
+  const Ah = anatomia(REFERENCIA);
+  const ctxTmp = celula(Cr, { estilo, vista: 'lado-dir' }, 0, 0, 1, 1, 'criatura');
+  const Tc = Math.max(Ah.total, ctxTmp.anat.total) * 1.12;
+  const cam = (w) => ({ x: -w / 2, y: -Tc, w, h: Tc * 1.04 });
+  const k = (vh - 20) / (Tc * 1.04);
+  const larH = Ah.total * 0.62, larC = Math.max(ctxTmp.anat.comprimento ?? 0, ctxTmp.anat.total) * 1.5;
+  add(celula(REFERENCIA, { estilo, silhueta: 0.3, sombraChao: false }, ex + 20, vy + 10, larH * k, vh - 20, cam(larH)));
+  add(celula(Cr, { estilo, vista: 'lado-dir' }, ex + 20 + larH * k, vy + 10, Math.min(ew - 40 - larH * k, larC * k), vh - 20, cam(Math.min(ew - 40 - larH * k, larC * k) / k)));
+  // poses
+  const py = vy + vh + 60, pw = (W - 2 * M) / Math.max(1, poses.length);
+  body += rotulo(M, py - 10, 'Poses', 20, '#2b211c', 'start', 700);
+  poses.forEach((p, i) => {
+    const x = M + i * pw;
+    body += `<rect x="${n(x + 6)}" y="${py}" width="${n(pw - 12)}" height="300" rx="10" fill="#dfe0d6"/>`;
+    add(celula(Cr, { estilo, vista: 'lado-dir', pose: lib.poses[p], ampliacao: amp }, x + 6, py, pw - 12, 300, 'criatura'));
+    body += rotulo(x + pw / 2, py + 324, lib.poses[p]?.nome ?? p, 16);
+  });
+  // paleta + regras
+  const ry = py + 370;
+  body += rotulo(M, ry, 'Paleta', 18, '#2b211c', 'start', 700);
+  const cores = Object.entries(Cr.paleta ?? {});
+  cores.forEach(([nome, cor], i) => {
+    const x = M + i * 96;
+    body += `<rect x="${x}" y="${ry + 12}" width="88" height="46" rx="8" fill="${cor}" stroke="#2b211c" stroke-width="2"/>` + rotulo(x + 44, ry + 40, cor, 11, luminance(cor) > 0.35 ? '#2b211c' : '#f4f3ee', 'middle', 500) + rotulo(x + 44, ry + 76, nome, 11, '#5a554a', 'middle', 500);
+  });
+  const rx0 = M + Math.max(6, cores.length) * 96 + 30;
+  body += rotulo(rx0, ry, 'Do livro (afeta o visual)', 18, '#2b211c', 'start', 700);
+  const linhas = [`Deslocamento: ${reg.deslocamento ?? '—'}`, ...(reg.tracosVisuais ?? [])];
+  if (Cr.sugestao) linhas.push(`Sugestão: ${Cr.sugestao}`);
+  linhas.forEach((l, i) => { body += rotulo(rx0, ry + 28 + i * 22, '• ' + l, 15, '#3a352c', 'start', 500); });
+  return { svg: svgDoc({ width: W, height: H, defs, body, title: `Ficha — ${Cr.nome}`, fundo: '#ecebe4' }), avisos };
+}

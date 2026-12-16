@@ -1,0 +1,62 @@
+{
+  "tipo": "criatura",
+  "versao": "1.0.0",
+  "aprovacao": "rascunho",
+  "historico": [
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-16",
+      "mudanca": "Primeira versão no estilo B."
+    },
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-16",
+      "mudanca": "Ajustes de proporção, realce azulado, cauda longa grossa."
+    }
+  ],
+  "id": "pantera",
+  "nome": "Pantera",
+  "corpo": "quadrupede",
+  "dimensoes": {
+    "alturaCm": 70,
+    "comprimentoCm": 140
+  },
+  "forma": {
+    "cabeca": "felino",
+    "cauda": "longa",
+    "patas": "almofadas",
+    "ajustes": {
+      "hr": 0.2,
+      "prof": 0.52,
+      "pernaW": 0.17,
+      "pescoco": 0.42,
+      "recolhe": 0.3
+    }
+  },
+  "paleta": {
+    "pelagem": "#2c2b3b",
+    "ventre": "#3a3950",
+    "focinho": "#403e58",
+    "olhos": "#b6e84a",
+    "orelhaDentro": "#56506e",
+    "sombra": "#16151f"
+  },
+  "regras": {
+    "fonte": "Compêndio rpg.neurelix.com.br (Manual dos Monstros, apêndice A)",
+    "tipo": "Besta",
+    "tamanho": "Média",
+    "nd": "1/4",
+    "deslocamento": "15 m, escalada 12 m",
+    "tracosVisuais": [
+      "Percepção Aguçada (olfato)",
+      "Bote",
+      "Furtividade +6"
+    ]
+  },
+  "sugestao": "Forma Selvagem de emboscada.",
+  "fontes": {
+    "tamanho": "confirmado",
+    "forma": "proposta",
+    "paleta": "proposta"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "tipo": "criatura",
+  "versao": "1.0.0",
+  "aprovacao": "rascunho",
+  "historico": [
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-16",
+      "mudanca": "Primeira versão no estilo B."
+    }
+  ],
+  "id": "veado",
+  "nome": "Veado",
+  "corpo": "quadrupede",
+  "dimensoes": {
+    "alturaCm": 100,
+    "comprimentoCm": 140
+  },
+  "forma": {
+    "cabeca": "cervo",
+    "cauda": "branca",
+    "patas": "cascos",
+    "chifres": "galhada"
+  },
+  "paleta": {
+    "pelagem": "#a8754a",
+    "ventre": "#efe0c8",
+    "focinho": "#e8dcc8",
+    "chifres": "#d8cbb0",
+    "cascos": "#2a2224",
+    "cauda": "#f2ece0"
+  },
+  "regras": {
+    "fonte": "Compêndio rpg.neurelix.com.br (Manual dos Monstros, apêndice A)",
+    "tipo": "Besta",
+    "tamanho": "Média",
+    "nd": "0",
+    "deslocamento": "15 m (rápido)",
+    "tracosVisuais": [
+      "ágil (DES 16)",
+      "Mordida fraca"
+    ]
+  },
+  "fontes": {
+    "tamanho": "confirmado",
+    "forma": "proposta",
+    "paleta": "proposta"
+  }
+}

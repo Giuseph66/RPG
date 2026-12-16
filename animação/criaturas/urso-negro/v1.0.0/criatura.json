@@ -1,0 +1,49 @@
+{
+  "tipo": "criatura",
+  "versao": "1.0.0",
+  "aprovacao": "rascunho",
+  "historico": [
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-16",
+      "mudanca": "Primeira versão no estilo B; refino: cabeça de focinho longo/reto, orelhas redondas, brilho na pelagem preta, garras curvas."
+    }
+  ],
+  "id": "urso-negro",
+  "nome": "Urso negro",
+  "corpo": "quadrupede",
+  "dimensoes": {
+    "alturaCm": 90,
+    "comprimentoCm": 150
+  },
+  "forma": {
+    "cabeca": "urso",
+    "cauda": "curta",
+    "patas": "garras"
+  },
+  "paleta": {
+    "pelagem": "#37323a",
+    "ventre": "#4a444e",
+    "focinho": "#a8845e",
+    "olhos": "#3a2a20",
+    "garras": "#d8cfc0",
+    "sombra": "#1c191e"
+  },
+  "regras": {
+    "fonte": "Compêndio rpg.neurelix.com.br (Manual dos Monstros, apêndice A)",
+    "tipo": "Besta",
+    "tamanho": "Média",
+    "nd": "1/2",
+    "deslocamento": "12 m, escalada 9 m",
+    "tracosVisuais": [
+      "Faro Aguçado",
+      "Ataques Múltiplos: mordida + garras",
+      "escala árvores"
+    ]
+  },
+  "fontes": {
+    "tamanho": "confirmado",
+    "forma": "proposta",
+    "paleta": "proposta"
+  }
+}

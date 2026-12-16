@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "q-andando",
+  "nome": "Andando",
+  "corpo": "quadrupede",
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "ombroR": -18,
+        "cotoveloR": 22,
+        "ombroL": 14,
+        "cotoveloL": 0,
+        "quadrilR": 4,
+        "jarreteR": 12,
+        "quadrilL": -26,
+        "jarreteL": 32,
+        "pescoco": 4,
+        "cauda": -6
+      }
+    }
+  }
+}

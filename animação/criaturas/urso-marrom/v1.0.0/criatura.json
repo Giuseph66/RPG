@@ -1,0 +1,60 @@
+{
+  "tipo": "criatura",
+  "versao": "1.0.0",
+  "aprovacao": "rascunho",
+  "historico": [
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-16",
+      "mudanca": "Primeira versão no estilo B."
+    }
+  ],
+  "id": "urso-marrom",
+  "nome": "Urso marrom",
+  "corpo": "quadrupede",
+  "dimensoes": {
+    "alturaCm": 120,
+    "comprimentoCm": 220
+  },
+  "forma": {
+    "cabeca": "urso",
+    "cauda": "curta",
+    "patas": "garras",
+    "corcova": true,
+    "ajustes": {
+      "hr": 0.27,
+      "pernaW": 0.24,
+      "cab": [
+        0.04,
+        0.2
+      ],
+      "pescoco": 0.42,
+      "prof": 0.6
+    }
+  },
+  "paleta": {
+    "pelagem": "#6b4a32",
+    "ventre": "#5a3e2a",
+    "focinho": "#a07a52",
+    "olhos": "#2a1e16",
+    "garras": "#d8cfc0"
+  },
+  "regras": {
+    "fonte": "Compêndio rpg.neurelix.com.br (Manual dos Monstros, apêndice A)",
+    "tipo": "Besta",
+    "tamanho": "Grande",
+    "nd": "1",
+    "deslocamento": "12 m, escalada 9 m",
+    "tracosVisuais": [
+      "Faro Aguçado",
+      "Ataques Múltiplos: mordida + garras",
+      "corcova nos ombros"
+    ]
+  },
+  "sugestao": "Forma Selvagem comum de druida (Bromm).",
+  "fontes": {
+    "tamanho": "confirmado",
+    "forma": "proposta",
+    "paleta": "proposta"
+  }
+}

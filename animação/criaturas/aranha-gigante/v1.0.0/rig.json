@@ -1,0 +1,109 @@
+{
+  "criatura": "aranha-gigante",
+  "versao": "1.0.0",
+  "corpo": "aracnideo",
+  "vista": "lado-dir",
+  "ampliacao": 1,
+  "juntas": [
+    {
+      "id": "aranha-gigante-lado-dir-pata-4-L",
+      "nome": "pata-4-L",
+      "pai": "aranha-gigante-lado-dir-corpo",
+      "pivo": [
+        45.26,
+        -195.02
+      ],
+      "ordem": 0
+    },
+    {
+      "id": "aranha-gigante-lado-dir-pata-3-L",
+      "nome": "pata-3-L",
+      "pai": "aranha-gigante-lado-dir-corpo",
+      "pivo": [
+        74.06,
+        -195.02
+      ],
+      "ordem": 1
+    },
+    {
+      "id": "aranha-gigante-lado-dir-pata-2-L",
+      "nome": "pata-2-L",
+      "pai": "aranha-gigante-lado-dir-corpo",
+      "pivo": [
+        102.86,
+        -195.02
+      ],
+      "ordem": 2
+    },
+    {
+      "id": "aranha-gigante-lado-dir-pata-1-L",
+      "nome": "pata-1-L",
+      "pai": "aranha-gigante-lado-dir-corpo",
+      "pivo": [
+        131.66,
+        -195.02
+      ],
+      "ordem": 3
+    },
+    {
+      "id": "aranha-gigante-lado-dir-corpo",
+      "nome": "corpo",
+      "pai": null,
+      "pivo": [
+        0,
+        -203.25
+      ],
+      "ordem": 4
+    },
+    {
+      "id": "aranha-gigante-lado-dir-queliceras",
+      "nome": "queliceras",
+      "pai": "aranha-gigante-lado-dir-corpo",
+      "pivo": [
+        199.54,
+        -195.02
+      ],
+      "ordem": 5
+    },
+    {
+      "id": "aranha-gigante-lado-dir-pata-4-R",
+      "nome": "pata-4-R",
+      "pai": "aranha-gigante-lado-dir-corpo",
+      "pivo": [
+        45.26,
+        -195.02
+      ],
+      "ordem": 6
+    },
+    {
+      "id": "aranha-gigante-lado-dir-pata-3-R",
+      "nome": "pata-3-R",
+      "pai": "aranha-gigante-lado-dir-corpo",
+      "pivo": [
+        74.06,
+        -195.02
+      ],
+      "ordem": 7
+    },
+    {
+      "id": "aranha-gigante-lado-dir-pata-2-R",
+      "nome": "pata-2-R",
+      "pai": "aranha-gigante-lado-dir-corpo",
+      "pivo": [
+        102.86,
+        -195.02
+      ],
+      "ordem": 8
+    },
+    {
+      "id": "aranha-gigante-lado-dir-pata-1-R",
+      "nome": "pata-1-R",
+      "pai": "aranha-gigante-lado-dir-corpo",
+      "pivo": [
+        131.66,
+        -195.02
+      ],
+      "ordem": 9
+    }
+  ]
+}

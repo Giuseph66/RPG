@@ -1,0 +1,59 @@
+{
+  "tipo": "criatura",
+  "versao": "1.0.0",
+  "aprovacao": "rascunho",
+  "historico": [
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-16",
+      "mudanca": "Primeira versão no estilo B."
+    }
+  ],
+  "id": "javali",
+  "nome": "Javali",
+  "corpo": "quadrupede",
+  "dimensoes": {
+    "alturaCm": 85,
+    "comprimentoCm": 140
+  },
+  "forma": {
+    "cabeca": "suino",
+    "cauda": "tufo",
+    "patas": "cascos",
+    "juba": false,
+    "ajustes": {
+      "pernaW": 0.1,
+      "hr": 0.27,
+      "prof": 0.58,
+      "cab": [
+        0.04,
+        0.3
+      ]
+    }
+  },
+  "paleta": {
+    "pelagem": "#5a4636",
+    "ventre": "#6a5444",
+    "juba": "#3a2c22",
+    "presas": "#efe6d2",
+    "cascos": "#2a2224"
+  },
+  "regras": {
+    "fonte": "Compêndio rpg.neurelix.com.br (Manual dos Monstros, apêndice A)",
+    "tipo": "Besta",
+    "tamanho": "Média",
+    "nd": "1/4",
+    "deslocamento": "12 m",
+    "tracosVisuais": [
+      "Investida",
+      "Implacável (fica com 1 PV uma vez)",
+      "Presas"
+    ]
+  },
+  "sugestao": "Criatura comum de floresta para encontros.",
+  "fontes": {
+    "tamanho": "confirmado",
+    "forma": "proposta",
+    "paleta": "proposta"
+  }
+}

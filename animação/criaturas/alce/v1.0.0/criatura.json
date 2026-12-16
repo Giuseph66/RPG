@@ -1,0 +1,60 @@
+{
+  "tipo": "criatura",
+  "versao": "1.0.0",
+  "aprovacao": "rascunho",
+  "historico": [
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-16",
+      "mudanca": "Primeira versão no estilo B."
+    }
+  ],
+  "id": "alce",
+  "nome": "Alce",
+  "corpo": "quadrupede",
+  "dimensoes": {
+    "alturaCm": 185,
+    "comprimentoCm": 250
+  },
+  "forma": {
+    "cabeca": "alce",
+    "cauda": "curta",
+    "patas": "cascos",
+    "chifres": "palmada",
+    "corcova": true,
+    "ajustes": {
+      "pernaW": 0.16,
+      "hr": 0.25,
+      "prof": 0.35,
+      "cab": [
+        0.1,
+        0.0
+      ],
+      "pescoco": 0.4,
+      "recolhe": 0.1
+    }
+  },
+  "paleta": {
+    "pelagem": "#5e4430",
+    "ventre": "#8a6a4c",
+    "focinho": "#7a5a40",
+    "chifres": "#e2d6bc",
+    "cascos": "#2a2224"
+  },
+  "regras": {
+    "fonte": "Compêndio rpg.neurelix.com.br (Manual dos Monstros, apêndice A)",
+    "tipo": "Besta",
+    "tamanho": "Grande",
+    "nd": "1/4",
+    "deslocamento": "15 m",
+    "tracosVisuais": [
+      "Investida (6 m em linha reta) + Cabeçada",
+      "Cascos"
+    ]
+  },
+  "fontes": {
+    "tamanho": "confirmado",
+    "forma": "proposta",
+    "paleta": "proposta"
+  }
+}

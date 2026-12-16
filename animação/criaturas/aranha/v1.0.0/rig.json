@@ -1,0 +1,109 @@
+{
+  "criatura": "aranha",
+  "versao": "1.0.0",
+  "corpo": "aracnideo",
+  "vista": "lado-dir",
+  "ampliacao": 30,
+  "juntas": [
+    {
+      "id": "aranha-lado-dir-pata-4-L",
+      "nome": "pata-4-L",
+      "pai": "aranha-lado-dir-corpo",
+      "pivo": [
+        27.15,
+        -78.5
+      ],
+      "ordem": 0
+    },
+    {
+      "id": "aranha-lado-dir-pata-3-L",
+      "nome": "pata-3-L",
+      "pai": "aranha-lado-dir-corpo",
+      "pivo": [
+        44.43,
+        -78.5
+      ],
+      "ordem": 1
+    },
+    {
+      "id": "aranha-lado-dir-pata-2-L",
+      "nome": "pata-2-L",
+      "pai": "aranha-lado-dir-corpo",
+      "pivo": [
+        61.71,
+        -78.5
+      ],
+      "ordem": 2
+    },
+    {
+      "id": "aranha-lado-dir-pata-1-L",
+      "nome": "pata-1-L",
+      "pai": "aranha-lado-dir-corpo",
+      "pivo": [
+        78.99,
+        -78.5
+      ],
+      "ordem": 3
+    },
+    {
+      "id": "aranha-lado-dir-corpo",
+      "nome": "corpo",
+      "pai": null,
+      "pivo": [
+        0,
+        -83.44
+      ],
+      "ordem": 4
+    },
+    {
+      "id": "aranha-lado-dir-queliceras",
+      "nome": "queliceras",
+      "pai": "aranha-lado-dir-corpo",
+      "pivo": [
+        119.73,
+        -78.5
+      ],
+      "ordem": 5
+    },
+    {
+      "id": "aranha-lado-dir-pata-4-R",
+      "nome": "pata-4-R",
+      "pai": "aranha-lado-dir-corpo",
+      "pivo": [
+        27.15,
+        -78.5
+      ],
+      "ordem": 6
+    },
+    {
+      "id": "aranha-lado-dir-pata-3-R",
+      "nome": "pata-3-R",
+      "pai": "aranha-lado-dir-corpo",
+      "pivo": [
+        44.43,
+        -78.5
+      ],
+      "ordem": 7
+    },
+    {
+      "id": "aranha-lado-dir-pata-2-R",
+      "nome": "pata-2-R",
+      "pai": "aranha-lado-dir-corpo",
+      "pivo": [
+        61.71,
+        -78.5
+      ],
+      "ordem": 8
+    },
+    {
+      "id": "aranha-lado-dir-pata-1-R",
+      "nome": "pata-1-R",
+      "pai": "aranha-lado-dir-corpo",
+      "pivo": [
+        78.99,
+        -78.5
+      ],
+      "ordem": 9
+    }
+  ]
+}

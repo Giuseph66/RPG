@@ -1,0 +1,11 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "q-parado",
+  "nome": "Parado",
+  "corpo": "quadrupede",
+  "vistas": {
+    "lado": {
+      "angulos": {}
+    }
+  }
+}

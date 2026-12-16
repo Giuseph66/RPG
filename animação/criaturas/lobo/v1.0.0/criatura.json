@@ -1,0 +1,53 @@
+{
+  "tipo": "criatura",
+  "versao": "1.0.0",
+  "aprovacao": "rascunho",
+  "historico": [
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-16",
+      "mudanca": "Primeira versão no estilo B."
+    }
+  ],
+  "id": "lobo",
+  "nome": "Lobo",
+  "corpo": "quadrupede",
+  "dimensoes": {
+    "alturaCm": 80,
+    "comprimentoCm": 115
+  },
+  "forma": {
+    "cabeca": "canino",
+    "cauda": "peluda",
+    "patas": "almofadas",
+    "ajustes": {
+      "hr": 0.22,
+      "prof": 0.5,
+      "pernaW": 0.17,
+      "pescoco": 0.34
+    }
+  },
+  "paleta": {
+    "pelagem": "#8a8f96",
+    "ventre": "#d6d8da",
+    "focinho": "#c9ccce",
+    "olhos": "#d9a23a"
+  },
+  "regras": {
+    "fonte": "Compêndio rpg.neurelix.com.br (Manual dos Monstros, apêndice A)",
+    "tipo": "Besta",
+    "tamanho": "Média",
+    "nd": "1/4",
+    "deslocamento": "12 m",
+    "tracosVisuais": [
+      "Audição e Faro Aguçados",
+      "Táticas de Matilha",
+      "Mordida que derruba"
+    ]
+  },
+  "fontes": {
+    "tamanho": "confirmado",
+    "forma": "proposta",
+    "paleta": "proposta"
+  }
+}

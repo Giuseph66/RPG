@@ -1,0 +1,99 @@
+{
+  "criatura": "veado",
+  "versao": "1.0.0",
+  "corpo": "quadrupede",
+  "vista": "lado-dir",
+  "ampliacao": 1,
+  "juntas": [
+    {
+      "id": "veado-lado-dir-corpo",
+      "nome": "corpo",
+      "pai": null,
+      "pivo": [
+        0,
+        -222.17
+      ],
+      "ordem": 0
+    },
+    {
+      "id": "veado-lado-dir-cauda",
+      "nome": "cauda",
+      "pai": "veado-lado-dir-corpo",
+      "pivo": [
+        -192,
+        -253.44
+      ],
+      "ordem": 1
+    },
+    {
+      "id": "veado-lado-dir-pata-traseira-L",
+      "nome": "pata-traseira-L",
+      "pai": "veado-lado-dir-corpo",
+      "pivo": [
+        -130.56,
+        -216.96
+      ],
+      "ordem": 2
+    },
+    {
+      "id": "veado-lado-dir-pata-dianteira-L",
+      "nome": "pata-dianteira-L",
+      "pai": "veado-lado-dir-corpo",
+      "pivo": [
+        130.56,
+        -216.96
+      ],
+      "ordem": 3
+    },
+    {
+      "id": "veado-lado-dir-pescoco",
+      "nome": "pescoco",
+      "pai": "veado-lado-dir-corpo",
+      "pivo": [
+        145.92,
+        -251.36
+      ],
+      "ordem": 4
+    },
+    {
+      "id": "veado-lado-dir-cabeca",
+      "nome": "cabeca",
+      "pai": "veado-lado-dir-pescoco",
+      "pivo": [
+        229.3,
+        -411.43
+      ],
+      "ordem": 5
+    },
+    {
+      "id": "veado-lado-dir-pata-dianteira-R",
+      "nome": "pata-dianteira-R",
+      "pai": "veado-lado-dir-corpo",
+      "pivo": [
+        130.56,
+        -216.96
+      ],
+      "ordem": 6
+    },
+    {
+      "id": "veado-lado-dir-pata-traseira-R",
+      "nome": "pata-traseira-R",
+      "pai": "veado-lado-dir-corpo",
+      "pivo": [
+        -130.56,
+        -216.96
+      ],
+      "ordem": 7
+    },
+    {
+      "id": "veado-lado-dir-pata-dianteira-R",
+      "nome": "pata-dianteira-R",
+      "pai": "veado-lado-dir-corpo",
+      "pivo": [
+        130.56,
+        -216.96
+      ],
+      "ordem": 8
+    }
+  ]
+}

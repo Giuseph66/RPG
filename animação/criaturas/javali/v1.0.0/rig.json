@@ -1,0 +1,99 @@
+{
+  "criatura": "javali",
+  "versao": "1.0.0",
+  "corpo": "quadrupede",
+  "vista": "lado-dir",
+  "ampliacao": 1,
+  "juntas": [
+    {
+      "id": "javali-lado-dir-corpo",
+      "nome": "corpo",
+      "pai": null,
+      "pivo": [
+        0,
+        -165.53
+      ],
+      "ordem": 0
+    },
+    {
+      "id": "javali-lado-dir-cauda",
+      "nome": "cauda",
+      "pai": "javali-lado-dir-corpo",
+      "pivo": [
+        -192,
+        -206.1
+      ],
+      "ordem": 1
+    },
+    {
+      "id": "javali-lado-dir-pata-traseira-L",
+      "nome": "pata-traseira-L",
+      "pai": "javali-lado-dir-corpo",
+      "pivo": [
+        -130.56,
+        -158.77
+      ],
+      "ordem": 2
+    },
+    {
+      "id": "javali-lado-dir-pata-dianteira-L",
+      "nome": "pata-dianteira-L",
+      "pai": "javali-lado-dir-corpo",
+      "pivo": [
+        130.56,
+        -158.77
+      ],
+      "ordem": 3
+    },
+    {
+      "id": "javali-lado-dir-pescoco",
+      "nome": "pescoco",
+      "pai": "javali-lado-dir-corpo",
+      "pivo": [
+        145.92,
+        -203.39
+      ],
+      "ordem": 4
+    },
+    {
+      "id": "javali-lado-dir-cabeca",
+      "nome": "cabeca",
+      "pai": "javali-lado-dir-pescoco",
+      "pivo": [
+        226.51,
+        -163.2
+      ],
+      "ordem": 5
+    },
+    {
+      "id": "javali-lado-dir-pata-dianteira-R",
+      "nome": "pata-dianteira-R",
+      "pai": "javali-lado-dir-corpo",
+      "pivo": [
+        130.56,
+        -158.77
+      ],
+      "ordem": 6
+    },
+    {
+      "id": "javali-lado-dir-pata-traseira-R",
+      "nome": "pata-traseira-R",
+      "pai": "javali-lado-dir-corpo",
+      "pivo": [
+        -130.56,
+        -158.77
+      ],
+      "ordem": 7
+    },
+    {
+      "id": "javali-lado-dir-pata-dianteira-R",
+      "nome": "pata-dianteira-R",
+      "pai": "javali-lado-dir-corpo",
+      "pivo": [
+        130.56,
+        -158.77
+      ],
+      "ordem": 8
+    }
+  ]
+}

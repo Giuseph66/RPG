@@ -1,0 +1,99 @@
+{
+  "criatura": "pantera",
+  "versao": "1.0.0",
+  "corpo": "quadrupede",
+  "vista": "lado-dir",
+  "ampliacao": 1,
+  "juntas": [
+    {
+      "id": "pantera-lado-dir-corpo",
+      "nome": "corpo",
+      "pai": null,
+      "pivo": [
+        0,
+        -142.08
+      ],
+      "ordem": 0
+    },
+    {
+      "id": "pantera-lado-dir-cauda",
+      "nome": "cauda",
+      "pai": "pantera-lado-dir-corpo",
+      "pivo": [
+        -192,
+        -172.03
+      ],
+      "ordem": 1
+    },
+    {
+      "id": "pantera-lado-dir-pata-traseira-L",
+      "nome": "pata-traseira-L",
+      "pai": "pantera-lado-dir-corpo",
+      "pivo": [
+        -130.56,
+        -137.09
+      ],
+      "ordem": 2
+    },
+    {
+      "id": "pantera-lado-dir-pata-dianteira-L",
+      "nome": "pata-dianteira-L",
+      "pai": "pantera-lado-dir-corpo",
+      "pivo": [
+        130.56,
+        -137.09
+      ],
+      "ordem": 3
+    },
+    {
+      "id": "pantera-lado-dir-pescoco",
+      "nome": "pescoco",
+      "pai": "pantera-lado-dir-corpo",
+      "pivo": [
+        145.92,
+        -170.04
+      ],
+      "ordem": 4
+    },
+    {
+      "id": "pantera-lado-dir-cabeca",
+      "nome": "cabeca",
+      "pai": "pantera-lado-dir-pescoco",
+      "pivo": [
+        222.72,
+        -199.68
+      ],
+      "ordem": 5
+    },
+    {
+      "id": "pantera-lado-dir-pata-dianteira-R",
+      "nome": "pata-dianteira-R",
+      "pai": "pantera-lado-dir-corpo",
+      "pivo": [
+        130.56,
+        -137.09
+      ],
+      "ordem": 6
+    },
+    {
+      "id": "pantera-lado-dir-pata-traseira-R",
+      "nome": "pata-traseira-R",
+      "pai": "pantera-lado-dir-corpo",
+      "pivo": [
+        -130.56,
+        -137.09
+      ],
+      "ordem": 7
+    },
+    {
+      "id": "pantera-lado-dir-pata-dianteira-R",
+      "nome": "pata-dianteira-R",
+      "pai": "pantera-lado-dir-corpo",
+      "pivo": [
+        130.56,
+        -137.09
+      ],
+      "ordem": 8
+    }
+  ]
+}

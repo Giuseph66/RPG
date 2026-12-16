@@ -1,0 +1,62 @@
+{
+  "tipo": "criatura",
+  "versao": "1.0.0",
+  "aprovacao": "rascunho",
+  "historico": [
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-16",
+      "mudanca": "Primeira versão no estilo B."
+    }
+  ],
+  "id": "lobo-atroz",
+  "nome": "Lobo atroz",
+  "corpo": "quadrupede",
+  "dimensoes": {
+    "alturaCm": 135,
+    "comprimentoCm": 200
+  },
+  "forma": {
+    "cabeca": "canino",
+    "cauda": "peluda",
+    "patas": "garras",
+    "juba": false,
+    "ajustes": {
+      "pernaW": 0.23,
+      "hr": 0.25,
+      "cab": [
+        0.04,
+        0.02
+      ],
+      "pescoco": 0.4,
+      "prof": 0.52,
+      "recolhe": 0.22
+    },
+    "corcova": true
+  },
+  "paleta": {
+    "pelagem": "#4e5056",
+    "ventre": "#8a8a8e",
+    "focinho": "#7a7a80",
+    "juba": "#2a2c30",
+    "olhos": "#e0b040"
+  },
+  "regras": {
+    "fonte": "Compêndio rpg.neurelix.com.br (Manual dos Monstros, apêndice A)",
+    "tipo": "Besta",
+    "tamanho": "Grande",
+    "nd": "1",
+    "deslocamento": "15 m",
+    "tracosVisuais": [
+      "armadura natural (pelagem grossa)",
+      "Audição e Faro Aguçados",
+      "Táticas de Matilha",
+      "Mordida que derruba (FOR CD 13)"
+    ]
+  },
+  "fontes": {
+    "tamanho": "confirmado",
+    "forma": "proposta",
+    "paleta": "proposta"
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "criatura": "lobo",
+  "versao": "1.0.0",
+  "corpo": "quadrupede",
+  "vista": "lado-dir",
+  "ampliacao": 1,
+  "juntas": [
+    {
+      "id": "lobo-lado-dir-corpo",
+      "nome": "corpo",
+      "pai": null,
+      "pivo": [
+        0,
+        -164.57
+      ],
+      "ordem": 0
+    },
+    {
+      "id": "lobo-lado-dir-cauda",
+      "nome": "cauda",
+      "pai": "lobo-lado-dir-corpo",
+      "pivo": [
+        -157.71,
+        -197.49
+      ],
+      "ordem": 1
+    },
+    {
+      "id": "lobo-lado-dir-pata-traseira-L",
+      "nome": "pata-traseira-L",
+      "pai": "lobo-lado-dir-corpo",
+      "pivo": [
+        -107.25,
+        -159.09
+      ],
+      "ordem": 2
+    },
+    {
+      "id": "lobo-lado-dir-pata-dianteira-L",
+      "nome": "pata-dianteira-L",
+      "pai": "lobo-lado-dir-corpo",
+      "pivo": [
+        107.25,
+        -159.09
+      ],
+      "ordem": 3
+    },
+    {
+      "id": "lobo-lado-dir-pescoco",
+      "nome": "pescoco",
+      "pai": "lobo-lado-dir-corpo",
+      "pivo": [
+        119.86,
+        -195.29
+      ],
+      "ordem": 4
+    },
+    {
+      "id": "lobo-lado-dir-cabeca",
+      "nome": "cabeca",
+      "pai": "lobo-lado-dir-pescoco",
+      "pivo": [
+        198.97,
+        -245.76
+      ],
+      "ordem": 5
+    },
+    {
+      "id": "lobo-lado-dir-pata-dianteira-R",
+      "nome": "pata-dianteira-R",
+      "pai": "lobo-lado-dir-corpo",
+      "pivo": [
+        107.25,
+        -159.09
+      ],
+      "ordem": 6
+    },
+    {
+      "id": "lobo-lado-dir-pata-traseira-R",
+      "nome": "pata-traseira-R",
+      "pai": "lobo-lado-dir-corpo",
+      "pivo": [
+        -107.25,
+        -159.09
+      ],
+      "ordem": 7
+    },
+    {
+      "id": "lobo-lado-dir-pata-dianteira-R",
+      "nome": "pata-dianteira-R",
+      "pai": "lobo-lado-dir-corpo",
+      "pivo": [
+        107.25,
+        -159.09
+      ],
+      "ordem": 8
+    }
+  ]
+}

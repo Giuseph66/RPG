@@ -9,3 +9,8 @@
 | `cenarios/` | Fundos e locais |
 | `audio/` | Vozes, trilha, efeitos |
 | `renders/` | Saída final (clipes, episódios) |
+| `direcao-arte/` | Brief, análise das referências, estilo aprovado, registro |
+| `rvs/` | Estilo aprovado e equipamentos da campanha |
+| `skill/` | Motor de personagens (SVG) |
+
+**Comece por [`direcao-arte/REGISTRO.md`](direcao-arte/REGISTRO.md)**: decisões, personagens, feedback, pendências e ideias.

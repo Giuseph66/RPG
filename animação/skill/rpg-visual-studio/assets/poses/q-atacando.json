@@ -1,0 +1,25 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "q-atacando",
+  "nome": "Atacando",
+  "corpo": "quadrupede",
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "ombroR": -26,
+        "cotoveloR": 6,
+        "ombroL": -14,
+        "cotoveloL": 4,
+        "quadrilR": 14,
+        "jarreteR": 34,
+        "quadrilL": 6,
+        "jarreteL": 32,
+        "raizDy": 0.06,
+        "raizRot": 3,
+        "pescoco": 14,
+        "cabeca": -6,
+        "cauda": -16
+      }
+    }
+  }
+}

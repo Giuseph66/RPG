@@ -1,0 +1,48 @@
+{
+  "tipo": "criatura",
+  "versao": "1.0.0",
+  "aprovacao": "rascunho",
+  "historico": [
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-16",
+      "mudanca": "Primeira versão no estilo B; refinada: abdômen com listra dorsal e fio de teia, carapaça com placas, espinhos e garras nas patas, presa com veneno."
+    }
+  ],
+  "id": "aranha-gigante",
+  "nome": "Aranha gigante",
+  "corpo": "aracnideo",
+  "dimensoes": {
+    "comprimentoCm": 150,
+    "alturaCm": 95
+  },
+  "paleta": {
+    "corpo": "#2a2430",
+    "cefalotorax": "#3a3240",
+    "pernas": "#2e2834",
+    "marca": "#9a2c2c",
+    "faixas": "#5a2a2a",
+    "olhos": "#c43030",
+    "presas": "#e8dccb"
+  },
+  "regras": {
+    "fonte": "Compêndio rpg.neurelix.com.br (Manual dos Monstros, apêndice A)",
+    "tipo": "Besta",
+    "tamanho": "Grande",
+    "nd": "1",
+    "deslocamento": "9 m, escalada 9 m",
+    "tracosVisuais": [
+      "armadura natural (carapaça)",
+      "Escalada Aracnídea",
+      "Sentido na Teia",
+      "Teia (Recarga 5–6) prende o alvo",
+      "Mordida com veneno",
+      "percepção às cegas 3 m e visão no escuro 18 m"
+    ]
+  },
+  "fontes": {
+    "tamanho": "confirmado",
+    "forma": "proposta",
+    "paleta": "proposta"
+  }
+}

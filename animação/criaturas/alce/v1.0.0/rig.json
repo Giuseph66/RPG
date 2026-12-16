@@ -1,0 +1,99 @@
+{
+  "criatura": "alce",
+  "versao": "1.0.0",
+  "corpo": "quadrupede",
+  "vista": "lado-dir",
+  "ampliacao": 1,
+  "juntas": [
+    {
+      "id": "alce-lado-dir-corpo",
+      "nome": "corpo",
+      "pai": null,
+      "pivo": [
+        0,
+        -418.63
+      ],
+      "ordem": 0
+    },
+    {
+      "id": "alce-lado-dir-cauda",
+      "nome": "cauda",
+      "pai": "alce-lado-dir-corpo",
+      "pivo": [
+        -342.86,
+        -471.91
+      ],
+      "ordem": 1
+    },
+    {
+      "id": "alce-lado-dir-pata-traseira-L",
+      "nome": "pata-traseira-L",
+      "pai": "alce-lado-dir-corpo",
+      "pivo": [
+        -233.14,
+        -409.75
+      ],
+      "ordem": 2
+    },
+    {
+      "id": "alce-lado-dir-pata-dianteira-L",
+      "nome": "pata-dianteira-L",
+      "pai": "alce-lado-dir-corpo",
+      "pivo": [
+        233.14,
+        -409.75
+      ],
+      "ordem": 3
+    },
+    {
+      "id": "alce-lado-dir-pescoco",
+      "nome": "pescoco",
+      "pai": "alce-lado-dir-corpo",
+      "pivo": [
+        260.57,
+        -468.36
+      ],
+      "ordem": 4
+    },
+    {
+      "id": "alce-lado-dir-cabeca",
+      "nome": "cabeca",
+      "pai": "alce-lado-dir-pescoco",
+      "pivo": [
+        444.34,
+        -507.43
+      ],
+      "ordem": 5
+    },
+    {
+      "id": "alce-lado-dir-pata-dianteira-R",
+      "nome": "pata-dianteira-R",
+      "pai": "alce-lado-dir-corpo",
+      "pivo": [
+        233.14,
+        -409.75
+      ],
+      "ordem": 6
+    },
+    {
+      "id": "alce-lado-dir-pata-traseira-R",
+      "nome": "pata-traseira-R",
+      "pai": "alce-lado-dir-corpo",
+      "pivo": [
+        -233.14,
+        -409.75
+      ],
+      "ordem": 7
+    },
+    {
+      "id": "alce-lado-dir-pata-dianteira-R",
+      "nome": "pata-dianteira-R",
+      "pai": "alce-lado-dir-corpo",
+      "pivo": [
+        233.14,
+        -409.75
+      ],
+      "ordem": 8
+    }
+  ]
+}

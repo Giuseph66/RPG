@@ -1,0 +1,99 @@
+{
+  "criatura": "urso-marrom",
+  "versao": "1.0.0",
+  "corpo": "quadrupede",
+  "vista": "lado-dir",
+  "ampliacao": 1,
+  "juntas": [
+    {
+      "id": "urso-marrom-lado-dir-corpo",
+      "nome": "corpo",
+      "pai": null,
+      "pivo": [
+        0,
+        -230.4
+      ],
+      "ordem": 0
+    },
+    {
+      "id": "urso-marrom-lado-dir-cauda",
+      "nome": "cauda",
+      "pai": "urso-marrom-lado-dir-corpo",
+      "pivo": [
+        -301.71,
+        -289.65
+      ],
+      "ordem": 1
+    },
+    {
+      "id": "urso-marrom-lado-dir-pata-traseira-L",
+      "nome": "pata-traseira-L",
+      "pai": "urso-marrom-lado-dir-corpo",
+      "pivo": [
+        -205.17,
+        -220.53
+      ],
+      "ordem": 2
+    },
+    {
+      "id": "urso-marrom-lado-dir-pata-dianteira-L",
+      "nome": "pata-dianteira-L",
+      "pai": "urso-marrom-lado-dir-corpo",
+      "pivo": [
+        205.17,
+        -220.53
+      ],
+      "ordem": 3
+    },
+    {
+      "id": "urso-marrom-lado-dir-pescoco",
+      "nome": "pescoco",
+      "pai": "urso-marrom-lado-dir-corpo",
+      "pivo": [
+        229.3,
+        -285.7
+      ],
+      "ordem": 4
+    },
+    {
+      "id": "urso-marrom-lado-dir-cabeca",
+      "nome": "cabeca",
+      "pai": "urso-marrom-lado-dir-pescoco",
+      "pivo": [
+        350.43,
+        -263.31
+      ],
+      "ordem": 5
+    },
+    {
+      "id": "urso-marrom-lado-dir-pata-dianteira-R",
+      "nome": "pata-dianteira-R",
+      "pai": "urso-marrom-lado-dir-corpo",
+      "pivo": [
+        205.17,
+        -220.53
+      ],
+      "ordem": 6
+    },
+    {
+      "id": "urso-marrom-lado-dir-pata-traseira-R",
+      "nome": "pata-traseira-R",
+      "pai": "urso-marrom-lado-dir-corpo",
+      "pivo": [
+        -205.17,
+        -220.53
+      ],
+      "ordem": 7
+    },
+    {
+      "id": "urso-marrom-lado-dir-pata-dianteira-R",
+      "nome": "pata-dianteira-R",
+      "pai": "urso-marrom-lado-dir-corpo",
+      "pivo": [
+        205.17,
+        -220.53
+      ],
+      "ordem": 8
+    }
+  ]
+}
