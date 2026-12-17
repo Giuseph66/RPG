@@ -656,3 +656,35 @@ describe("FirebaseFirestoreSyncAdapter", () => {
     expect(result).toEqual({ ok: false, error: expect.objectContaining({ code: "remote-network", retryable: true }) });
   });
 });
+
+describe("cópia de garantia da ficha", () => {
+  const path = `users/player-1/characters/${characterId}`;
+  const copy = (revision: number) => operation({
+    operationId: asCommandId(`character-private-copy:player-1:${characterId}:${revision}`),
+    aggregateType: "character",
+    aggregateId: characterId,
+    baseRevision: asRevision(revision),
+    scope: { ownerUid: asAccountId("player-1") },
+    payload: { id: characterId, revision, name: "Heroína", ownerUid: "player-1", schemaVersion: 1 },
+  });
+
+  it("não regrava quando a conta já tem essa revisão ou uma mais nova", async () => {
+    for (const stored of [5, 9]) {
+      const fake = fakeFirestore({ [path]: { id: characterId, ownerUid: "player-1", revision: stored } });
+      const adapter = new FirebaseFirestoreSyncAdapter({ firestore: {} as never, ownerUid: "player-1", deps: fake.deps as never });
+      expect(await adapter.apply(copy(5))).toMatchObject({ ok: true, value: { kind: "acked", remoteRevision: stored } });
+      expect(fake.setCalls).toHaveLength(0);
+    }
+  });
+
+  it("grava quando a conta ainda não tem a cópia ou ela está atrasada", async () => {
+    for (const initial of [{}, { [path]: { id: characterId, ownerUid: "player-1", revision: 2 } }] as Record<string, Record<string, unknown>>[]) {
+      const fake = fakeFirestore(initial);
+      const adapter = new FirebaseFirestoreSyncAdapter({ firestore: {} as never, ownerUid: "player-1", deps: fake.deps as never });
+      expect(await adapter.apply(copy(5))).toMatchObject({ ok: true, value: { kind: "acked" } });
+      expect(fake.setCalls).toHaveLength(1);
+      expect(fake.setCalls[0]!.path).toBe(path);
+    }
+  });
+});
+

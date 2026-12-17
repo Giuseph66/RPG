@@ -56,7 +56,15 @@ export async function protectOwnCharacters(options: ProtectOwnCharactersOptions)
   const released: Uuid[] = [];
   let copied = 0;
 
+  // Revisões que este aparelho já mandou (ou vai mandar) para a conta pela gravação normal da ficha.
+  function alreadyCopied(character: Character, past: readonly SyncOperation[]): boolean {
+    return past.some((operation) => operation.aggregateType === "character" && operation.mutation === "upsert" && String(operation.aggregateId) === String(character.id) &&
+      operation.scope?.campaignId === undefined && operation.scope?.ownerUid === options.ownerUid && operation.status !== "failed" &&
+      Number((operation.payload as { readonly revision?: unknown } | undefined)?.revision ?? -1) >= character.revision);
+  }
+
   async function queueCopy(character: Character, baseRevision: Revision): Promise<Result<void, AppError>> {
+    if (alreadyCopied(character, sent)) return ok(undefined);
     const operationId = asCommandId(`character-private-copy:${options.ownerUid}:${character.id}:${character.revision}`);
     const existing = await options.outbox.get(operationId);
     if (existing.ok) return ok(undefined);
@@ -83,6 +91,21 @@ export async function protectOwnCharacters(options: ProtectOwnCharactersOptions)
   const history = options.history ? await options.history() : ok([] as readonly SyncOperation[]);
   if (!history.ok) return history;
   const dropped = droppedPrivateCopies(history.value, options.ownerUid);
+  const sent = history.value;
+
+  // Cópias de garantia que falharam só por repetirem uma revisão já gravada: dá baixa, para não ficarem como erro.
+  for (const operation of sent) {
+    if (operation.status !== "failed" || !String(operation.operationId).startsWith("character-private-copy:")) continue;
+    const revision = Number((operation.payload as { readonly revision?: unknown } | undefined)?.revision ?? Number.NaN);
+    const covered = sent.some((other) => other !== operation && other.status === "acked" && other.mutation === "upsert" && other.aggregateType === "character" &&
+      String(other.aggregateId) === String(operation.aggregateId) && other.scope?.campaignId === undefined && other.scope?.ownerUid === options.ownerUid &&
+      Number((other.payload as { readonly revision?: unknown } | undefined)?.revision ?? -1) >= revision);
+    if (!covered) continue;
+    const started = await options.outbox.markSyncing(operation.operationId);
+    if (!started.ok) return started;
+    const done = await options.outbox.markAcked(operation.operationId);
+    if (!done.ok) return done;
+  }
 
   for (const summary of listed.value) {
     const lost = dropped.has(String(summary.id));

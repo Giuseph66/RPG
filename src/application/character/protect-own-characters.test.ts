@@ -18,6 +18,7 @@ const campaignId = asUuid("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
 function setup(characters: readonly Character[], membershipStatus: "active" | "revoked" | "none", past: readonly SyncOperation[] = []) {
   const stored = new Map(characters.map((character) => [character.id, character]));
   const operations: SyncOperation[] = [];
+  const cleared: string[] = [];
   const repository = {
     async list() { return ok([...stored.values()].map((character) => ({ id: character.id, name: character.name, campaignId: character.campaignId, ownerUid: character.ownerUid }))); },
     async get(id: string) { return ok(stored.get(id as never)!); },
@@ -37,9 +38,11 @@ function setup(characters: readonly Character[], membershipStatus: "active" | "r
   const outbox = {
     async get(id: string) { const found = operations.find((operation) => operation.operationId === id); return found ? ok(found) : err(appError.notFound("sync-operation", id)); },
     async enqueue(operation: SyncOperation) { operations.push(operation); return ok(operation); },
+    async markSyncing(id: string) { cleared.push(`syncing:${id}`); return ok({} as SyncOperation); },
+    async markAcked(id: string) { cleared.push(`acked:${id}`); return ok({} as SyncOperation); },
   } as unknown as OutboxRepository;
   const run = () => protectOwnCharacters({ characters: repository, memberships, outbox, ownerUid: player, clock: { now: () => asIsoTimestamp("2026-12-17T12:00:00.000Z") }, history: async () => ok([...past, ...operations]) });
-  return { stored, operations, run };
+  return { stored, operations, cleared, run };
 }
 
 const linked: Character = { ...minimalCharacter, campaignId, ownerUid: player, revision: asRevision(5) };
@@ -106,6 +109,26 @@ describe("protectOwnCharacters", () => {
       expect(await run()).toMatchObject({ ok: true, value: { copied: 0 } });
       expect(operations).toHaveLength(0);
     }
+  });
+
+  it("não repete a cópia de uma revisão que a gravação normal já mandou para a conta", async () => {
+    const mirrored = { aggregateType: "character", aggregateId: linked.id, mutation: "upsert", status: "acked", scope: { ownerUid: player }, payload: { revision: 5 }, createdAt: asIsoTimestamp("2026-12-10T10:00:00.000Z") } as unknown as SyncOperation;
+    const done = setup([linked], "active", [mirrored]);
+    expect(await done.run()).toMatchObject({ ok: true, value: { copied: 0 } });
+    expect(done.operations).toHaveLength(0);
+    // Se aquela tentativa falhou, ou é de uma revisão antiga, a cópia é enviada.
+    for (const past of [{ ...mirrored, status: "failed" }, { ...mirrored, payload: { revision: 4 } }] as unknown as SyncOperation[]) {
+      const retry = setup([linked], "active", [past]);
+      expect(await retry.run()).toMatchObject({ ok: true, value: { copied: 1 } });
+    }
+  });
+
+  it("dá baixa nas cópias que falharam por repetir uma revisão já gravada, e só nelas", async () => {
+    const op = (operationId: string, status: string, revision: number) => ({ operationId, aggregateType: "character", aggregateId: linked.id, mutation: "upsert", status, scope: { ownerUid: player }, payload: { revision }, createdAt: asIsoTimestamp("2026-12-10T10:00:00.000Z") }) as unknown as SyncOperation;
+    const past = [op("cmd-1", "acked", 5), op("character-private-copy:a", "failed", 5), op("character-private-copy:b", "failed", 9), op("cmd-2", "failed", 5)];
+    const { run, cleared } = setup([linked], "active", past);
+    expect((await run()).ok).toBe(true);
+    expect(cleared).toEqual(["syncing:character-private-copy:a", "acked:character-private-copy:a"]);
   });
 });
 

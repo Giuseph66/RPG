@@ -765,6 +765,12 @@ export class FirebaseFirestoreSyncAdapter implements RemoteSyncAdapter {
         if (data !== undefined && canRecoverAccountBootstrap(operation, data, this.ownerUid)) {
           return { kind: "acked", remoteRevision: actual } satisfies RemoteSyncApplyResult;
         }
+        // Cópia de garantia da ficha (`protectOwnCharacters`): se a conta já tem essa revisão ou uma mais nova,
+        // não há o que gravar. Sem isto, as regras recusam a repetição e a fila fica com erro.
+        if (operation.aggregateType === "character" && operation.mutation === "upsert" && String(operation.operationId).startsWith("character-private-copy:") &&
+          path.value.startsWith("users/") && data?.ownerUid === this.ownerUid && isRecord(operation.payload) && typeof operation.payload.revision === "number" && actual >= operation.payload.revision) {
+          return { kind: "acked", remoteRevision: actual } satisfies RemoteSyncApplyResult;
+        }
         const creatingRemoteDocument = operation.mutation === "upsert" && !snapshot.exists();
         // Ficha que entra ou volta de uma campanha: a cópia privada ficou parada na revisão de
         // antes do vínculo (versões antigas não a apagavam). Atrasada e da mesma conta, ela não
