@@ -36,6 +36,30 @@ describe("StatBlockEditor", () => {
     await unmount();
   });
 
+  it("cadastra testes de resistência e perícias: proficiente, penalidade negativa e volta ao automático", async () => {
+    const onChange = vi.fn();
+    const { container, unmount } = await mount(<StatBlockEditor name="Capitão da guarda" onChange={onChange} />);
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.includes("Adicionar bloco estatístico"))!);
+    const type = async (input: HTMLInputElement, value: string) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      await fireEvent(input, new Event("input", { bubbles: true }));
+    };
+    const latest = () => onChange.mock.lastCall?.[0] as CreatureStatBlock;
+    // Rascunho: atributos 10 e ND 0, então proficiência +2 e modificadores +0.
+    await click(container.querySelector('button[aria-label="Furtividade: proficiente (+2)"]')!);
+    expect(latest().skills).toEqual({ stealth: 2 });
+    expect(container.querySelector('button[aria-label="Furtividade: proficiente (+2)"]')?.getAttribute("aria-pressed")).toBe("true");
+    const wisdomSave = container.querySelector<HTMLInputElement>('input[aria-label="Teste de resistência de Sabedoria: bônus"]')!;
+    await type(wisdomSave, "-3");
+    expect(latest().savingThrows).toEqual({ wis: -3 });
+    expect(wisdomSave.closest("[data-state]")?.getAttribute("data-state")).toBe("penalty");
+    // Os campos também entram no JSON avançado, que é a fonte completa do bloco.
+    expect((container.querySelector('textarea[aria-describedby="stat-block-advanced-help"]') as HTMLTextAreaElement).value).toContain('"wis": -3');
+    await type(container.querySelector<HTMLInputElement>('input[aria-label="Furtividade: bônus"]')!, "");
+    expect(latest().skills).toBeUndefined();
+    await unmount();
+  });
+
   it("edita traços, ações e idiomas com campos guiados", async () => {
     const onChange = vi.fn();
     const { container, unmount } = await mount(<StatBlockEditor name="Coruja cinzenta" onChange={onChange} />);

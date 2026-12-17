@@ -14,7 +14,7 @@ const DAMAGE_LABELS: Readonly<Record<DamageType, string>> = {
   acid: "ácido", bludgeoning: "concussão", cold: "frio", fire: "fogo", force: "força", lightning: "elétrico", necrotic: "necrótico",
   piercing: "perfurante", poison: "veneno", psychic: "psíquico", radiant: "radiante", slashing: "cortante", thunder: "trovejante",
 };
-const SKILL_LABELS: Readonly<Record<Skill, string>> = {
+export const SKILL_LABELS: Readonly<Record<Skill, string>> = {
   acrobatics: "Acrobacia", "animal-handling": "Adestrar Animais", arcana: "Arcanismo", athletics: "Atletismo", deception: "Enganação",
   history: "História", insight: "Intuição", intimidation: "Intimidação", investigation: "Investigação", medicine: "Medicina", nature: "Natureza",
   perception: "Percepção", performance: "Atuação", persuasion: "Persuasão", religion: "Religião", "sleight-of-hand": "Prestidigitação", stealth: "Furtividade", survival: "Sobrevivência",
@@ -41,14 +41,27 @@ function speedText(block: CreatureStatBlock, hiddenSpeeds: readonly ("flyCm" | "
     return value === undefined ? [] : [`${label}: ${meters(value)}${field === "flyCm" && block.speeds.hover ? " (paira)" : ""}`];
   }).concat(hiddenSpeeds.length === 0 && block.speeds.sourceText ? [block.speeds.sourceText] : []);
 }
-/** Todas as perícias em ordem alfabética, com o bônus publicado ou, sem ele, o modificador do atributo. */
-function allSkills(creature: CreatureStatBlock): readonly { readonly skill: Skill; readonly bonus: number; readonly proficient: boolean }[] {
+/** Valor informado acima do modificador = proficiente (ou bônus extra); abaixo = penalidade; ausente = só o modificador. */
+type RollTone = "proficient" | "penalty" | undefined;
+function rollTone(listed: number | undefined, modifier: number): RollTone {
+  if (listed === undefined || listed === modifier) return undefined;
+  return listed > modifier ? "proficient" : "penalty";
+}
+const TONE_TEXT: Readonly<Record<NonNullable<RollTone>, string>> = { proficient: " (proficiente)", penalty: " (penalidade)" };
+
+/** Todas as perícias em ordem alfabética, com o bônus informado ou, sem ele, o modificador do atributo. */
+function allSkills(creature: CreatureStatBlock): readonly { readonly skill: Skill; readonly bonus: number; readonly tone: RollTone }[] {
   return (Object.keys(SKILL_LABELS) as Skill[])
     .map((skill) => {
       const listed = creature.skills?.[skill];
-      return { skill, bonus: listed ?? abilityModifier(creature.abilityScores[SKILL_ABILITY[skill]]), proficient: listed !== undefined };
+      const modifier = abilityModifier(creature.abilityScores[SKILL_ABILITY[skill]]);
+      return { skill, bonus: listed ?? modifier, tone: rollTone(listed, modifier) };
     })
     .sort((left, right) => SKILL_LABELS[left.skill].localeCompare(SKILL_LABELS[right.skill], "pt-BR"));
+}
+function hasPenalty(creature: CreatureStatBlock): boolean {
+  return ABILITIES.some((ability) => rollTone(creature.savingThrows?.[ability], abilityModifier(creature.abilityScores[ability])) === "penalty")
+    || allSkills(creature).some((entry) => entry.tone === "penalty");
 }
 
 /** Visão do mestre: valor e modificador de cada atributo, mais os seis testes de resistência já somados. */
@@ -59,7 +72,9 @@ function RollAbilities({ creature }: { readonly creature: CreatureStatBlock }) {
       <tr><th scope="row" className={styles.rowLabel}>Valor</th>{ABILITIES.map((ability) => <td key={ability}><span className={styles.score}>{creature.abilityScores[ability]}</span><span className={styles.mod} aria-label={`modificador ${signed(abilityModifier(creature.abilityScores[ability]))}`}>{signed(abilityModifier(creature.abilityScores[ability]))}</span></td>)}</tr>
       <tr><th scope="row" className={styles.rowLabel}>Resist.</th>{ABILITIES.map((ability) => {
         const listed = creature.savingThrows?.[ability];
-        return <td key={ability} data-proficient={listed !== undefined || undefined}>{signed(listed ?? abilityModifier(creature.abilityScores[ability]))}{listed !== undefined ? <span className={styles.srOnly}> (proficiente)</span> : null}</td>;
+        const modifier = abilityModifier(creature.abilityScores[ability]);
+        const tone = rollTone(listed, modifier);
+        return <td key={ability} data-tone={tone}>{signed(listed ?? modifier)}{tone ? <span className={styles.srOnly}>{TONE_TEXT[tone]}</span> : null}</td>;
       })}</tr>
     </tbody>
   </table></div>;
@@ -68,10 +83,13 @@ function RollAbilities({ creature }: { readonly creature: CreatureStatBlock }) {
 /** Visão do mestre: as 18 perícias com o bônus final, para pedir qualquer teste sem fazer conta. */
 function RollSkills({ creature }: { readonly creature: CreatureStatBlock }) {
   return <section className={styles.rollSkills} aria-label="Perícias">
-    <p className={styles.rollHeading}><strong>Perícias</strong><span className={styles.rollLegend}><span className={styles.swatch} aria-hidden="true" />proficiente</span></p>
-    <ul>{allSkills(creature).map(({ skill, bonus, proficient }) => <li key={skill} data-proficient={proficient || undefined}>
+    <p className={styles.rollHeading}><strong>Perícias</strong><span className={styles.rollLegends}>
+      <span className={styles.rollLegend}><span className={styles.swatch} aria-hidden="true" />proficiente</span>
+      {hasPenalty(creature) ? <span className={styles.rollLegend}><span className={[styles.swatch, styles.swatchPenalty].join(" ")} aria-hidden="true" />penalidade</span> : null}
+    </span></p>
+    <ul>{allSkills(creature).map(({ skill, bonus, tone }) => <li key={skill} data-tone={tone}>
       <span className={styles.skillName}>{SKILL_LABELS[skill]}<small>{ABILITY_LABELS[SKILL_ABILITY[skill]]}</small></span>
-      <strong>{signed(bonus)}</strong>{proficient ? <span className={styles.srOnly}> (proficiente)</span> : null}
+      <strong>{signed(bonus)}</strong>{tone ? <span className={styles.srOnly}>{TONE_TEXT[tone]}</span> : null}
     </li>)}</ul>
   </section>;
 }

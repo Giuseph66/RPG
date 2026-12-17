@@ -107,6 +107,20 @@ describe("AccountPanel", () => {
     await mounted.unmount();
   });
 
+  it("depois de criada a conta, o papel aparece só como texto e não tem opções para trocar", async () => {
+    const auth = fakeAuth({ uid: "user-1", email: "mestre@example.com" });
+    const membership = {
+      localActor: () => undefined,
+      ensureAccount: vi.fn(async () => ok({ displayName: "Mestre", preferredCampaignRole: "master" as const })),
+    } as unknown as import("@application/membership").MembershipService;
+    const mounted = await mount(<AccountPanel auth={auth} availability={{ available: true }} membership={membership} />);
+    await act(async () => { await Promise.resolve(); });
+    expect(mounted.container.querySelectorAll('input[type="radio"]')).toHaveLength(0);
+    expect(mounted.container.textContent).toContain("Não pode ser alterado depois");
+    expect(mounted.container.textContent).toContain("Mestre");
+    await mounted.unmount();
+  });
+
   it("mostra erro acionável e limpa a senha", async () => {
     const auth = fakeAuth();
     const credentialsError: AuthError = { code: "auth-credentials-error", reason: "wrong-password", message: "wrong" };

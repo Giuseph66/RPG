@@ -299,7 +299,7 @@ export function Compendium({ entries, filters = DEFAULT_FILTERS, categories = []
         {ruleEntries.length > 0 && !creaturesFirst ? rulesGroup : null}
         <ResultGroup titleId="compendium-book-creatures" title={creatureCategory ? "Do livro" : "Criaturas do livro"} count={bookCreatures.length.toLocaleString("pt-BR")} collapsed={Boolean(collapsedGroups.book)} onToggle={() => toggleGroup("book")}>{bookCreatures.length ? renderRows(bookCreatures, "Criaturas do livro") : <p className={styles.groupEmpty}>Nenhuma criatura do livro para estes filtros.</p>}</ResultGroup>
         {ruleEntries.length > 0 && creaturesFirst ? rulesGroup : null}
-        {showExpanded && expandedCreatures ? <ExpandedCreatureGroup catalog={expandedCreatures} query={filters.query.trim()} creatureTypes={filters.creatureTypes} challenges={filters.challenges} includeReferences={showReferences} onOpen={setExpandedEntry} collapsed={collapsedGroups.expanded !== false} onToggle={() => toggleGroup("expanded")} /> : null}
+        {showExpanded && expandedCreatures ? <ExpandedCreatureGroup catalog={expandedCreatures} query={filters.query.trim()} creatureTypes={filters.creatureTypes} challenges={filters.challenges} armorClass={filters.creatureArmorClass} hitPoints={filters.creatureHitPoints} includeReferences={showReferences} onOpen={setExpandedEntry} collapsed={collapsedGroups.expanded !== false} onToggle={() => toggleGroup("expanded")} /> : null}
       </>}
       {expandedCreatures && !filters.category && filters.query.trim() ? <button type="button" className={styles.loadMore} onClick={() => updateFilter({ category: "creature" })}>Procurar “{filters.query.trim()}” também nas criaturas ampliadas</button> : null}
     </section> : null}

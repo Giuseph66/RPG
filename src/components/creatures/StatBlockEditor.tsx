@@ -1,13 +1,13 @@
 import { useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
-import { CaretDown, Heart, IdentificationCard, ListBullets, Plus, Sparkle, Sword, Trash, Trophy, PersonSimpleRun, Barbell, Eye } from "@phosphor-icons/react";
+import { CaretDown, Heart, IdentificationCard, ListBullets, Plus, Sparkle, Sword, Trash, Trophy, PersonSimpleRun, Barbell, Eye, ShieldCheck } from "@phosphor-icons/react";
 import { asEntityId, asRulesetId } from "@domain/contracts/ids";
-import { asCentimeters, type Ability, type DamageType, type DiceFaces } from "@domain/contracts/primitives";
+import { asCentimeters, type Ability, type DamageType, type DiceFaces, type Skill } from "@domain/contracts/primitives";
 import { CREATURE_TYPES, isCreatureStatBlock, type CreatureAction, type CreatureSense, type CreatureStatBlock, type CreatureStatBlockSuggestion, type CreatureStatBlockSuggestionInput, type CreatureTrait, type CreatureType } from "@domain/creatures";
 import type { AppError, Result } from "@domain/contracts/errors";
-import { abilityModifier } from "@domain/rules/core/modifiers";
+import { abilityModifier, SKILL_ABILITY } from "@domain/rules/core/modifiers";
 import { Button, InlineStatus } from "@components/ui";
-import { StatBlock } from "./StatBlock";
+import { SKILL_LABELS, StatBlock } from "./StatBlock";
 import styles from "./stat-block-editor.module.css";
 
 const ABILITIES: readonly Ability[] = ["str", "dex", "con", "int", "wis", "cha"];
@@ -72,6 +72,20 @@ function formatModifier(score: number): string {
   return `${modifier < 0 ? "−" : "+"}${Math.abs(modifier)}`;
 }
 
+/** Bônus impresso com sinal tipográfico: +3, +0, −1. */
+function formatBonus(value: number): string {
+  return `${value < 0 ? "−" : "+"}${Math.abs(value)}`;
+}
+
+/** Bônus de proficiência pelo ND (tabela do Manual dos Monstros): ND 0–4 = +2, 5–8 = +3 … 29–30 = +9. */
+function proficiencyFromChallenge(challenge: CreatureStatBlock["challengeRating"]): number {
+  if (!challenge) return 2;
+  const value = challenge.numerator / challenge.denominator;
+  return value < 1 ? 2 : Math.floor((value - 1) / 4) + 2;
+}
+
+const SORTED_SKILLS: readonly Skill[] = (Object.keys(SKILL_LABELS) as Skill[]).sort((left, right) => SKILL_LABELS[left].localeCompare(SKILL_LABELS[right], "pt-BR"));
+
 function formatChallenge(challenge: NonNullable<CreatureStatBlock["challengeRating"]>): string {
   return challenge.denominator === 1 ? String(challenge.numerator) : `${challenge.numerator}/${challenge.denominator}`;
 }
@@ -135,6 +149,8 @@ export function StatBlockEditor({ value, name, onChange, onValidityChange, creat
   const [suggestionReasons, setSuggestionReasons] = useState<readonly string[]>([]);
   const [suggestionError, setSuggestionError] = useState<string>();
   const baseId = useId();
+  // Abre já expandida só se a criatura chegou com valores; não fecha sozinha quando o mestre limpa tudo.
+  const [rollsOpen] = useState(() => Boolean(Object.keys(value?.savingThrows ?? {}).length || Object.keys(value?.skills ?? {}).length));
 
   useEffect(() => {
     setBlock(value);
@@ -208,6 +224,12 @@ export function StatBlockEditor({ value, name, onChange, onValidityChange, creat
     if (advancedError) return;
     updateAdvancedField("senses", updateList(block.senses, index, sense));
   };
+  const updateRoll = (key: "savingThrows" | "skills", entry: Ability | Skill, nextValue: number | undefined) => {
+    if (advancedError) return;
+    const next: Record<string, number> = { ...(block[key] ?? {}) };
+    if (nextValue === undefined) delete next[entry]; else next[entry] = Math.round(nextValue);
+    updateAdvancedField(key, (Object.keys(next).length ? next : undefined) as CreatureStatBlock[typeof key]);
+  };
   const updateLanguageList = (raw: string) => updateAdvancedField("languages", raw.split("\n").map((item) => item.trim()).filter(Boolean));
   const updateNotes = (raw: string) => updateAdvancedField("additionalInfo", { ...block.additionalInfo, notes: raw || undefined });
   const updateAction = (index: number, patch: Partial<CreatureAction>) => {
@@ -247,6 +269,24 @@ export function StatBlockEditor({ value, name, onChange, onValidityChange, creat
   const traitCount = block.traits?.length ?? 0;
   const actionCount = block.actions?.length ?? 0;
   const senseCount = block.senses?.length ?? 0;
+  const proficiency = block.proficiencyBonus ?? proficiencyFromChallenge(block.challengeRating);
+  const rollCount = Object.keys(block.savingThrows ?? {}).length + Object.keys(block.skills ?? {}).length;
+  /** Linha de teste: vazio = automático (modificador); "Prof." soma a proficiência; qualquer outro número vale como está, inclusive negativo. */
+  const rollRow = (key: "savingThrows" | "skills", entry: Ability | Skill, label: string, ability: Ability) => {
+    const listed = key === "savingThrows" ? block.savingThrows?.[entry as Ability] : block.skills?.[entry as Skill];
+    const auto = abilityModifier(block.abilityScores[ability]);
+    const proficient = auto + proficiency;
+    const state = listed === undefined || listed === auto ? "auto" : listed === proficient ? "proficient" : listed > auto ? "bonus" : "penalty";
+    const status = { auto: "automático", proficient: "proficiente", bonus: "bônus extra", penalty: "penalidade" }[state];
+    const inputId = `${baseId}-${key}-${entry}`;
+    const statusId = `${inputId}-status`;
+    const kind = key === "savingThrows" ? `Teste de resistência de ${ABILITY_NAMES[ability]}` : label;
+    return <div className={styles.rollRow} data-state={state} key={entry}>
+      <label htmlFor={inputId} className={styles.rollName}>{label}<small>{ABILITY_LABELS[ability]}</small><span id={statusId} className={styles.rollStatus}>{status}</span></label>
+      <input id={inputId} type="number" step={1} value={listed ?? ""} placeholder={formatBonus(auto)} disabled={locked} aria-label={`${kind}: bônus`} aria-describedby={statusId} onChange={(event) => updateRoll(key, entry, optionalNumber(event.currentTarget.value))} />
+      <button type="button" className={styles.profToggle} aria-pressed={listed === proficient} disabled={locked} aria-label={`${kind}: proficiente (${formatBonus(proficient)})`} title={`Proficiente: ${formatBonus(auto)} do atributo ${formatBonus(proficiency)} de proficiência`} onClick={() => updateRoll(key, entry, listed === proficient ? undefined : proficient)}>Prof.</button>
+    </div>;
+  };
 
   return <section className={styles.editor} aria-labelledby="stat-block-editor-title">
     <div className={styles.editorHeading}>
@@ -332,6 +372,17 @@ export function StatBlockEditor({ value, name, onChange, onValidityChange, creat
           <input id={inputId} type="number" min={0} step={1} value={score} aria-describedby={modifierId} onChange={(event) => updateAbility(ability, Number(event.currentTarget.value))} />
         </div>;
       })}</div>
+    </Section>
+
+    <Section icon={<ShieldCheck size={18} weight="duotone" />} title="Testes de resistência e perícias" hint={`Vazio = automático (só o modificador do atributo). “Prof.” soma a proficiência (${formatBonus(proficiency)}). Para bônus extra ou penalidade, digite o valor final — aceita negativo.`} count={rollCount} collapsible defaultOpen={rollsOpen}>
+      <div className={styles.rollGroup} role="group" aria-labelledby={`${baseId}-saves`}>
+        <strong id={`${baseId}-saves`} className={styles.rollGroupTitle}>Testes de resistência</strong>
+        <div className={styles.rollGrid}>{ABILITIES.map((ability) => rollRow("savingThrows", ability, ABILITY_NAMES[ability], ability))}</div>
+      </div>
+      <div className={styles.rollGroup} role="group" aria-labelledby={`${baseId}-skills`}>
+        <strong id={`${baseId}-skills`} className={styles.rollGroupTitle}>Perícias</strong>
+        <div className={styles.rollGrid}>{SORTED_SKILLS.map((skill) => rollRow("skills", skill, SKILL_LABELS[skill], SKILL_ABILITY[skill]))}</div>
+      </div>
     </Section>
 
     <Section icon={<PersonSimpleRun size={18} weight="duotone" />} title="Deslocamento" hint="Em metros por turno (1,5 m equivalem a 5 pés). Deixe 0 nos movimentos que a criatura não tem.">

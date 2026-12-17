@@ -100,10 +100,13 @@
 .rollAbilities .score { display: block; }
 .rollAbilities .mod { display: block; color: var(--color-text-muted); font-size: .76rem; font-weight: 600; }
 .rollAbilities tbody tr + tr td { border-top: 2px solid rgba(13, 14, 15, .9); }
-.rollAbilities td[data-proficient], .rollSkills li[data-proficient] { color: #f6dfb1; background: color-mix(in srgb, var(--color-secondary) 24%, rgba(0, 0, 0, .22)); }
+.rollAbilities td[data-tone="proficient"], .rollSkills li[data-tone="proficient"] { color: #f6dfb1; background: color-mix(in srgb, var(--color-secondary) 24%, rgba(0, 0, 0, .22)); }
+.rollAbilities td[data-tone="penalty"], .rollSkills li[data-tone="penalty"] { color: #ffc2b8; background: color-mix(in srgb, var(--color-hp, #c0392b) 26%, rgba(0, 0, 0, .22)); }
 .rollSkills { display: grid; gap: .35rem; min-width: 0; }
 .rollHeading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: 0; }
 .rollHeading strong { color: #e3bd82; }
+.rollLegends { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: .2rem .6rem; }
+.swatch.swatchPenalty { background: color-mix(in srgb, var(--color-hp, #c0392b) 50%, transparent); border-color: color-mix(in srgb, var(--color-hp, #c0392b) 80%, transparent); }
 .rollLegend { display: inline-flex; align-items: center; gap: .3rem; color: var(--color-text-muted); font-size: .74rem; }
 .swatch { width: .7rem; height: .7rem; background: color-mix(in srgb, var(--color-secondary) 45%, transparent); border: 1px solid color-mix(in srgb, var(--color-secondary) 75%, transparent); border-radius: 2px; }
 .rollSkills ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr)); gap: .25rem; margin: 0; padding: 0; list-style: none; }

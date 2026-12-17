@@ -230,18 +230,7 @@ export function AccountPanel({ auth, availability, onBackToLocal, membership, sy
                 <p className={styles.sessionMeta}>UID: {session.uid}</p>
                 {membership ? <div className={styles.profileForm}>
                   <Input id="account-name" label="Nome na mesa" value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={80} />
-                  <fieldset className={styles.roleChoice}>
-                    <legend>Papel inicial nas campanhas novas</legend>
-                    <p className={styles.roleHint}>O papel de cada campanha continua definido pelo vínculo da mesa.</p>
-                    <label className={styles.roleOption}>
-                      <input type="radio" name="preferred-role-profile" value="player" checked={preferredRole === "player"} onChange={() => setPreferredRole("player")} />
-                      <span><strong>Colaborador</strong><small>Participar das mesas para as quais receber convite.</small></span>
-                    </label>
-                    <label className={styles.roleOption}>
-                      <input type="radio" name="preferred-role-profile" value="master" checked={preferredRole === "master"} onChange={() => setPreferredRole("master")} />
-                      <span><strong>Mestre</strong><small>Criar campanhas e acompanhar a companhia.</small></span>
-                    </label>
-                  </fieldset>
+                  <p className={styles.roleHint}>Papel escolhido na criação da conta: <strong>{preferredRole === "master" ? "Mestre" : "Colaborador"}</strong>. Não pode ser alterado depois.</p>
                   <Button variant="secondary" busy={busy} disabled={busy} onClick={() => void saveProfile()}>Salvar perfil</Button>
                   {profileMessage ? <InlineStatus tone={profileMessage.includes("salvo") ? "success" : "error"}>{profileMessage}</InlineStatus> : null}
                 </div> : null}
