@@ -294,5 +294,31 @@ describe("IndexedDbRemoteHydrationRepository", () => {
     expect(restored).toMatchObject({ name: "Heroína", ownerUid: "player" });
     expect(restored).not.toHaveProperty("campaignId");
   });
+
+  it("vínculo de jogador que sumiu da nuvem vira revogado; o do mestre e o de outra conta não mudam", async () => {
+    const repository = new IndexedDbRemoteHydrationRepository(db);
+    const put = (value: unknown) => new Promise<void>((resolve, reject) => {
+      const request = db.transaction([STORE_NAMES.memberships], "readwrite").objectStore(STORE_NAMES.memberships).put(value);
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    });
+    const all = () => new Promise<Record<string, unknown>[]>((resolve, reject) => {
+      const request = db.transaction([STORE_NAMES.memberships], "readonly").objectStore(STORE_NAMES.memberships).getAll();
+      request.onsuccess = () => resolve(request.result as Record<string, unknown>[]);
+      request.onerror = () => reject(request.error);
+    });
+    const link = (campaignId: string, accountId: string, role: string) => ({ campaignId, accountId, role, status: "active", revision: 4, createdAt: clock.now(), updatedAt: clock.now() });
+    await put(link("gone", "player", "player"));
+    await put(link("mine", "player", "master"));
+    await put(link("gone", "someone", "player"));
+    const status = async () => Object.fromEntries((await all()).map((item) => [`${item.campaignId}/${item.accountId}`, item.status]));
+
+    // Recorte em tempo real: não se conclui nada da ausência.
+    await repository.hydrate({ ownerUid: "player", pull: { records: [] }, pending: [], clock });
+    expect((await status())["gone/player"]).toBe("active");
+
+    await repository.hydrate({ ownerUid: "player", pull: { records: [], ownMembershipsComplete: true }, pending: [], clock });
+    expect(await status()).toMatchObject({ "gone/player": "revoked", "mine/player": "active", "gone/someone": "active" });
+  });
 });
 

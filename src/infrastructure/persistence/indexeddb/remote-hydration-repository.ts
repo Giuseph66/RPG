@@ -161,6 +161,32 @@ export class IndexedDbRemoteHydrationRepository implements RemoteHydrationPort {
       // Em campanhas de jogador o pull é a lista autoritativa do que continua visível:
       // mapas ocultados, criaturas escondidas e diários de outras contas saem deste aparelho.
       const pulledIds = new Set(input.pull.records.map((entry) => `${entry.aggregateType}|${entry.aggregateId}`));
+      // Vínculo de jogador que a nuvem já não tem (o mestre apagou a campanha) deixa de valer neste aparelho.
+      // Vira "revogado" com revisão 0: se o vínculo reaparecer, a versão remota vence.
+      if (input.pull.ownMembershipsComplete === true) {
+        const stored = await requestToPromise(tx.objectStore(STORE_NAMES.memberships).getAll()) as unknown[];
+        for (const raw of stored) {
+          const item = record(raw);
+          if (!item || item.accountId !== input.ownerUid || item.role !== "player" || item.status !== "active" || typeof item.campaignId !== "string") continue;
+          if (memberships.has(item.campaignId)) continue;
+          if (input.pending.some((operation) => operation.aggregateType === "membership" && operation.scope?.campaignId === item.campaignId)) continue;
+          await requestToPromise(tx.objectStore(STORE_NAMES.memberships).put({ ...item, status: "revoked", revision: 0 }));
+          applied += 1;
+          touched.push(`membership:${item.campaignId}:${input.ownerUid}`);
+        }
+      }
+      // Item excluído pelo mestre também sai dos outros aparelhos dele (ele lê a coleção inteira).
+      for (const visible of input.pull.visibleCampaigns ?? []) {
+        if (visible.role !== "master" || !allowedCampaigns.has(visible.campaignId) || (visible.types && !visible.types.includes("campaign-item"))) continue;
+        const local = await requestToPromise(tx.objectStore(STORE_NAMES.campaignItems).index("campaignId").getAll(visible.campaignId)) as unknown[];
+        for (const raw of local) {
+          const id = record(raw)?.id;
+          if (typeof id !== "string" || pulledIds.has(`campaign-item|${id}`) || pending.has(`campaign-item|${id}|${visible.campaignId}`) || pending.has(`campaign-item|${id}|`)) continue;
+          await requestToPromise(tx.objectStore(STORE_NAMES.campaignItems).delete(id));
+          applied += 1;
+          touched.push(`campaign-item:${id}`);
+        }
+      }
       for (const visible of input.pull.visibleCampaigns ?? []) {
         if (visible.role !== "player" || !allowedCampaigns.has(visible.campaignId)) continue;
         for (const [type, store] of [["map", STORE_NAMES.maps], ["journal", STORE_NAMES.journalEntries], ["sighting", STORE_NAMES.sightings], ["guess", STORE_NAMES.guesses], ["proposal", STORE_NAMES.proposals], ["item-proposal", STORE_NAMES.itemProposals], ["campaign-item", STORE_NAMES.campaignItems], ["creature", STORE_NAMES.creatures]] as const) {

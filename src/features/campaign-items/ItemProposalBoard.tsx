@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from "react";
 import { Plus } from "@phosphor-icons/react";
 
-import { AppModal, Badge, Button, InlineStatus } from "@components/ui";
+import { AppModal, Badge, Button, ConfirmModal, InlineStatus } from "@components/ui";
 import type { AppError, Result } from "@domain/contracts/errors";
 import { ITEM_LIMITS, validateItemDraft, type CampaignItem, type ItemDraft, type ItemProposal, type ItemProposalStatus } from "@domain/campaign/items";
 
@@ -25,6 +25,8 @@ export interface ItemProposalBoardProps {
   readonly onReview: (input: { readonly proposal: ItemProposal; readonly decision: "approve" | "reject"; readonly reviewedDraft?: ItemDraft; readonly reviewNote: string }) => Promise<Result<unknown, AppError>>;
   readonly onCreate: (draft: ItemDraft) => Promise<Result<unknown, AppError>>;
   readonly onUpdate: (item: CampaignItem, draft: ItemDraft) => Promise<Result<unknown, AppError>>;
+  readonly onSetDisabled: (item: CampaignItem, disabled: boolean) => Promise<Result<unknown, AppError>>;
+  readonly onDelete: (item: CampaignItem) => Promise<Result<unknown, AppError>>;
   /** Erro ao carregar a lista (ex.: regras do Firebase ainda não publicadas). */
   readonly loadError?: string;
 }
@@ -161,12 +163,30 @@ function DetailModal({ proposal, item, authorName, onClose, onReview, onEdit }: 
 }
 
 /** Painel do mestre: sugestões dos jogadores, itens aprovados e cadastro direto. Tudo abre em modal. */
-export function ItemProposalBoard({ proposals, items, authorName, onReview, onCreate, onUpdate, loadError }: ItemProposalBoardProps) {
+export function ItemProposalBoard({ proposals, items, authorName, onReview, onCreate, onUpdate, onSetDisabled, onDelete, loadError }: ItemProposalBoardProps) {
   const [reviewing, setReviewing] = useState<string>();
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<string>();
   const [viewing, setViewing] = useState<{ readonly kind: "proposal" | "item"; readonly id: string }>();
   const [message, setMessage] = useState<string>();
+  const [actionError, setActionError] = useState<string>();
+  const [deleting, setDeleting] = useState<string>();
+  const deletedItem = items.find((item) => item.id === deleting);
+  async function toggle(item: CampaignItem) {
+    setActionError(undefined);
+    const result = await onSetDisabled(item, !item.disabled);
+    if (!result.ok) { setActionError(result.error.message); return; }
+    setMessage(item.disabled ? `${item.draft.name} foi reativado e volta a aparecer na busca.` : `${item.draft.name} foi desativado: não aparece mais na busca; quem já tem continua usando.`);
+  }
+  async function confirmDelete() {
+    const item = deletedItem;
+    setDeleting(undefined);
+    if (!item) return;
+    setActionError(undefined);
+    const result = await onDelete(item);
+    if (!result.ok) { setActionError(result.error.message); return; }
+    setMessage(`${item.draft.name} foi excluído da campanha.`);
+  }
   const pending = useMemo(() => proposals.filter((proposal) => proposal.status === "pending").sort((left, right) => String(left.createdAt).localeCompare(String(right.createdAt))), [proposals]);
   const decided = useMemo(() => proposals.filter((proposal) => proposal.status !== "pending").sort((left, right) => String(right.updatedAt).localeCompare(String(left.updatedAt))).slice(0, 10), [proposals]);
   const reviewedProposal = proposals.find((proposal) => proposal.id === reviewing);
@@ -185,6 +205,7 @@ export function ItemProposalBoard({ proposals, items, authorName, onReview, onCr
       </div>
       {loadError ? <InlineStatus tone="warning">{loadError}</InlineStatus> : null}
       {message ? <InlineStatus tone="success">{message}</InlineStatus> : null}
+      {actionError ? <InlineStatus tone="error" assertive>{actionError}</InlineStatus> : null}
 
       <div>
         <h4 className={styles.sectionTitle}>Aguardando você ({pending.length})</h4>
@@ -220,8 +241,11 @@ export function ItemProposalBoard({ proposals, items, authorName, onReview, onCr
                   <span className={styles.cardMeta}>{describeDraft(item.draft)} · {formatKilograms(item.draft.weightGrams)} · {formatCopper(item.draft.valueCp)}</span>
                 </div>
                 <div className={styles.cardActions}>
+                  {item.disabled ? <Badge tone="warning">Desativado</Badge> : null}
                   <Button size="sm" variant="ghost" onClick={() => setViewing({ kind: "item", id: item.id })}>Ver</Button>
                   <Button size="sm" variant="secondary" onClick={() => setEditing(item.id)}>Editar</Button>
+                  <Button size="sm" variant="secondary" onClick={() => void toggle(item)}>{item.disabled ? "Reativar" : "Desativar"}</Button>
+                  <Button size="sm" variant="danger" onClick={() => setDeleting(item.id)}>Excluir</Button>
                 </div>
               </li>
             ))}
@@ -257,6 +281,16 @@ export function ItemProposalBoard({ proposals, items, authorName, onReview, onCr
         onClose={() => setViewing(undefined)}
         onReview={viewedProposal && viewedProposal.status === "pending" ? () => { setViewing(undefined); setReviewing(viewedProposal.id); } : undefined}
         onEdit={viewedItem ? () => { setViewing(undefined); setEditing(viewedItem.id); } : undefined}
+      />
+      <ConfirmModal
+        open={Boolean(deletedItem)}
+        title="Excluir item"
+        targetName={deletedItem?.draft.name ?? ""}
+        description="O item sai da campanha de vez. Fichas que já o têm passam a mostrá-lo como indisponível, sem bônus nem peso. Para só esconder da busca, use Desativar."
+        confirmLabel="Excluir item"
+        destructive
+        onConfirm={() => void confirmDelete()}
+        onClose={() => setDeleting(undefined)}
       />
       <ReviewModal
         proposal={reviewedProposal}

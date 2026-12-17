@@ -36,6 +36,7 @@ import { deriveCharacter } from "@domain/rules";
 import { deriveActionCapabilities, type DeriveActionCapabilitiesResult } from "@application/character/action-capabilities";
 import { composeCharacterRuleContent } from "@domain/character/creation/optional-rules";
 import { publishLocalCharacters } from "@application/character";
+import { visibleCampaigns } from "@application/membership/visible-campaigns";
 import { protectOwnCharacters } from "@application/character/protect-own-characters";
 import { createActionDispatcher } from "@application/character/action-dispatcher";
 import { createInventoryDispatcher } from "@application/character/inventory-dispatcher";
@@ -595,7 +596,12 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
       return uid ? current.activeCampaignIdsByAccount?.[uid] : current.activeCampaignId;
     };
     const storedCampaignId = storedCampaignFor(initialAccountUid);
-    const campaignToRestore = chooseCampaignForRestore(campaigns.value, storedCampaignId);
+    // Com conta conectada, só mesas dessa conta podem abrir (o aparelho guarda também mesas de outras contas e
+    // mesas de que a pessoa saiu).
+    const campaignsOfAccount = async (all: typeof campaigns.value, uid: string | undefined) => uid
+      ? (await visibleCampaigns(all, localMembership, asAccountId(uid))).map((entry) => entry.campaign)
+      : all;
+    const campaignToRestore = chooseCampaignForRestore(await campaignsOfAccount(campaigns.value, initialAccountUid), storedCampaignId);
     if (campaignToRestore) {
       const campaign = await services.campaign.hydrate(campaignToRestore.id);
       if (!campaign.ok) throw new Error(campaign.error.message);
@@ -605,6 +611,17 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
     // trocar de tela volte a ela. O fallback "mais recente" do boot nunca é gravado: se a escolha
     // salva ainda não chegou da nuvem neste aparelho, ela continua salva e é aplicada quando o
     // pull a trouxer (veja o tempo real, abaixo).
+    /** Depois de um sync (ou troca de conta), a mesa aberta deixa de valer se a conta não a vê mais. */
+    async function ensureVisibleActiveCampaign(): Promise<void> {
+      const uid = auth?.currentSession()?.uid;
+      const selected = services.campaign.store.selectedId;
+      if (!uid || !selected) return;
+      const listed = await services.campaign.list();
+      if (!listed.ok) return;
+      const visible = await campaignsOfAccount(listed.value, uid);
+      if (visible.some((campaign) => campaign.id === selected) || services.campaign.store.selectedId !== selected) return;
+      await services.campaign.select(chooseCampaignForRestore(visible)?.id);
+    }
     let persistedCampaignId = campaignToRestore?.id;
     let pendingPreferredCampaign = storedCampaignId !== undefined && storedCampaignId !== campaignToRestore?.id ? storedCampaignId : undefined;
     services.campaign.store.subscribe(() => {
@@ -681,12 +698,14 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
       const campaignId = services.campaign.store.selectedId;
       const items = campaignId ? await baseItemService.listItems(campaignId) : undefined;
       const ruleset = { id: activePack.manifest.id, version: activePack.manifest.version };
-      compendiumService.replaceGroup("campaign-items", items?.ok ? items.value.map((item) => catalogItemFromCampaignItem(item, ruleset)) : []);
+      compendiumService.replaceGroup("campaign-items", items?.ok ? items.value.filter((item) => !item.disabled).map((item) => catalogItemFromCampaignItem(item, ruleset)) : []);
     }
     const itemService: ItemService = {
       ...baseItemService,
       async createItem(input) { const result = await baseItemService.createItem(input); if (result.ok) await refreshCampaignEquipment(); return result; },
       async updateItem(item, draft) { const result = await baseItemService.updateItem(item, draft); if (result.ok) await refreshCampaignEquipment(); return result; },
+      async setItemDisabled(item, disabled) { const result = await baseItemService.setItemDisabled(item, disabled); if (result.ok) await refreshCampaignEquipment(); return result; },
+      async deleteItem(item) { const result = await baseItemService.deleteItem(item); if (result.ok) await refreshCampaignEquipment(); return result; },
       async reviewProposal(input) { const result = await baseItemService.reviewProposal(input); if (result.ok && result.value.item) await refreshCampaignEquipment(); return result; },
     };
     const wildShape = createWildShapeApplicationService({
@@ -966,6 +985,7 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
         if (!hydration || hydration === seenHydration) return;
         seenHydration = hydration;
         const touched = new Set(hydration.touched ?? []);
+        void ensureVisibleActiveCampaign();
         // Item avulso novo ou alterado por outra conta: o catálogo da mesa e as fichas se recalculam.
         if ([...touched].some((key) => key.startsWith("campaign-item:"))) void refreshCampaignEquipment();
         // A campanha salva chegou da nuvem depois do boot: volta para ela, salvo edição pendente.

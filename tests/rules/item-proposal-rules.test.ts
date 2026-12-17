@@ -205,6 +205,11 @@ describe.skipIf(!enabled)("regras Firestore de itens avulsos da campanha", () =>
     await expectDenied(updateDoc(doc(author.db, `${itemsPath}/${itemId}`), { "draft.name": "Hack", revision: 2 }));
     await expectDenied(deleteDoc(doc(author.db, `${itemsPath}/${itemId}`)));
     await expect(updateDoc(doc(master.db, `${itemsPath}/${itemId}`), { draft: draft({ name: "Amuleto editado" }), revision: 2, updatedAt: serverTimestamp(), operationId: "edit-ok" })).resolves.toBeUndefined();
+    // Desativar e excluir: só o mestre.
+    await expectDenied(updateDoc(doc(author.db, `${itemsPath}/${itemId}`), { disabled: true, revision: 3 }));
+    await expectDenied(updateDoc(doc(master.db, `${itemsPath}/${itemId}`), { disabled: "sim", revision: 3, updatedAt: serverTimestamp(), operationId: "bad-disable" }));
+    await expect(updateDoc(doc(master.db, `${itemsPath}/${itemId}`), { disabled: true, revision: 3, updatedAt: serverTimestamp(), operationId: "disable-ok" })).resolves.toBeUndefined();
+    await expect(deleteDoc(doc(master.db, `${itemsPath}/${itemId}`))).resolves.toBeUndefined();
   });
 
   it("recusa uma sugestão sem criar item", async () => {

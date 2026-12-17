@@ -934,6 +934,7 @@ export class FirebaseFirestoreSyncAdapter implements RemoteSyncAdapter {
       }
       const ALL_TYPES = ["campaign", "character", "session", "journal", "map", "sighting", "guess", "proposal", "item-proposal", "campaign-item", "creature"] as const;
       return ok({
+        ownMembershipsComplete: true,
         visibleCampaigns: [...activeCampaigns].map((campaignId) => ({
           campaignId,
           role: masterCampaigns.has(campaignId) ? "master" as const : "player" as const,

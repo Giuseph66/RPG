@@ -98,6 +98,16 @@ export function CampaignItemsBoardRoute({ registry, campaignId, viewerId, data, 
           data.refresh();
           return result;
         }}
+        onSetDisabled={async (item, disabled) => {
+          const result = await service.setItemDisabled(item, disabled);
+          data.refresh();
+          return result;
+        }}
+        onDelete={async (item) => {
+          const result = await service.deleteItem(item);
+          data.refresh();
+          return result;
+        }}
       />
     </Suspense>
   );
@@ -141,7 +151,7 @@ export function useCharacterCustomItems(registry: FeatureRegistry, character: Ch
   }, [service, campaignId, viewerId, character, version]);
 
   if (!service) return { catalogExtras: [], summaryById: new Map(), pendingItems: [] };
-  const catalogExtras = items.map((item): InventoryCatalogOption => ({
+  const catalogExtras = items.filter((item) => !item.disabled).map((item): InventoryCatalogOption => ({
     equipmentRef: { rulesetId: item.rulesetId, entityId: asEntityId(item.id) },
     name: item.draft.name,
     category: item.draft.category,

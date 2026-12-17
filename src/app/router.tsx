@@ -34,6 +34,7 @@ import { DRAFT_STEP_LABELS } from "@features/character/selection/types";
 import type { AccountSyncState } from "@features/account";
 import type { AccountCampaign } from "@features/account/types";
 import type { CampaignAdjustmentTarget, CollaborationCharacter } from "@features/collaboration/types";
+import { visibleCampaigns, type VisibleCampaign } from "@application/membership/visible-campaigns";
 import { CampaignItemsBoardRoute, useCampaignItemsBoardData, useCharacterCustomItems } from "./campaign-items-route";
 import { isCustomEquipmentId } from "@domain/contracts/definitions/equipment";
 import type { CampaignLogEntry } from "@domain/contracts/campaign-log";
@@ -569,7 +570,7 @@ function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerI
     const definition = pack?.equipment.get(item.equipmentRef.entityId);
     return {
       item,
-      name: definition?.name ?? item.customName ?? (isCustomEquipmentId(String(item.equipmentRef.entityId)) ? "Item da campanha (ainda não sincronizado)" : String(item.equipmentRef.entityId)),
+      name: definition?.name ?? item.customName ?? (isCustomEquipmentId(String(item.equipmentRef.entityId)) ? "Item da campanha indisponível" : String(item.equipmentRef.entityId)),
       category: definition?.category,
       unitWeightGrams: definition?.weightGrams,
       unitValueCp: definition?.valueCp,
@@ -849,6 +850,17 @@ export function DataManagementRoute({ registry, character, campaign }: { readonl
   return <Suspense fallback={<section aria-live="polite"><h1>Backup e recuperação</h1><InlineStatus tone="info">Carregando ferramentas de dados locais…</InlineStatus></section>}><LazyDataManagementPanel characterId={character?.value?.id} campaignId={campaign?.value?.id} status={status} error={error} preview={preview} pendingEnvelope={pendingEnvelope} recovery={recovery} onIntent={onIntent} /></Suspense>;
 }
 
+/** Campanhas que a conta atual pode ver (nunca tudo o que está gravado no aparelho). */
+async function listAccountCampaigns(registry: FeatureRegistry, accountId?: AccountId): Promise<readonly VisibleCampaign<Campaign>[] | undefined> {
+  const result = await registry.journey.service.list();
+  if (!result.ok) return undefined;
+  const membership = registry.membership;
+  const session = registry.account.auth?.currentSession();
+  const actorId = accountId ?? (session ? asAccountId(session.uid) : membership?.localActor?.()?.accountId);
+  if (!membership || !actorId) return result.value.map((item) => ({ campaign: item }));
+  return visibleCampaigns(result.value, membership, actorId);
+}
+
 function AccountRoute({ registry, navigate, syncState, syncMessage, campaign }: { readonly registry: FeatureRegistry; readonly navigate: (to: string) => void; readonly syncState?: AccountSyncState; readonly syncMessage?: string; readonly campaign?: AppRouterProps["campaign"] }) {
   const [accountUid, setAccountUid] = useState<string | null>(() => registry.account.auth?.currentSession()?.uid ?? null);
   const [campaigns, setCampaigns] = useState<readonly AccountCampaign[]>(campaign?.value ? [{ id: campaign.value.id, name: campaign.value.name }] : []);
@@ -866,24 +878,9 @@ function AccountRoute({ registry, navigate, syncState, syncMessage, campaign }: 
   }, [auth]);
   useEffect(() => {
     let active = true;
-    void registry.journey.service.list().then((result) => {
-      if (!active || !result.ok) return;
-      void (async () => {
-        if (!membership || !actorId) {
-          setCampaigns(result.value.map((item) => ({ id: item.id, name: item.name })));
-          return;
-        }
-        const memberships = await Promise.all(result.value.map((item) => membership.listMemberships({ actorId, campaignId: item.id })));
-        if (!active) return;
-        const campaignsWithRoles = result.value.map((item, index) => {
-          const result = memberships[index];
-          const entries = result?.ok ? result.value : [];
-          const own = entries.find((entry) => entry.accountId === actorId && entry.status === "active");
-          const participantCount = entries.filter((entry) => entry.status === "active").length;
-          return { id: item.id, name: item.name, ...(own ? { role: own.role } : {}), ...(result?.ok ? { participantCount } : {}) };
-        });
-        setCampaigns(campaignsWithRoles);
-      })();
+    void listAccountCampaigns(registry, actorId).then((listed) => {
+      if (!active || !listed) return;
+      setCampaigns(listed.map(({ campaign: item, role, participantCount }) => ({ id: item.id, name: item.name, ...(role ? { role } : {}), ...(participantCount === undefined ? {} : { participantCount }) })));
     });
     return () => { active = false; };
   }, [actorId, membership, registry.journey.service]);
@@ -920,9 +917,9 @@ function CollaborationRoute({ registry, campaign, navigate, view, playerOnly = f
   const [characters, setCharacters] = useState<readonly CollaborationCharacter[]>([]);
   useEffect(() => {
     let active = true;
-    void registry.journey.service.list().then((result) => { if (active && result.ok) setCampaigns(result.value); });
+    void listAccountCampaigns(registry).then((listed) => { if (active && listed) setCampaigns(listed.map((entry) => entry.campaign)); });
     return () => { active = false; };
-  }, [registry.journey.service, syncHydration]);
+  }, [registry, syncHydration]);
   useEffect(() => {
     let active = true;
     const portraitUrls: string[] = [];
@@ -1118,9 +1115,9 @@ function JourneyRoute({ registry, campaign, campaignRole, isAccountMaster, match
   const reload = useCallback(() => setVersion((value) => value + 1), []);
   useEffect(() => {
     let active = true;
-    void registry.journey.service.list().then((result) => { if (active && result.ok) setCampaigns(result.value); });
+    void listAccountCampaigns(registry).then((listed) => { if (active && listed) setCampaigns(listed.map((entry) => entry.campaign)); });
     return () => { active = false; };
-  }, [registry.journey.service, campaignId, syncHydration]);
+  }, [registry, campaignId, syncHydration]);
   useEffect(() => {
     let active = true;
     // Inclui as fichas de elenco: é no Elenco que elas são vinculadas e geridas.

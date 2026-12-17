@@ -116,3 +116,7 @@ FICHA — recuperação: `protectOwnCharacters` roda após cada leitura da nuvem
 
 FICHA — regra Firestore: o mestre só apaga a ficha de outro jogador em `campaigns/{id}/characters` se `users/{dono}/characters/{ficha}` existir. A limpeza de campanha apagada ignora as fichas recusadas. Publicada em 17/12/2026.
 
+ITEM — desativar e excluir (17/12/2026): `CampaignItem.disabled` esconde o item da busca e de Regras, sem mexer nas fichas. Excluir apaga a definição (com confirmação); fichas passam a mostrar "Item da campanha indisponível", sem efeito. A exclusão chega aos outros aparelhos do mestre e dos jogadores pela reconciliação do pull. Regras do Firestore aceitam `disabled: bool`.
+
+CONTA — campanhas visíveis (17/12/2026): o aparelho guarda campanhas de outras contas e de mesas abandonadas. `visibleCampaigns` é a regra única para Conta, Jornada, Participantes e a campanha ativa: vínculo ativo da conta, ou campanha local nunca compartilhada. Sem conta conectada, mostra o que há no aparelho. Numa leitura completa (`ownMembershipsComplete`), vínculo de jogador que a nuvem não tem mais vira `revoked` com revisão 0.
+

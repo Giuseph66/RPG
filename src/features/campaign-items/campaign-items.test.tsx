@@ -104,7 +104,7 @@ describe("ItemProposalBoard", () => {
   it("lista pendentes, itens e decididas, e aprova com ajustes do mestre", async () => {
     const onReview = vi.fn(async () => ok(undefined));
     const decided = proposal({ id: "item-proposal__00000000-0000-4000-8000-0000000000cc", status: "rejected", reviewNote: "Forte demais.", draft: { ...amulet, name: "Espada Sagrada" } });
-    const mounted = await open(<ItemProposalBoard proposals={[proposal(), decided]} items={[item]} authorName={() => "Ana"} onReview={onReview} onCreate={vi.fn()} onUpdate={vi.fn()} />);
+    const mounted = await open(<ItemProposalBoard proposals={[proposal(), decided]} items={[item]} authorName={() => "Ana"} onReview={onReview} onCreate={vi.fn()} onUpdate={vi.fn()} onSetDisabled={vi.fn()} onDelete={vi.fn()} />);
     expect(mounted.container.textContent).toContain("Aguardando você (1)");
     expect(mounted.container.textContent).toContain("Sugerido por Ana");
     expect(mounted.container.textContent).toContain("Anel de Prata");
@@ -125,7 +125,7 @@ describe("ItemProposalBoard", () => {
 
   it("aprova sem alterações sem mandar versão revisada, e recusa com recado", async () => {
     const onReview = vi.fn(async () => ok(undefined));
-    const mounted = await open(<ItemProposalBoard proposals={[proposal()]} items={[]} authorName={() => "Ana"} onReview={onReview} onCreate={vi.fn()} onUpdate={vi.fn()} />);
+    const mounted = await open(<ItemProposalBoard proposals={[proposal()]} items={[]} authorName={() => "Ana"} onReview={onReview} onCreate={vi.fn()} onUpdate={vi.fn()} onSetDisabled={vi.fn()} onDelete={vi.fn()} />);
     const reviewButton = () => [...mounted.container.querySelectorAll("button")].find((candidate) => candidate.textContent === "Revisar")!;
     await fireEvent(reviewButton(), new MouseEvent("click", { bubbles: true }));
     await fireEvent(button("Aprovar"), new MouseEvent("click", { bubbles: true }));
@@ -140,7 +140,7 @@ describe("ItemProposalBoard", () => {
 
   it("mostra o erro do serviço dentro do modal e não o fecha", async () => {
     const onReview = vi.fn(async () => ({ ok: false as const, error: { code: "validation-error" as const, field: "reviewedDraft", message: "Anel de Prata já existe entre os itens desta campanha." } }));
-    const mounted = await open(<ItemProposalBoard proposals={[proposal()]} items={[item]} authorName={() => "Ana"} onReview={onReview as never} onCreate={vi.fn()} onUpdate={vi.fn()} />);
+    const mounted = await open(<ItemProposalBoard proposals={[proposal()]} items={[item]} authorName={() => "Ana"} onReview={onReview as never} onCreate={vi.fn()} onUpdate={vi.fn()} onSetDisabled={vi.fn()} onDelete={vi.fn()} />);
     await fireEvent([...mounted.container.querySelectorAll("button")].find((candidate) => candidate.textContent === "Revisar")!, new MouseEvent("click", { bubbles: true }));
     await fireEvent(button("Aprovar"), new MouseEvent("click", { bubbles: true }));
     await vi.waitFor(() => expect(dialog().textContent).toContain("já existe entre os itens"));
@@ -158,7 +158,7 @@ describe("ItemProposalBoard", () => {
       weapon: { damageParts: [{ expression: { quantity: 1, faces: 8 }, damageType: "slashing" }], reachCm: 150 as never, abilityPolicy: { kind: "finesse", abilities: ["str", "dex"] }, proficiencyCategory: "martial", properties: ["finesse"] },
       bonuses: [{ kind: "attack-roll", amount: 1 }, { kind: "resistance", damageType: "fire" }],
     };
-    const mounted = await open(<ItemProposalBoard proposals={[proposal({ draft: weaponDraft })]} items={[]} authorName={() => "Ana (Clérigo)"} onReview={vi.fn()} onCreate={vi.fn()} onUpdate={vi.fn()} />);
+    const mounted = await open(<ItemProposalBoard proposals={[proposal({ draft: weaponDraft })]} items={[]} authorName={() => "Ana (Clérigo)"} onReview={vi.fn()} onCreate={vi.fn()} onUpdate={vi.fn()} onSetDisabled={vi.fn()} onDelete={vi.fn()} />);
     await fireEvent([...mounted.container.querySelectorAll("button")].find((candidate) => candidate.textContent === "Lâmina do Corvo")!, new MouseEvent("click", { bubbles: true }));
     const text = dialog().textContent ?? "";
     expect(text).toContain("Sugestão de item");
@@ -179,7 +179,7 @@ describe("ItemProposalBoard", () => {
   it("itens aprovados e sugestões decididas também abrem em modal", async () => {
     const approvedItem: CampaignItem = { id: "custom.item-00000000-0000-4000-8000-0000000000aa", campaignId: asUuid("00000000-0000-4000-8000-000000000001"), schemaVersion: 1, revision: asRevision(1), createdBy: asAccountId("master-1"), rulesetId: asRulesetId("phb-ptbr-local-2017"), draft: { ...amulet, name: "Anel de Prata" }, createdAt: now, updatedAt: now };
     const rejected = proposal({ id: "item-proposal__00000000-0000-4000-8000-0000000000cc", status: "rejected", reviewNote: "Forte demais.", reviewedAt: now, draft: { ...amulet, name: "Espada Sagrada" } });
-    const mounted = await open(<ItemProposalBoard proposals={[rejected]} items={[approvedItem]} authorName={() => "Ana"} onReview={vi.fn()} onCreate={vi.fn()} onUpdate={vi.fn()} />);
+    const mounted = await open(<ItemProposalBoard proposals={[rejected]} items={[approvedItem]} authorName={() => "Ana"} onReview={vi.fn()} onCreate={vi.fn()} onUpdate={vi.fn()} onSetDisabled={vi.fn()} onDelete={vi.fn()} />);
     await fireEvent([...mounted.container.querySelectorAll("button")].find((candidate) => candidate.textContent === "Anel de Prata")!, new MouseEvent("click", { bubbles: true }));
     expect(dialog().textContent).toContain("Item da campanha");
     expect(dialog().textContent).toContain("+1 na CA");
@@ -269,6 +269,34 @@ describe("campos numéricos do item", () => {
       await focus(extra); await type(extra, "40"); await blur(extra);
     });
     expect(draft.bonuses).toEqual([{ kind: "hit-points-max", amount: 40 }]);
+  });
+});
+
+describe("desativar e excluir item aprovado", () => {
+  const approved: CampaignItem = { id: "custom.item-00000000-0000-4000-8000-0000000000aa", campaignId: asUuid("00000000-0000-4000-8000-000000000001"), schemaVersion: 1, revision: asRevision(1), createdBy: asAccountId("master-1"), rulesetId: asRulesetId("phb-ptbr-local-2017"), draft: { ...amulet, name: "Anel de Prata" }, createdAt: now, updatedAt: now };
+  const inBoard = (container: HTMLElement, label: string) => [...container.querySelectorAll("button")].find((candidate) => candidate.textContent === label) as HTMLButtonElement;
+
+  it("desativa e reativa sem pedir confirmação", async () => {
+    const onSetDisabled = vi.fn(async () => ok(undefined));
+    const mounted = await open(<ItemProposalBoard proposals={[]} items={[approved]} authorName={() => "Ana"} onReview={vi.fn()} onCreate={vi.fn()} onUpdate={vi.fn()} onSetDisabled={onSetDisabled} onDelete={vi.fn()} />);
+    await fireEvent(inBoard(mounted.container, "Desativar"), new MouseEvent("click", { bubbles: true }));
+    expect(onSetDisabled).toHaveBeenLastCalledWith(approved, true);
+    const off = await open(<ItemProposalBoard proposals={[]} items={[{ ...approved, disabled: true }]} authorName={() => "Ana"} onReview={vi.fn()} onCreate={vi.fn()} onUpdate={vi.fn()} onSetDisabled={onSetDisabled} onDelete={vi.fn()} />);
+    expect(off.container.textContent).toContain("Desativado");
+    await fireEvent(inBoard(off.container, "Reativar"), new MouseEvent("click", { bubbles: true }));
+    expect(onSetDisabled).toHaveBeenLastCalledWith({ ...approved, disabled: true }, false);
+  });
+
+  it("excluir pede confirmação; cancelar não apaga", async () => {
+    const onDelete = vi.fn(async () => ok(undefined));
+    const mounted = await open(<ItemProposalBoard proposals={[]} items={[approved]} authorName={() => "Ana"} onReview={vi.fn()} onCreate={vi.fn()} onUpdate={vi.fn()} onSetDisabled={vi.fn()} onDelete={onDelete} />);
+    await fireEvent(inBoard(mounted.container, "Excluir"), new MouseEvent("click", { bubbles: true }));
+    expect(dialog().textContent).toContain("Anel de Prata");
+    await fireEvent(button("Cancelar"), new MouseEvent("click", { bubbles: true }));
+    expect(onDelete).not.toHaveBeenCalled();
+    await fireEvent(inBoard(mounted.container, "Excluir"), new MouseEvent("click", { bubbles: true }));
+    await fireEvent(button("Excluir item"), new MouseEvent("click", { bubbles: true }));
+    await vi.waitFor(() => expect(onDelete).toHaveBeenCalledWith(approved));
   });
 });
 

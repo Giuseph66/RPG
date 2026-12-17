@@ -146,6 +146,11 @@ export interface CampaignItem {
   readonly rulesetId: RulesetId;
   readonly proposalId?: string;
   readonly draft: ItemDraft;
+  /**
+   * Desativado pelo mestre: some da busca de itens e de Regras, mas quem já o tem na ficha continua usando.
+   * Excluir é outra coisa: apaga a definição.
+   */
+  readonly disabled?: boolean;
   readonly createdAt: IsoTimestamp;
   readonly updatedAt: IsoTimestamp;
 }
@@ -425,6 +430,7 @@ export function isCampaignItem(value: unknown): value is CampaignItem {
     value.schemaVersion === ITEM_SCHEMA_VERSION && typeof value.revision === "number" && Number.isInteger(value.revision) && value.revision >= 0 &&
     typeof value.createdBy === "string" && typeof value.rulesetId === "string" &&
     (value.proposalId === undefined || typeof value.proposalId === "string") &&
+    (value.disabled === undefined || typeof value.disabled === "boolean") &&
     isStoredDraft(value.draft) && isIsoLike(value.createdAt) && isIsoLike(value.updatedAt);
 }
 

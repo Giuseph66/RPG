@@ -55,6 +55,8 @@ export interface RemoteSyncPullResult {
    * Campanhas lidas por completo neste pull e o papel da conta nelas. Para jogadores, o
    * pull é a lista autoritativa do que ainda é visível; o que sumiu foi ocultado pelo mestre.
    */
+  /** `true` quando `records` traz todos os vínculos da própria conta (leitura completa, não um recorte em tempo real). */
+  readonly ownMembershipsComplete?: boolean;
   readonly visibleCampaigns?: readonly {
     readonly campaignId: string;
     readonly role: "master" | "player";

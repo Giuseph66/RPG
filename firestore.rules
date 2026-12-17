@@ -727,9 +727,10 @@ service cloud.firestore {
             data.createdBy is string && data.createdBy.size() > 0 &&
             data.rulesetId is string && data.rulesetId.size() > 0 &&
             (!('proposalId' in data) || data.proposalId is string) &&
+            (!('disabled' in data) || data.disabled is bool) &&
             validItemDraft(data.draft) &&
             data.createdAt is timestamp && data.updatedAt is timestamp && data.operationId is string &&
-            data.keys().hasOnly(['id', 'campaignId', 'schemaVersion', 'revision', 'createdBy', 'rulesetId', 'proposalId', 'draft', 'createdAt', 'updatedAt', 'ownerUid', 'operationId']);
+            data.keys().hasOnly(['id', 'campaignId', 'schemaVersion', 'revision', 'createdBy', 'rulesetId', 'proposalId', 'draft', 'disabled', 'createdAt', 'updatedAt', 'ownerUid', 'operationId']);
         }
         function validItemDraft(draft) {
           return draft is map && draft.name is string && draft.name.size() >= 2 && draft.name.size() <= 80 &&
