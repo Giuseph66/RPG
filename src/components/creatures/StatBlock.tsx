@@ -4,6 +4,7 @@ import { ArrowClockwise, MagnifyingGlassPlus, PawPrint, X } from "@phosphor-icon
 import { useModalBehavior } from "@components/ui/feedback/internal/useModalBehavior";
 import type { Ability, DamageType, Skill } from "@domain/contracts/primitives";
 import { isSafeCreatureImageSource, type CreatureAction, type CreatureStatBlock, type CreatureTrait } from "@domain/creatures";
+import { abilityModifier, SKILL_ABILITY } from "@domain/rules/core/modifiers";
 import styles from "./stat-block.module.css";
 
 const ABILITY_LABELS: Readonly<Record<Ability, string>> = { str: "FOR", dex: "DES", con: "CON", int: "INT", wis: "SAB", cha: "CAR" };
@@ -40,6 +41,41 @@ function speedText(block: CreatureStatBlock, hiddenSpeeds: readonly ("flyCm" | "
     return value === undefined ? [] : [`${label}: ${meters(value)}${field === "flyCm" && block.speeds.hover ? " (paira)" : ""}`];
   }).concat(hiddenSpeeds.length === 0 && block.speeds.sourceText ? [block.speeds.sourceText] : []);
 }
+/** Todas as perícias em ordem alfabética, com o bônus publicado ou, sem ele, o modificador do atributo. */
+function allSkills(creature: CreatureStatBlock): readonly { readonly skill: Skill; readonly bonus: number; readonly proficient: boolean }[] {
+  return (Object.keys(SKILL_LABELS) as Skill[])
+    .map((skill) => {
+      const listed = creature.skills?.[skill];
+      return { skill, bonus: listed ?? abilityModifier(creature.abilityScores[SKILL_ABILITY[skill]]), proficient: listed !== undefined };
+    })
+    .sort((left, right) => SKILL_LABELS[left.skill].localeCompare(SKILL_LABELS[right.skill], "pt-BR"));
+}
+
+/** Visão do mestre: valor e modificador de cada atributo, mais os seis testes de resistência já somados. */
+function RollAbilities({ creature }: { readonly creature: CreatureStatBlock }) {
+  return <div className={[styles.abilities, styles.rollAbilities].join(" ")} aria-label="Atributos e testes de resistência"><table>
+    <thead><tr><td className={styles.rowLabel} />{ABILITIES.map((ability) => <th key={ability} scope="col">{ABILITY_LABELS[ability]}</th>)}</tr></thead>
+    <tbody>
+      <tr><th scope="row" className={styles.rowLabel}>Valor</th>{ABILITIES.map((ability) => <td key={ability}><span className={styles.score}>{creature.abilityScores[ability]}</span><span className={styles.mod} aria-label={`modificador ${signed(abilityModifier(creature.abilityScores[ability]))}`}>{signed(abilityModifier(creature.abilityScores[ability]))}</span></td>)}</tr>
+      <tr><th scope="row" className={styles.rowLabel}>Resist.</th>{ABILITIES.map((ability) => {
+        const listed = creature.savingThrows?.[ability];
+        return <td key={ability} data-proficient={listed !== undefined || undefined}>{signed(listed ?? abilityModifier(creature.abilityScores[ability]))}{listed !== undefined ? <span className={styles.srOnly}> (proficiente)</span> : null}</td>;
+      })}</tr>
+    </tbody>
+  </table></div>;
+}
+
+/** Visão do mestre: as 18 perícias com o bônus final, para pedir qualquer teste sem fazer conta. */
+function RollSkills({ creature }: { readonly creature: CreatureStatBlock }) {
+  return <section className={styles.rollSkills} aria-label="Perícias">
+    <p className={styles.rollHeading}><strong>Perícias</strong><span className={styles.rollLegend}><span className={styles.swatch} aria-hidden="true" />proficiente</span></p>
+    <ul>{allSkills(creature).map(({ skill, bonus, proficient }) => <li key={skill} data-proficient={proficient || undefined}>
+      <span className={styles.skillName}>{SKILL_LABELS[skill]}<small>{ABILITY_LABELS[SKILL_ABILITY[skill]]}</small></span>
+      <strong>{signed(bonus)}</strong>{proficient ? <span className={styles.srOnly}> (proficiente)</span> : null}
+    </li>)}</ul>
+  </section>;
+}
+
 function scoreList(values: Partial<Readonly<Record<Ability, number>>> | Partial<Readonly<Record<Skill, number>>>, labels: Readonly<Record<string, string>>): string {
   return Object.entries(values).map(([key, value]) => `${labels[key] ?? key} ${signed(value!)}`).join(", ");
 }
@@ -83,6 +119,8 @@ export interface StatBlockProps {
   readonly hiddenSpeeds?: readonly ("flyCm" | "swimCm")[];
   /** Sem cartão próprio: usado dentro de um modal que já tem superfície, como os detalhes de Regras. */
   readonly embedded?: boolean;
+  /** Visão do mestre: modificadores, os seis testes de resistência e todas as perícias, já somados. */
+  readonly rollBonuses?: boolean;
 }
 
 export interface CreatureImageProps {
@@ -174,7 +212,7 @@ function CreatureAvatar({ creature }: { readonly creature: CreatureStatBlock }) 
 }
 
 /** Apresenta o bloco publicado por inteiro; não recalcula nem descarta campos da fonte. */
-export function StatBlock({ creature, headingLevel = 2, className, hitPointsOverride, hiddenSpeeds = [], embedded = false }: StatBlockProps) {
+export function StatBlock({ creature, headingLevel = 2, className, hitPointsOverride, hiddenSpeeds = [], embedded = false, rollBonuses = false }: StatBlockProps) {
   const Heading = `h${headingLevel}` as "h2" | "h3";
   const shownSpeeds = speedText(creature, hiddenSpeeds).filter((line) =>
     !(hiddenSpeeds.includes("flyCm") && line.startsWith("Voo:")) &&
@@ -194,10 +232,10 @@ export function StatBlock({ creature, headingLevel = 2, className, hitPointsOver
       {creature.experiencePoints !== undefined ? <div><dt>XP</dt><dd>{creature.experiencePoints.toLocaleString("pt-BR")}</dd></div> : null}
     </dl>
     {shownSpeeds.length || hiddenSpeeds.length ? <p className={styles.speedLine}>{shownSpeeds.join(" · ")}{hiddenSpeeds.length ? <span className={styles.disabledSpeeds}>{shownSpeeds.length ? " · " : "Deslocamento: "}{hiddenSpeeds.map((speed) => speed === "flyCm" ? "voo" : "natação").join(" e ")} indisponíveis nesta forma</span> : null}</p> : null}
-    <div className={styles.abilities} aria-label="Atributos"><table><thead><tr>{ABILITIES.map((ability) => <th key={ability} scope="col">{ABILITY_LABELS[ability]}</th>)}</tr></thead><tbody><tr>{ABILITIES.map((ability) => <td key={ability}>{creature.abilityScores[ability]}</td>)}</tr></tbody></table></div>
+    {rollBonuses ? <><RollAbilities creature={creature} /><RollSkills creature={creature} /></> : <div className={styles.abilities} aria-label="Atributos"><table><thead><tr>{ABILITIES.map((ability) => <th key={ability} scope="col">{ABILITY_LABELS[ability]}</th>)}</tr></thead><tbody><tr>{ABILITIES.map((ability) => <td key={ability}>{creature.abilityScores[ability]}</td>)}</tr></tbody></table></div>}
     <div className={styles.sections}>
-      {creature.savingThrows && Object.keys(creature.savingThrows).length ? <p><strong>Testes de resistência</strong> {scoreList(creature.savingThrows, ABILITY_LABELS)}</p> : null}
-      {creature.skills && Object.keys(creature.skills).length ? <p><strong>Perícias</strong> {scoreList(creature.skills, SKILL_LABELS)}</p> : null}
+      {!rollBonuses && creature.savingThrows && Object.keys(creature.savingThrows).length ? <p><strong>Testes de resistência</strong> {scoreList(creature.savingThrows, ABILITY_LABELS)}</p> : null}
+      {!rollBonuses && creature.skills && Object.keys(creature.skills).length ? <p><strong>Perícias</strong> {scoreList(creature.skills, SKILL_LABELS)}</p> : null}
       {vulnerabilities ? <p><strong>Vulnerabilidades</strong> {vulnerabilities}</p> : null}
       {resistances ? <p><strong>Resistências</strong> {resistances}</p> : null}
       {immunities ? <p><strong>Imunidades a dano</strong> {immunities}</p> : null}

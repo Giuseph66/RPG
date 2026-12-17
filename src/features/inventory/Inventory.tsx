@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { InputHTMLAttributes } from "react";
 
 import { AppModal, Badge, Button, InlineStatus } from "@components/ui";
 import { Minus, Plus, Trash } from "@phosphor-icons/react";
@@ -78,6 +79,52 @@ function sendIntent(onIntent: InventoryProps["onIntent"], intent: InventoryInten
   onIntent?.(intent);
 }
 
+/**
+ * Campo numérico com rascunho de texto: dá para apagar tudo e digitar de novo, inclusive no
+ * celular. Enquanto digita, só valores válidos vão para `onCommit`. Ao sair do campo, vazio vira
+ * `emptyValue` (se definido) e o texto volta ao valor atual.
+ */
+function DraftNumberInput({ value, min, emptyValue, isValid, invalidMessage, onCommit, onInvalid, ...inputProps }: Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "onBlur" | "onFocus" | "type" | "min"> & { readonly value: number; readonly min: number; readonly emptyValue?: number; readonly isValid: (next: number) => boolean; readonly invalidMessage?: string; readonly onCommit: (next: number) => void; readonly onInvalid?: (message: string) => void }) {
+  const [draft, setDraft] = useState(String(value));
+  const [editing, setEditing] = useState(false);
+  // Enquanto a pessoa digita, o rascunho é dela; o valor salvo só reescreve o texto ao sair.
+  useEffect(() => {
+    if (!editing) setDraft(String(value));
+  }, [value, editing]);
+  const parse = (text: string): number | undefined => (text.trim() === "" ? undefined : Number(text));
+  return (
+    <input
+      {...inputProps}
+      type="number"
+      min={min}
+      step={1}
+      inputMode="numeric"
+      value={draft}
+      onFocus={() => setEditing(true)}
+      onChange={(event) => {
+        const text = event.currentTarget.value;
+        setDraft(text);
+        const next = parse(text);
+        // Vazio é só o meio da digitação: não mostra erro nem envia nada até sair do campo.
+        if (next === undefined) return;
+        if (isValid(next)) {
+          onInvalid?.("");
+          onCommit(next);
+        } else if (invalidMessage) onInvalid?.(invalidMessage);
+      }}
+      onBlur={() => {
+        setEditing(false);
+        const next = parse(draft);
+        if (next === undefined) {
+          if (emptyValue !== undefined && value !== emptyValue) onCommit(emptyValue);
+          return;
+        }
+        if (!isValid(next) && invalidMessage) onInvalid?.(invalidMessage);
+      }}
+    />
+  );
+}
+
 function QuantityField({ entry, onIntent, onInvalid, onRemove }: { readonly entry: InventoryItemView; readonly onIntent: InventoryProps["onIntent"]; readonly onInvalid: (message: string) => void; readonly onRemove: (entry: InventoryItemView) => void }) {
   const quantity = entry.item.quantity;
   const set = (next: number) => {
@@ -89,23 +136,16 @@ function QuantityField({ entry, onIntent, onInvalid, onRemove }: { readonly entr
   return (
     <div className={styles.stepper}>
       <button type="button" className={[styles.stepButton, lastUnit ? styles.stepRemove : ""].filter(Boolean).join(" ")} aria-label={lastUnit ? `Diminuir quantidade de ${entry.name} (remove o item)` : `Diminuir quantidade de ${entry.name}`} disabled={!onIntent} onClick={() => (lastUnit ? onRemove(entry) : set(quantity - 1))}><Minus size={18} weight="bold" aria-hidden="true" /></button>
-      <input
+      <DraftNumberInput
         className={styles.quantity}
         aria-label={`Quantidade de ${entry.name}`}
-        type="number"
-        min={1}
-        step={1}
-        inputMode="numeric"
         value={quantity}
+        min={1}
+        isValid={isValidQuantity}
+        invalidMessage="A quantidade deve ser um inteiro maior que zero."
+        onInvalid={onInvalid}
+        onCommit={set}
         disabled={!onIntent}
-        onChange={(event) => {
-          const next = Number(event.currentTarget.value);
-          if (!isValidQuantity(next)) {
-            onInvalid("A quantidade deve ser um inteiro maior que zero.");
-            return;
-          }
-          set(next);
-        }}
       />
       <button type="button" className={styles.stepButton} aria-label={`Aumentar quantidade de ${entry.name}`} disabled={!onIntent} onClick={() => set(quantity + 1)}><Plus size={18} weight="bold" aria-hidden="true" /></button>
     </div>
@@ -153,7 +193,7 @@ function CurrencyPanel({ currency, onIntent, onInvalid }: { readonly currency: I
         {COINS.map(({ key, label, abbr }) => (
           <label className={styles.currencyField} key={key}>
             <span><abbr title={label}>{abbr}</abbr> <small>{label}</small></span>
-            <input aria-label={`Quantidade de moedas ${label}`} type="number" min={0} step={1} inputMode="numeric" value={currency[key]} disabled={!onIntent} onChange={(event) => { const amount = Number(event.currentTarget.value); if (!isValidCurrency(amount)) { onInvalid("Moedas devem ser um inteiro igual ou maior que zero."); return; } onInvalid(""); sendIntent(onIntent, { kind: "set-currency", denomination: key, amount }); }} />
+            <DraftNumberInput aria-label={`Quantidade de moedas ${label}`} value={currency[key]} min={0} emptyValue={0} isValid={isValidCurrency} invalidMessage="Moedas devem ser um inteiro igual ou maior que zero." onInvalid={onInvalid} onCommit={(amount) => sendIntent(onIntent, { kind: "set-currency", denomination: key, amount })} disabled={!onIntent} />
           </label>
         ))}
       </div>
@@ -224,6 +264,15 @@ function AddItemModal({ open, catalog, onClose, onAdd }: { readonly open: boolea
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [quantity, setQuantity] = useState(1);
+  // O modal fica montado entre aberturas: ao fechar (ex.: depois de adicionar um item), a busca,
+  // a categoria e a quantidade voltam ao padrão para a próxima adição começar limpa.
+  useEffect(() => {
+    if (!open) {
+      setQuery("");
+      setCategory("");
+      setQuantity(1);
+    }
+  }, [open]);
   const categories = useMemo(() => [...new Set(catalog.flatMap((option) => option.category ? [option.category] : []))], [catalog]);
   const results = useMemo(() => {
     const needle = normalizeSearch(query.trim());
@@ -236,7 +285,7 @@ function AddItemModal({ open, catalog, onClose, onAdd }: { readonly open: boolea
       <div className={styles.addFilters}>
         <label className={styles.addField}><span>Buscar</span><input type="search" value={query} placeholder="Ex.: corda, espada, poção" onChange={(event) => setQuery(event.currentTarget.value)} /></label>
         <label className={styles.addField}><span>Categoria</span><select value={category} onChange={(event) => setCategory(event.currentTarget.value)}><option value="">Todas</option>{categories.map((value) => <option key={value} value={value}>{CATEGORY_LABELS[value] ?? value}</option>)}</select></label>
-        <label className={styles.addField}><span>Qtd.</span><input type="number" min={1} step={1} inputMode="numeric" value={quantity} onChange={(event) => { const next = Number(event.currentTarget.value); if (isValidQuantity(next)) setQuantity(next); }} /></label>
+        <label className={styles.addField}><span>Qtd.</span><DraftNumberInput value={quantity} min={1} isValid={isValidQuantity} onCommit={setQuantity} /></label>
       </div>
       {results.length === 0 ? <p className={styles.muted}>Nenhum item do Livro do Jogador corresponde à busca.</p> : (
         <ul className={styles.addList}>

@@ -131,6 +131,32 @@ describe("CollaborationPanel", () => {
     await mounted.unmount();
   });
 
+  it("mostra a classe e o nível da ficha do jogador antes de vincular", async () => {
+    const membership = {
+      listReceivedInvitations: vi.fn(async () => ok([])),
+      listMemberships: vi.fn(async () => ok([
+        { campaignId: campaign.id, accountId: asAccountId(session.uid), role: "master" as const, status: "active" as const },
+        { campaignId: campaign.id, accountId: asAccountId(playerSession.uid), role: "player" as const, status: "active" as const },
+      ])),
+    } as unknown as MembershipService;
+    const local = { id: asUuid("00000000-0000-4000-8000-000000000041"), name: "Lys", ownerUid: playerSession.uid, className: "Clérigo", classDetail: "Clérigo 3", revision: asRevision(1) };
+    const mounted = await mount(<CollaborationPanel membership={membership} session={playerSession} campaigns={[campaign]} characters={[local]} view="participants" onLinkCharacter={vi.fn()} />);
+    const row = [...mounted.container.querySelectorAll("li")].find((item) => item.textContent?.includes("Lys"));
+    expect(row?.textContent).toContain("Clérigo 3");
+    await mounted.unmount();
+  });
+
+  it("trocar a campanha na central de colaboração troca a campanha ativa do app", async () => {
+    const other = { id: asUuid("00000000-0000-4000-8000-000000000002"), name: "Costa Gélida" };
+    const onSelectCampaign = vi.fn();
+    const mounted = await mount(<CollaborationPanel membership={fakeMembership()} session={session} campaigns={[campaign, other]} activeCampaignId={campaign.id} onSelectCampaign={onSelectCampaign} />);
+    const select = mounted.container.querySelector<HTMLSelectElement>("#collaboration-campaign")!;
+    select.value = String(other.id);
+    await fireEvent(select, new Event("change", { bubbles: true }));
+    expect(onSelectCampaign).toHaveBeenCalledWith(other.id);
+    await mounted.unmount();
+  });
+
   it("permite ao mestre vincular e desvincular ficha local", async () => {
     const membership = fakeMembership();
     const character = { id: asUuid("00000000-0000-4000-8000-000000000011"), name: "Artemis", revision: asRevision(2) };

@@ -44,6 +44,21 @@ function packSummary(definition: CompendiumCatalogItem["definition"]): string | 
   return reference.printedPage === undefined ? chapter : `${chapter} · p. ${reference.printedPage}`;
 }
 
+const SPELL_SCHOOL_IDS: Readonly<Record<string, string>> = {
+  abjuration: "abjuration", abjuracao: "abjuration",
+  conjuration: "conjuration", conjuracao: "conjuration",
+  divination: "divination", adivinhacao: "divination",
+  enchantment: "enchantment", encantamento: "enchantment",
+  evocation: "evocation", evocacao: "evocation",
+  illusion: "illusion", ilusao: "illusion",
+  necromancy: "necromancy", necromancia: "necromancy",
+  transmutation: "transmutation", transmutacao: "transmutation",
+};
+
+function canonicalSpellSchool(value: string): string {
+  return SPELL_SCHOOL_IDS[normalizeSearchText(value)] ?? value;
+}
+
 function enrichPackDefinition(category: EntityType, definition: CompendiumCatalogItem["definition"], rulesetId: RulesetRef["id"]): CompendiumCatalogItem["definition"] {
   if (category !== "equipment" || !("id" in definition)) return definition;
   const canonical = findCanonicalDescription(category, String(definition.id));
@@ -156,7 +171,7 @@ export function createIndexEntry(item: CompendiumCatalogItem): CompendiumIndexEn
     : undefined);
   const spellFields = spell ? {
     spellLevel: spell.level,
-    spellSchool: spell.school,
+    spellSchool: canonicalSpellSchool(spell.school),
     spellClasses: [...spell.classes].map(String),
     ...(typeof spell.ritual === "boolean" ? { spellRitual: spell.ritual } : {}),
     ...(typeof spell.concentration === "boolean" ? { spellConcentration: spell.concentration } : {}),

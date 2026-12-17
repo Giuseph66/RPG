@@ -36,7 +36,7 @@ function armor(spec: ArmorSpec): EquipmentDefinition {
 
 const armorSpecs: readonly ArmorSpec[] = [
   { id: "padded-armor", name: "Acolchoada", armorCategory: "light", baseArmorClass: 11, stealthDisadvantage: true, weightGrams: 4000, valueGold: 5 },
-  { id: "leather-armor", name: "Couro", armorCategory: "light", baseArmorClass: 11, stealthDisadvantage: false, weightGrams: 5000, valueGold: 10 },
+  { id: "leather-armor", name: "Armadura de couro", armorCategory: "light", baseArmorClass: 11, stealthDisadvantage: false, weightGrams: 5000, valueGold: 10 },
   { id: "studded-leather", name: "Couro Batido", armorCategory: "light", baseArmorClass: 12, stealthDisadvantage: false, weightGrams: 6500, valueGold: 45 },
   { id: "hide-armor", name: "Gibão de Peles", armorCategory: "medium", baseArmorClass: 12, dexModifierCap: 2, stealthDisadvantage: false, weightGrams: 6000, valueGold: 10 },
   { id: "chain-shirt", name: "Camisão de Malha", armorCategory: "medium", baseArmorClass: 13, dexModifierCap: 2, stealthDisadvantage: false, weightGrams: 10000, valueGold: 50 },

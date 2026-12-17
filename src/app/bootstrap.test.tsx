@@ -429,6 +429,47 @@ describe("Bootstrap", () => {
     }
   });
 
+  it("volta para a campanha escolhida ao recarregar, mesmo que outra tenha sido atualizada depois", async () => {
+    const name = "bootstrap-campaign-preference";
+    const seeded = await openDatabase({ name });
+    if (!seeded.ok) throw new Error(seeded.error.message);
+    const chosen = createCampaign({ id: asUuid("00000000-0000-4000-8000-000000000211"), name: "Campanha escolhida", description: "", rulesetRef: fixtureRulesetRef, createdAt: asIsoTimestamp("2026-09-01T12:00:00.000Z") });
+    const touched = createCampaign({ id: asUuid("00000000-0000-4000-8000-000000000212"), name: "Campanha mexida depois", description: "", rulesetRef: fixtureRulesetRef, createdAt: asIsoTimestamp("2026-09-12T12:00:00.000Z") });
+    if (!chosen.ok || !touched.ok) throw new Error("fixture inválida");
+    expect(await new IndexedDbCampaignRepository(seeded.value, { now: () => asIsoTimestamp("2026-09-01T12:00:00.000Z") }).save(chosen.value, asRevision(0))).toMatchObject({ ok: true });
+    expect(await new IndexedDbCampaignRepository(seeded.value, { now: () => asIsoTimestamp("2026-09-12T12:00:00.000Z") }).save(touched.value, asRevision(0))).toMatchObject({ ok: true });
+    seeded.value.close();
+    const dispose = (runtime: Awaited<ReturnType<typeof createApplicationRuntime>>) => {
+      runtime.services.character.dispose();
+      runtime.services.campaign.dispose();
+      runtime.services.settings.dispose();
+      runtime.services.dice.dispose();
+      runtime.database.close();
+    };
+
+    try {
+      const first = await createApplicationRuntime({ database: { name } });
+      try {
+        // Sem preferência salva, o boot cai na mais recente; o usuário troca para a outra.
+        expect(first.services.campaign.store.selectedId).toBe(touched.value.id);
+        expect(await first.services.campaign.select(chosen.value.id)).toMatchObject({ ok: true });
+        await vi.waitFor(() => expect(first.services.settings.store.settings?.activeCampaignId).toBe(chosen.value.id));
+      } finally {
+        dispose(first);
+      }
+
+      const second = await createApplicationRuntime({ database: { name } });
+      try {
+        expect(second.services.campaign.store.selectedId).toBe(chosen.value.id);
+        expect(second.services.campaign.store.getSnapshot().value?.name).toBe("Campanha escolhida");
+      } finally {
+        dispose(second);
+      }
+    } finally {
+      localStorage.clear();
+    }
+  });
+
   it("registra o PWA depois do boot e libera o handle no unmount", async () => {
     const runtime = await createApplicationRuntime();
     const removeEventListener = vi.fn();

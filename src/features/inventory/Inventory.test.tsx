@@ -42,6 +42,51 @@ describe("Inventory", () => {
     await unmount();
   });
 
+  it("deixa apagar o campo de quantidade e digitar de novo sem ficar preso ao valor anterior", async () => {
+    const onIntent = vi.fn();
+    const { container, unmount } = await mount(<Inventory items={[item("sword", 3)]} currency={currency} onIntent={onIntent} />);
+    const quantity = container.querySelector('input[aria-label="Quantidade de Espada longa"]') as HTMLInputElement;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    await fireEvent(quantity, new FocusEvent("focusin", { bubbles: true }));
+    setValue?.call(quantity, "");
+    await fireEvent(quantity, new Event("input", { bubbles: true }));
+    expect(quantity.value).toBe("");
+    expect(onIntent).not.toHaveBeenCalled();
+    setValue?.call(quantity, "5");
+    await fireEvent(quantity, new Event("input", { bubbles: true }));
+    expect(onIntent).toHaveBeenCalledWith(expect.objectContaining({ kind: "set-quantity", quantity: 5 }));
+    // Este teste não atualiza `items`: ao sair, o texto volta ao valor salvo (3), como esperado.
+    await fireEvent(quantity, new FocusEvent("focusout", { bubbles: true }));
+    expect(quantity.value).toBe("3");
+    await unmount();
+  });
+
+  it("campo de moeda apagado vira 0 só ao sair, e o valor digitado é mantido", async () => {
+    const onIntent = vi.fn();
+    const { container, unmount } = await mount(<Inventory items={[]} currency={currency} onIntent={onIntent} />);
+    const copper = container.querySelector('input[aria-label="Quantidade de moedas Cobre"]') as HTMLInputElement;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    await fireEvent(copper, new FocusEvent("focusin", { bubbles: true }));
+    setValue?.call(copper, "");
+    await fireEvent(copper, new Event("input", { bubbles: true }));
+    expect(onIntent).not.toHaveBeenCalled();
+    setValue?.call(copper, "10");
+    await fireEvent(copper, new Event("input", { bubbles: true }));
+    expect(onIntent).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "set-currency", denomination: "cp", amount: 10 }));
+    // Sem o pai atualizar `currency`, o texto volta ao valor salvo (12) ao sair.
+    await fireEvent(copper, new FocusEvent("focusout", { bubbles: true }));
+    expect(copper.value).toBe("12");
+    expect(onIntent).toHaveBeenCalledTimes(1);
+
+    // Saindo com o campo vazio: vira 0 e o texto mostra 0.
+    await fireEvent(copper, new FocusEvent("focusin", { bubbles: true }));
+    setValue?.call(copper, "");
+    await fireEvent(copper, new Event("input", { bubbles: true }));
+    await fireEvent(copper, new FocusEvent("focusout", { bubbles: true }));
+    expect(onIntent).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "set-currency", denomination: "cp", amount: 0 }));
+    await unmount();
+  });
+
   it("os botões + e − ajustam a quantidade e o − com 1 unidade remove o item", async () => {
     const onIntent = vi.fn();
     const { container, unmount } = await mount(<Inventory items={[item("sword", 3)]} currency={currency} onIntent={onIntent} />);
@@ -167,6 +212,12 @@ describe("Inventory", () => {
     (options[0] as HTMLElement).click();
     await Promise.resolve();
     expect(onIntent).toHaveBeenCalledWith({ kind: "add", equipmentRef: catalog[1]!.equipmentRef, quantity: 1 });
+    // Ao adicionar, o modal fecha e a próxima adição começa com a busca limpa.
+    await Promise.resolve();
+    open.click();
+    await Promise.resolve();
+    const reopened = document.querySelector('[role="dialog"] input[type="search"]') as HTMLInputElement;
+    expect(reopened.value).toBe("");
     await unmount();
   });
 });

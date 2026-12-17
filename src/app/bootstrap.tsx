@@ -529,6 +529,7 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
   let unsubscribePortraitAuth: (() => void) | undefined;
   let unsubscribePortraitCharacter: (() => void) | undefined;
   let unsubscribeCharacterAuth: (() => void) | undefined;
+  let unsubscribeCampaignAuth: (() => void) | undefined;
   let unsubscribeLiveRefresh: (() => void) | undefined;
 
   try {
@@ -581,11 +582,48 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
     for (const campaign of campaigns.value) {
       await localMembership.ensureCampaignOwner({ actorId: localIdentity.accountId, campaignId: campaign.id });
     }
-    const campaignToRestore = chooseCampaignForRestore(campaigns.value);
+    const storedCampaignFor = (uid: string | undefined) => {
+      const current = services.settings.store.settings ?? settings.value;
+      return uid ? current.activeCampaignIdsByAccount?.[uid] : current.activeCampaignId;
+    };
+    const storedCampaignId = storedCampaignFor(initialAccountUid);
+    const campaignToRestore = chooseCampaignForRestore(campaigns.value, storedCampaignId);
     if (campaignToRestore) {
       const campaign = await services.campaign.hydrate(campaignToRestore.id);
       if (!campaign.ok) throw new Error(campaign.error.message);
     }
+
+    // Guarda a campanha escolhida (Jornada, Participantes) para que recarregar, fechar o app ou
+    // trocar de tela volte a ela. O fallback "mais recente" do boot nunca é gravado: se a escolha
+    // salva ainda não chegou da nuvem neste aparelho, ela continua salva e é aplicada quando o
+    // pull a trouxer (veja o tempo real, abaixo).
+    let persistedCampaignId = campaignToRestore?.id;
+    let pendingPreferredCampaign = storedCampaignId !== undefined && storedCampaignId !== campaignToRestore?.id ? storedCampaignId : undefined;
+    services.campaign.store.subscribe(() => {
+      const id = services.campaign.store.getSnapshot().value?.id;
+      if (!id || id === persistedCampaignId) return;
+      persistedCampaignId = id;
+      pendingPreferredCampaign = undefined;
+      const uid = auth?.currentSession()?.uid;
+      void services.settings.update(uid ? { activeCampaignIdsByAccount: { ...services.settings.store.settings?.activeCampaignIdsByAccount, [uid]: id } } : { activeCampaignId: id });
+    });
+    let campaignAccountUid = initialAccountUid;
+    unsubscribeCampaignAuth = auth?.observeSession((current) => {
+      if (current?.uid === campaignAccountUid) return;
+      campaignAccountUid = current?.uid;
+      const preferred = storedCampaignFor(current?.uid);
+      pendingPreferredCampaign = undefined;
+      if (!preferred || preferred === services.campaign.store.selectedId) return;
+      void services.campaign.list().then((result) => {
+        if (!result.ok || campaignAccountUid !== current?.uid) return;
+        if (!result.value.some((campaign) => campaign.id === preferred)) {
+          pendingPreferredCampaign = preferred;
+          return;
+        }
+        persistedCampaignId = preferred;
+        void services.campaign.select(preferred);
+      });
+    });
 
     const diceOverlayController = createDiceOverlayController({
       history: {
@@ -856,8 +894,16 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
         if (!hydration || hydration === seenHydration) return;
         seenHydration = hydration;
         const touched = new Set(hydration.touched ?? []);
-        const campaignId = services.campaign.store.selectedId;
-        if (campaignId && touched.has(`campaign:${campaignId}`) && !PENDING_STORE_STATUSES.has(services.campaign.store.getSnapshot().status)) void services.campaign.hydrate(campaignId);
+        // A campanha salva chegou da nuvem depois do boot: volta para ela, salvo edição pendente.
+        const preferredCampaignId = pendingPreferredCampaign;
+        if (preferredCampaignId && touched.has(`campaign:${preferredCampaignId}`) && !PENDING_STORE_STATUSES.has(services.campaign.store.getSnapshot().status)) {
+          pendingPreferredCampaign = undefined;
+          persistedCampaignId = preferredCampaignId;
+          void services.campaign.select(preferredCampaignId);
+        } else {
+          const campaignId = services.campaign.store.selectedId;
+          if (campaignId && touched.has(`campaign:${campaignId}`) && !PENDING_STORE_STATUSES.has(services.campaign.store.getSnapshot().status)) void services.campaign.hydrate(campaignId);
+        }
         const characterId = services.character.store.selectedId;
         if (characterId && touched.has(`character:${characterId}`) && !PENDING_STORE_STATUSES.has(services.character.store.getSnapshot().status)) void services.character.hydrate(characterId);
       });
@@ -887,6 +933,7 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
     services.settings.dispose();
     services.dice.dispose();
     unsubscribeCharacterAuth?.();
+    unsubscribeCampaignAuth?.();
     unsubscribePortraitAuth?.();
     unsubscribePortraitCharacter?.();
     syncRuntime?.dispose();

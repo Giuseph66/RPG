@@ -945,6 +945,7 @@ function CollaborationRoute({ registry, campaign, navigate, view, playerOnly = f
           ...base,
           ...(character.playerName ? { playerName: character.playerName } : {}),
           className: summary.classSummary.map((entry) => displayDefinition("class", entry.classId)).join(" / "),
+          classDetail: summary.classSummary.map((entry) => `${displayDefinition("class", entry.classId)} ${entry.level}`).join(" / ") || undefined,
           classId: summary.classSummary[0]?.classId,
           ...(active && portraitUrl ? { portraitUrl } : {}),
           totalLevel: summary.totalLevel,
@@ -977,6 +978,7 @@ function CollaborationRoute({ registry, campaign, navigate, view, playerOnly = f
     campaigns={campaigns.map((item) => ({ id: item.id, name: item.name }))}
     characters={characters}
     activeCampaignId={campaign?.value?.id}
+    onSelectCampaign={(id) => { void registry.journey.service.select(id); }}
     activeCharacterId={registry.character.service.store.selectedId}
     view={view}
     onOpenSession={(id) => navigate(`/session/${id}`)}

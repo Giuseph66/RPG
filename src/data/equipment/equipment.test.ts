@@ -32,6 +32,7 @@ describe("equipment catalog", () => {
 
   it("mantém armadura e escudo como definitions separadas", () => {
     expect(armors).toHaveLength(13);
+    expect(equipmentById.get("leather-armor")?.name).toBe("Armadura de couro");
     expect(equipmentById.get("chain-mail")?.armor).toMatchObject({ armorCategory: "heavy", baseArmorClass: 16, strengthRequirement: 13, dexModifierCap: 0 });
     expect(equipmentById.get("shield")?.armor).toMatchObject({ armorCategory: "shield", baseArmorClass: 2 });
     expect(equipmentById.get("shield")?.category).toBe("armor");

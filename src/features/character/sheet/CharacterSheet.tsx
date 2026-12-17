@@ -95,6 +95,11 @@ const CLASS_ALIASES: Readonly<Record<string, string>> = {
   bruxo: "warlock",
   monge: "monk",
 };
+const ALIGNMENT_LABELS: Readonly<Record<string, string>> = {
+  "lawful-good": "Leal e bom", "neutral-good": "Neutro e bom", "chaotic-good": "Caótico e bom",
+  "lawful-neutral": "Leal e neutro", "true-neutral": "Neutro", "chaotic-neutral": "Caótico e neutro",
+  "lawful-evil": "Leal e mau", "neutral-evil": "Neutro e mau", "chaotic-evil": "Caótico e mau", unaligned: "Sem alinhamento",
+};
 const SKILL_ICONS: Readonly<Record<Skill, ReactNode>> = {
   athletics: <GiCrossedSwords />,
   acrobatics: <GiCartwheel />,
@@ -646,11 +651,11 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
       const { downloadCharacterPdf } = await import("./export-character-pdf");
       const original = storedCharacter ?? character;
       const fields: Record<string, string | number | boolean | undefined> = {
-        "Classe e Nível": original.classes.map((entry) => `${name("class", entry.classId)} ${entry.level}`).join(" / "),
-        Antecedente: original.backgroundRef ? name("background", original.backgroundRef) : undefined,
+        "Classe e Nível": sheetDisplay.hideClass ? undefined : original.classes.map((entry) => `${name("class", entry.classId)} ${entry.level}`).join(" / "),
+        Antecedente: sheetDisplay.hideBackground ? undefined : original.backgroundRef ? name("background", original.backgroundRef) : undefined,
         "Nome do Jogador": original.playerName,
-        Raça: name("race", original.raceRef),
-        Tendência: original.alignment ? formatRef(original.alignment) : undefined,
+        Raça: sheetDisplay.hideRace ? undefined : name("race", original.raceRef),
+        Tendência: original.alignment ? ALIGNMENT_LABELS[original.alignment] ?? original.alignment : undefined,
         "Pontos de Experiência": valueOr(draft, "xp", original.xp),
         Inspiration: valueOr(draft, "inspiration", original.inspiration) ? "Sim" : undefined,
         ProfBonus: derived ? formatModifier(derived.proficiencyBonus.value) : undefined,

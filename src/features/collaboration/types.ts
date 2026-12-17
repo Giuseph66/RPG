@@ -16,6 +16,7 @@ export interface CollaborationCharacter {
   readonly ownerUid?: string;
   readonly playerName?: string;
   readonly className?: string;
+  readonly classDetail?: string;
   readonly classId?: string;
   readonly portraitUrl?: string;
   readonly totalLevel?: number;
@@ -65,6 +66,8 @@ export interface CollaborationPanelProps {
   readonly campaigns?: readonly CollaborationCampaign[];
   readonly characters?: readonly CollaborationCharacter[];
   readonly activeCampaignId?: Uuid;
+  /** Troca a campanha ativa do app (a mesma da Jornada), que fica salva entre recarregamentos. */
+  readonly onSelectCampaign?: (campaignId: Uuid) => void;
   readonly activeCharacterId?: Uuid;
   readonly syncState?: CollaborationSyncState;
   readonly syncMessage?: string;

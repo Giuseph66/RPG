@@ -13,6 +13,9 @@ export type DiceColorHex = `#${string}`;
 export interface AppSettings {
   readonly activeCharacterId?: Uuid;
   readonly activeCharacterIdsByAccount?: Readonly<Record<string, Uuid>>;
+  /** Campanha escolhida na Jornada; sobrevive a recarregar, fechar o app e trocar de tela. */
+  readonly activeCampaignId?: Uuid;
+  readonly activeCampaignIdsByAccount?: Readonly<Record<string, Uuid>>;
   readonly theme: ThemePreference;
   /** undefined = seguir preferência do sistema operacional; definido = override explícito. */
   readonly reducedMotion?: boolean;

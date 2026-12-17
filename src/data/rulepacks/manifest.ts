@@ -119,7 +119,7 @@ export const PHB_PTBR_LOCAL_2017_MANIFEST: RulePackManifest = {
     feature: "b3977942",
     resource: "0dd89161",
     condition: "f3d0e02c",
-    equipment: "dc3203c4",
+    equipment: "b7536b8a",
     spell: "37fd9608",
     progression: "10a8a812",
     "character-template": "8ec0050d",

@@ -226,7 +226,7 @@ function RevealPanel({ creature, players, busy, onChange }: { readonly creature:
   if (players.length === 0) return <section className={styles.reveal} aria-label="Ficha da criatura">
     <div className={styles.noPlayers}><UsersThree size={22} weight="duotone" aria-hidden="true" /><p><strong>Nenhum jogador ativo</strong><span>Quando jogadores entrarem na campanha, cada informação ganha um olho para você revelar.</span></p></div>
     <ul className={styles.fieldList}>{CREATURE_FIELDS.filter((field) => field !== "kind" && field !== "statBlock").map((field) => <li key={field} data-revealed="none"><div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS[field]}</span><p className={creature[field].trim() ? undefined : styles.emptyValue}>{creature[field].trim() || "Não preenchido"}</p></div></li>)}
-      <li data-revealed="none"><div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS.statBlock}</span>{creature.statBlock ? <StatBlock creature={creature.statBlock} headingLevel={3} /> : <p className={styles.emptyValue}>Não preenchido</p>}</div></li>
+      <li data-revealed="none"><div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS.statBlock}</span>{creature.statBlock ? <StatBlock creature={creature.statBlock} headingLevel={3} rollBonuses /> : <p className={styles.emptyValue}>Não preenchido</p>}</div></li>
       <li data-revealed="locked"><div><span className={styles.fieldLabel}>Notas do mestre</span><p className={creature.notes.trim() ? undefined : styles.emptyValue}>{creature.notes.trim() || "Sem notas"}</p></div><span className={styles.lock} title="Nunca é revelado"><LockSimple size={18} aria-hidden="true" /></span></li></ul>
   </section>;
   const accounts = focus === ALL ? players.map((player) => player.accountId) : [focus];
@@ -258,7 +258,7 @@ function RevealPanel({ creature, players, busy, onChange }: { readonly creature:
         const partial = seen > 0 && !on;
         const empty = field === "statBlock" ? creature.statBlock === undefined : field !== "kind" && !value.trim();
         return <li key={field} data-revealed={on ? "all" : partial ? "some" : "none"}>
-          <div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS[field]}</span>{field === "statBlock" && creature.statBlock ? <><p>{value}</p><StatBlock creature={creature.statBlock} headingLevel={3} /></> : <p className={empty ? styles.emptyValue : undefined}>{empty ? "Não preenchido" : value}</p>}</div>
+          <div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS[field]}</span>{field === "statBlock" && creature.statBlock ? <><p>{value}</p><StatBlock creature={creature.statBlock} headingLevel={3} rollBonuses /></> : <p className={empty ? styles.emptyValue : undefined}>{empty ? "Não preenchido" : value}</p>}</div>
           <button type="button" className={styles.eye} aria-pressed={on} disabled={busy || empty} aria-label={`${on ? "Ocultar" : "Revelar"} ${CREATURE_FIELD_LABELS[field].toLocaleLowerCase("pt-BR")} para ${focusName}`} onClick={() => onChange(setRevealField(creature, accounts, field, !on))}>
             {on ? <Eye size={19} weight="fill" aria-hidden="true" /> : <EyeSlash size={19} aria-hidden="true" />}{focus === ALL && accounts.length > 1 ? <small>{seen}/{accounts.length}</small> : null}
           </button>

@@ -104,7 +104,7 @@ export function BookCreaturePicker({ creatures, replacing = false, onClose, onPi
           {matches.length > shown.length ? <li><button type="button" className={styles.more} onClick={() => setLimit((current) => current + PAGE)}>Mostrar mais ({matches.length - shown.length} restantes)</button></li> : null}
         </ul>}
       <div className={styles.preview} ref={previewRef}>
-        {selected ? <StatBlock creature={selected} headingLevel={3} /> : <div className={styles.previewEmpty}><BookOpen size={28} weight="duotone" aria-hidden="true" /><p>O bloco completo aparece aqui quando você escolhe uma criatura da lista.</p></div>}
+        {selected ? <StatBlock creature={selected} headingLevel={3} rollBonuses /> : <div className={styles.previewEmpty}><BookOpen size={28} weight="duotone" aria-hidden="true" /><p>O bloco completo aparece aqui quando você escolhe uma criatura da lista.</p></div>}
       </div>
     </div>
   </AppModal>;

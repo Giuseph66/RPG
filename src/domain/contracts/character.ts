@@ -274,6 +274,7 @@ export interface ManualAdjustment {
 export interface CharacterSheetDisplay {
   readonly hideRace?: boolean;
   readonly hideClass?: boolean;
+  readonly hideBackground?: boolean;
 }
 
 export interface Character {

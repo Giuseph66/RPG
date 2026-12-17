@@ -224,6 +224,16 @@ describe("CharacterSheet", () => {
     await mounted.unmount();
   });
 
+  it("grava a preferência de ocultar antecedente", async () => {
+    const onDraftChange = vi.fn();
+    const mounted = await mount(<CharacterSheet character={minimalCharacter} derived={derived} initialView="expanded" onDraftChange={onDraftChange} />);
+    const checkbox = [...mounted.container.querySelectorAll("label")].find((label) => label.textContent?.includes("Ocultar antecedente"))?.querySelector("input");
+    expect(checkbox).toBeTruthy();
+    await click(checkbox as HTMLInputElement);
+    expect(onDraftChange).toHaveBeenLastCalledWith({ sheetDisplay: expect.objectContaining({ hideBackground: true }) });
+    await mounted.unmount();
+  });
+
   it("oculta o painel de raça (linhas de raça) quando a raça some do cabeçalho, mantendo talentos", async () => {
     const traitRows = [
       { label: "Raça", value: "Humano variante", race: true as const },

@@ -84,7 +84,7 @@ export function CreatureProposalBoard({ mode, proposals, loading, error, onSubmi
     {loading && merged.length === 0 ? <p className={styles.empty} role="status">Carregando sugestões…</p> : merged.length === 0 ? <p className={styles.empty}>{mode === "master" ? "Nenhuma sugestão para revisar." : "Você ainda não enviou sugestões."}</p> : <ul className={styles.list}>{merged.map((proposal) => <li key={String(proposal.id)}>
       <div className={styles.proposalHeading}><div><strong>{(proposal.status === "approved" ? proposal.reviewedStatBlock ?? proposal.statBlock : proposal.statBlock).name}</strong><span data-status={proposal.status}>{STATUS_LABELS[proposal.status]}</span></div>{proposal.suggestionReasons.length ? <p>{proposal.suggestionReasons.join(" · ")}</p> : null}</div>
       {proposal.reviewNote ? <p className={styles.reviewNote}>Nota do mestre: {proposal.reviewNote}</p> : null}
-      <details><summary>{proposal.status === "approved" ? "Ver bloco aprovado" : "Ver bloco estatístico enviado"}</summary><StatBlock creature={proposal.status === "approved" ? proposal.reviewedStatBlock ?? proposal.statBlock : proposal.statBlock} /></details>
+      <details><summary>{proposal.status === "approved" ? "Ver bloco aprovado" : "Ver bloco estatístico enviado"}</summary><StatBlock creature={proposal.status === "approved" ? proposal.reviewedStatBlock ?? proposal.statBlock : proposal.statBlock} rollBonuses={mode === "master"} /></details>
       {mode === "master" && proposal.status === "pending" && onReview ? <div className={styles.review}>
         <strong>Revisão do bloco</strong>
         <p className={styles.reviewNote}>A proposta enviada permanece preservada. O bloco abaixo será o publicado após a aprovação.</p>

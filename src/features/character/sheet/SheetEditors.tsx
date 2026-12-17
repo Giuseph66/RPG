@@ -89,6 +89,7 @@ export function EditCharacterModal({ open, onClose, value, character, onPatch, p
           <h3 id="edit-display-title">Exibição</h3>
           <label className={styles.checkRow}><input type="checkbox" checked={Boolean(display.hideRace)} onChange={(event) => onPatch({ sheetDisplay: { ...display, hideRace: event.target.checked } })} /> <span>Ocultar raça no cabeçalho</span></label>
           <label className={styles.checkRow}><input type="checkbox" checked={Boolean(display.hideClass)} onChange={(event) => onPatch({ sheetDisplay: { ...display, hideClass: event.target.checked } })} /> <span>Ocultar classe no cabeçalho</span></label>
+          <label className={styles.checkRow}><input type="checkbox" checked={Boolean(display.hideBackground)} onChange={(event) => onPatch({ sheetDisplay: { ...display, hideBackground: event.target.checked } })} /> <span>Ocultar antecedente no cabeçalho</span></label>
         </section>
 
         <section className={styles.editSection} aria-labelledby="edit-identity-title">
