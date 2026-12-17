@@ -369,9 +369,13 @@ service cloud.firestore {
               validMasterSheetState(resource.data, request.resource.data)));
         // O dono tira a própria ficha da mesa; o mestre pode desvincular qualquer ficha da
         // campanha dele. A ficha do jogador continua no aparelho dele, só sai da mesa.
+        // A ficha do jogador nunca se perde: o mestre só tira a cópia da mesa quando a conta do dono já tem
+        // a cópia pessoal dele. O próprio dono pode apagar a sua.
         allow delete: if campaignMember(campaignId) &&
           hasCampaignRecordIdentity(resource.data, campaignId, characterId) &&
-          (resource.data.ownerUid == request.auth.uid || campaignOwner(campaignId));
+          (resource.data.ownerUid == request.auth.uid ||
+            (campaignOwner(campaignId) &&
+              exists(/databases/$(database)/documents/users/$(resource.data.ownerUid)/characters/$(characterId))));
       }
 
       // Histórico da mesa: rolagens e mudanças de PV/condições. Todos os membros leem; cada

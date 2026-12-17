@@ -182,7 +182,7 @@ describe("integração local + outbox", () => {
     ]);
   });
 
-  it("ao vincular, apaga a cópia privada do dono", async () => {
+  it("ao vincular, mantém a cópia pessoal do dono (sem mesa) além da cópia da campanha", async () => {
     const owner = asAccountId("owner-1");
     const harness = makeHarness({ ...minimalCharacter, ownerUid: owner });
     const service = createCharacterApplicationService({ repository: harness.repository, debounceMs: 0, ownerUid: owner, commandDependencies: { clock, idGenerator, unitOfWork: harness.unitOfWork, syncOutbox: harness.outbox } });
@@ -190,10 +190,34 @@ describe("integração local + outbox", () => {
 
     await service.linkToCampaign(minimalCharacter.id, campaignId, minimalCharacter.revision);
 
+    expect(harness.operations.map((operation) => operation.mutation)).toEqual(["upsert", "upsert"]);
+    expect(harness.operations[0]).toMatchObject({ payload: { campaignId } });
+    expect(harness.operations[1]).toMatchObject({ scope: { ownerUid: owner }, payload: { ownerUid: owner } });
+    expect(harness.operations[1]!.payload).not.toHaveProperty("campaignId");
+  });
+
+  it("quando o dono apaga a própria ficha vinculada, a cópia da mesa e a pessoal saem", async () => {
+    const owner = asAccountId("owner-1");
+    const campaignId = asUuid("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+    const harness = makeHarness({ ...minimalCharacter, campaignId, ownerUid: owner });
+    const service = createCharacterApplicationService({ repository: harness.repository, debounceMs: 0, ownerUid: owner, commandDependencies: { clock, idGenerator, unitOfWork: harness.unitOfWork, syncOutbox: harness.outbox } });
+
+    expect((await service.deleteCharacter(minimalCharacter.id, minimalCharacter.revision)).ok).toBe(true);
+
     expect(harness.operations).toEqual([
-      expect.objectContaining({ mutation: "delete", baseRevision: minimalCharacter.revision, scope: { ownerUid: owner } }),
-      expect.objectContaining({ mutation: "upsert", payload: expect.objectContaining({ campaignId }) }),
+      expect.objectContaining({ mutation: "delete", scope: { campaignId } }),
+      expect.objectContaining({ mutation: "delete", scope: { ownerUid: owner } }),
     ]);
+  });
+
+  it("o mestre excluindo a ficha de outro jogador nunca toca na cópia pessoal dele", async () => {
+    const campaignId = asUuid("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+    const harness = makeHarness({ ...minimalCharacter, campaignId, ownerUid: asAccountId("player-1") });
+    const service = createCharacterApplicationService({ repository: harness.repository, debounceMs: 0, ownerUid: asAccountId("master-1"), commandDependencies: { clock, idGenerator, unitOfWork: harness.unitOfWork, syncOutbox: harness.outbox } });
+
+    await service.deleteCharacter(minimalCharacter.id, minimalCharacter.revision);
+
+    expect(harness.operations).toEqual([expect.objectContaining({ mutation: "delete", scope: { campaignId } })]);
   });
 
   it("mestre desvincula ficha de outro jogador sem criar cópia privada", async () => {

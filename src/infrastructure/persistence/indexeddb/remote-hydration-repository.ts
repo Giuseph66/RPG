@@ -93,6 +93,16 @@ export class IndexedDbRemoteHydrationRepository implements RemoteHydrationPort {
       (left.aggregateType === "membership" ? 0 : 1) - (right.aggregateType === "membership" ? 0 : 1) ||
       left.aggregateType.localeCompare(right.aggregateType) || left.aggregateId.localeCompare(right.aggregateId),
     );
+    // Uma ficha numa mesa tem duas cópias remotas: a da mesa e a pessoal do dono (sem `campaignId`). Enquanto a
+    // da mesa existir e não estiver atrás, é ela que vale; a pessoal só entra quando a da mesa some.
+    const campaignRevisions = new Map<string, number>();
+    for (const entry of input.pull.records) {
+      if (entry.aggregateType === "character" && entry.scope?.campaignId !== undefined) {
+        campaignRevisions.set(String(entry.aggregateId), Math.max(entry.revision, campaignRevisions.get(String(entry.aggregateId)) ?? 0));
+      }
+    }
+    const shadowed = (entry: RemoteSyncPullRecord) => entry.aggregateType === "character" && entry.scope?.campaignId === undefined &&
+      (campaignRevisions.get(String(entry.aggregateId)) ?? -1) >= entry.revision;
     const conflicts: RemoteHydrationConflict[] = [];
     let applied = 0;
     let skipped = 0;
@@ -105,7 +115,7 @@ export class IndexedDbRemoteHydrationRepository implements RemoteHydrationPort {
       const recent = await requestToPromise(tx.objectStore(STORE_NAMES.outbox).index("createdAt").getAll(IDBKeyRange.lowerBound(cutoff))) as SyncOperation[];
       const tombstones = new Set(recent.filter((operation) => operation.mutation === "delete" && operation.status !== "failed").map(pendingKey));
       for (const entry of ordered) {
-        if (tombstones.has(pullKey(entry))) { skipped += 1; continue; }
+        if (tombstones.has(pullKey(entry)) || shadowed(entry)) { skipped += 1; continue; }
         const store = storeName(entry.aggregateType);
         if (!store) { skipped += 1; continue; }
         const payload = record(entry.payload);

@@ -34,3 +34,9 @@ SUP — risco de fidelidade ao complemento: revisão de Tasha p.51–56 detectou
 - Regras do Firestore não publicadas: a leitura de `items` e `itemProposals` falha com `permission-denied`; o pull ignora a coleção sem derrubar a mesa, mas os itens não sincronizam até publicar `firestore.rules`.
 - Item removido do catálogo com cópia em ficha: a ficha segue calculando sem ele. Não há exclusão de item da campanha na interface nesta versão (só edição).
 - Cache do catálogo: `refreshCampaignEquipment` relê todas as campanhas do aparelho ao abrir o app, ao aprovar/editar e quando o sync traz `campaign-item`. Custo proporcional ao número de itens.
+
+# Riscos — cópia pessoal das fichas (17/12/2026)
+
+- Jogador com app antigo não tem cópia pessoal: a regra impede o mestre de apagar a ficha dele. Na tela do mestre ela some e volta na próxima sincronização, até o jogador abrir o app atualizado.
+- Ajustes do mestre (PV, condições) ficam na cópia da mesa; a pessoal é atualizada quando o dono grava ou abre o app.
+

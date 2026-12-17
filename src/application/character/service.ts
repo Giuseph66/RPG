@@ -1,3 +1,4 @@
+import { asPrivateCopy, isOwnCharacter } from "./private-copy";
 import { type CharacterDraft, type Character, type HitPointsState } from "@domain/contracts/character";
 import { appError, err, ok, type AppError, type Result } from "@domain/contracts/errors";
 import { type AccountId, type Uuid } from "@domain/contracts/ids";
@@ -57,12 +58,10 @@ function withCharacterSync(repository: CharacterRepository, options: CharacterSy
     const leftCampaign = previous?.ok && previous.value.campaignId !== undefined && previous.value.campaignId !== character.campaignId
       ? previous.value.campaignId
       : undefined;
-    // O inverso: ao entrar numa campanha, a cópia privada do dono deixa de ser a fonte.
+    // Numa mesa, a cópia pessoal do dono continua sendo atualizada a cada gravação: é ela que garante que
+    // desvincular, revogar o acesso ou apagar a campanha nunca levem a ficha do jogador junto.
     const owner = resolveOwner();
-    const leftPrivate = previous?.ok && previous.value.campaignId === undefined && character.campaignId !== undefined &&
-      owner !== undefined && (previous.value.ownerUid === undefined || previous.value.ownerUid === owner)
-      ? owner
-      : undefined;
+    const mirrorOwner = character.campaignId !== undefined && owner !== undefined && isOwnCharacter(character, owner) ? owner : undefined;
     const notify = (saved: Result<Revision, AppError>) => {
       if (saved.ok && options.onCommitted && !context) options.onCommitted(previous?.ok ? previous.value : undefined, { ...character, revision: saved.value });
       return saved;
@@ -71,7 +70,7 @@ function withCharacterSync(repository: CharacterRepository, options: CharacterSy
       const saved = await repository.save(character, expectedRevision, undefined, transaction);
       if (!saved.ok) return saved;
       const createdAt = writeClock.now();
-      const formerScope = leftCampaign !== undefined ? { campaignId: leftCampaign } : leftPrivate !== undefined ? { ownerUid: leftPrivate } : undefined;
+      const formerScope = leftCampaign !== undefined ? { campaignId: leftCampaign } : undefined;
       if (formerScope !== undefined) {
         const removed = await enqueue({
           operationId: writeIds.commandId(),
@@ -93,7 +92,19 @@ function withCharacterSync(repository: CharacterRepository, options: CharacterSy
         payload: toJsonSnapshot({ ...character, revision: saved.value, updatedAt: createdAt }),
         createdAt,
       }, transaction);
-      return queued.ok ? saved : err(queued.error);
+      if (!queued.ok) return err(queued.error);
+      if (mirrorOwner === undefined) return saved;
+      const mirrored = await enqueue({
+        operationId: writeIds.commandId(),
+        aggregateType: "character",
+        aggregateId: character.id,
+        mutation: "upsert",
+        baseRevision: expectedRevision,
+        scope: { ownerUid: mirrorOwner },
+        payload: toJsonSnapshot(asPrivateCopy({ ...character, revision: saved.value, updatedAt: createdAt }, mirrorOwner)),
+        createdAt,
+      }, transaction);
+      return mirrored.ok ? saved : err(mirrored.error);
     };
     if (context) return commit(context);
     return notify(await (unitOfWork ? unitOfWork.run((transaction) => commit(transaction)) : commit()));
@@ -125,7 +136,19 @@ function withCharacterSync(repository: CharacterRepository, options: CharacterSy
         scope,
         createdAt,
       }, transaction);
-      return queued.ok ? deleted : err(queued.error);
+      if (!queued.ok) return err(queued.error);
+      // Só quem é dono apaga também a cópia pessoal. O mestre excluindo a ficha de outro jogador nunca chega nela.
+      if (current.value.campaignId === undefined || owner === undefined || !isOwnCharacter(current.value, owner)) return deleted;
+      const privateDelete = await enqueue({
+        operationId: writeIds.commandId(),
+        aggregateType: "character",
+        aggregateId: id,
+        mutation: "delete",
+        baseRevision: expectedRevision,
+        scope: { ownerUid: owner },
+        createdAt,
+      }, transaction);
+      return privateDelete.ok ? deleted : err(privateDelete.error);
     };
     if (context) return commit(context);
     return unitOfWork ? unitOfWork.run((transaction) => commit(transaction)) : commit();
@@ -259,8 +282,9 @@ export class CharacterApplicationService {
     if (current.value.campaignId !== campaignId) {
       return err(appError.validation("campaignId", "Este personagem pertence a outra campanha."));
     }
-    // Ficha de outro jogador: o mestre só tira a cópia da mesa. Salvá-la sem campanha
-    // criaria uma cópia privada na conta do mestre; a original segue com o dono.
+    // Ficha de outro jogador: o mestre só tira a cópia da mesa. Salvá-la sem campanha criaria uma cópia
+    // privada na conta do mestre; a ficha pessoal segue na conta do dono (`private-copy.ts`), e as regras do
+    // Firestore só deixam apagar a cópia da mesa quando ela existe.
     const actor = this.resolveOwner();
     if (current.value.ownerUid !== undefined && actor !== undefined && current.value.ownerUid !== actor) {
       const removed = await this.writeRepository.delete(id, expectedRevision);

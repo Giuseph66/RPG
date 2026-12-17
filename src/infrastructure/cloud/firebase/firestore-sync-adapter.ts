@@ -644,7 +644,12 @@ export class FirebaseFirestoreSyncAdapter implements RemoteSyncAdapter {
     // cascade behavior and keeps a retry bounded to the immutable manifest.
     for (const path of childPaths) {
       const deleted = await this.deleteFirestoreDocument(path);
-      if (!deleted.ok) return err({ ...deleted.error, message: `Limpeza ${path}: ${deleted.error.message}` });
+      if (!deleted.ok) {
+        // As regras não deixam apagar a ficha de outro jogador sem cópia na conta dele. Ela fica onde está
+        // (o dono ainda a lê) e o resto da campanha é limpo normalmente.
+        if (deleted.error.code === "remote-permission" && path.startsWith(`campaigns/${manifest.campaignId}/characters/`)) continue;
+        return err({ ...deleted.error, message: `Limpeza ${path}: ${deleted.error.message}` });
+      }
     }
 
     for (const asset of manifest.assets) {

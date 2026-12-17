@@ -36,6 +36,7 @@ import { deriveCharacter } from "@domain/rules";
 import { deriveActionCapabilities, type DeriveActionCapabilitiesResult } from "@application/character/action-capabilities";
 import { composeCharacterRuleContent } from "@domain/character/creation/optional-rules";
 import { publishLocalCharacters } from "@application/character";
+import { protectOwnCharacters } from "@application/character/protect-own-characters";
 import { createActionDispatcher } from "@application/character/action-dispatcher";
 import { createInventoryDispatcher } from "@application/character/inventory-dispatcher";
 import { createCampaignDispatcher } from "@application/campaign/campaign-dispatcher";
@@ -917,7 +918,23 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
           },
           afterHydration: async () => {
             const current = auth?.currentSession();
-            if (!current || characterBackfilledUid === current.uid) return;
+            if (!current) return;
+            // Fichas desta conta presas numa mesa revogada voltam para a conta; as vinculadas ganham cópia pessoal.
+            const protectedSheets = await protectOwnCharacters({
+              characters: characterRepository,
+              memberships: membershipRepository,
+              outbox: gatedOutboxRepository,
+              ownerUid: asAccountId(current.uid),
+              clock,
+              history: () => outboxRepository.history(),
+            });
+            if (!protectedSheets.ok) console.error("[sync] Não foi possível proteger as fichas da conta", { message: protectedSheets.error.message });
+            else if (protectedSheets.value.released.length > 0) {
+              console.info("[sync] Fichas devolvidas à conta pessoal", { total: protectedSheets.value.released.length });
+              const selected = services.character.store.selectedId;
+              if (selected && protectedSheets.value.released.includes(selected)) await services.character.hydrate(selected);
+            }
+            if (characterBackfilledUid === current.uid) return;
             const published = await publishLocalCharacters({
               characters: characterRepository,
               outbox: gatedOutboxRepository,

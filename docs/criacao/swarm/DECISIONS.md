@@ -104,3 +104,15 @@ ITEM — campos numéricos (17/12/2026): o formulário aceitava só múltiplos d
 
 ITEM — vida extra: novo bônus `hit-points-max` (PV máximos, enquanto equipado) → `RuleModifier` `hit-points-max`. Vida temporária não é bônus de item: é reserva que se gasta (`hp.temp`) e continua pelo campo da ficha/ações; um item que a conceda ao ser usado exigiria automação de consumível ainda inexistente.
 
+# Fichas do jogador nunca se perdem — 17/12/2026
+
+FICHA — causa de perda encontrada: ao vincular, o app apagava a cópia pessoal (`users/{uid}/characters`); a única cópia remota ficava em `campaigns/{id}/characters`, e o mestre desvincular a ficha de outro jogador a apagava. Com o acesso revogado, o dono ainda perdia a leitura da mesa.
+
+FICHA — regra do produto (usuário): desvincular só tira a ficha da mesa/jornada; a ficha pessoal do jogador nunca é apagada por outra pessoa.
+
+FICHA — cópia pessoal: toda gravação de ficha própria vinculada também grava a cópia pessoal sem `campaignId` (`asPrivateCopy`). Só o próprio dono excluindo a ficha apaga as duas. No recebimento, a cópia da mesa prevalece enquanto existir e não estiver atrás da pessoal.
+
+FICHA — recuperação: `protectOwnCharacters` roda após cada leitura da nuvem: ficha própria presa numa mesa com vínculo `revoked` sai da mesa e volta para a conta; ficha vinculada sem cópia pessoal ganha uma (idempotente por revisão). Ficha já sem mesa também volta quando o histórico da fila do aparelho mostra que a cópia pessoal foi apagada no vínculo e nunca recriada.
+
+FICHA — regra Firestore: o mestre só apaga a ficha de outro jogador em `campaigns/{id}/characters` se `users/{dono}/characters/{ficha}` existir. A limpeza de campanha apagada ignora as fichas recusadas. Publicada em 17/12/2026.
+
