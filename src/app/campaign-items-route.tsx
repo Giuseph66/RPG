@@ -103,11 +103,6 @@ export function CampaignItemsBoardRoute({ registry, campaignId, viewerId, data, 
           data.refresh();
           return result;
         }}
-        onDelete={async (item) => {
-          const result = await service.deleteItem(item);
-          data.refresh();
-          return result;
-        }}
       />
     </Suspense>
   );
@@ -197,5 +192,5 @@ export function useCharacterCustomItems(registry: FeatureRegistry, character: Ch
       ...(describeEffects(proposal.draft) ? { summary: describeEffects(proposal.draft) } : {}),
       ...(proposal.draft.description ? { description: proposal.draft.description } : {}),
     }));
-  return { catalogExtras, pendingItems, summaryById: new Map(items.flatMap((item) => describeEffects(item.draft) ? [[item.id, describeEffects(item.draft)] as const] : [])), customItems };
+  return { catalogExtras, pendingItems, summaryById: new Map(items.flatMap((item) => !item.disabled && describeEffects(item.draft) ? [[item.id, describeEffects(item.draft)] as const] : [])), customItems };
 }

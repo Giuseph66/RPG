@@ -177,24 +177,16 @@ describe("ItemService", () => {
     expect(listed.ok && listed.value).toHaveLength(1);
   });
 
-  it("desativa, reativa e exclui um item aprovado, avisando a nuvem", async () => {
+  it("desativa e reativa um item aprovado, avisando a nuvem, sem apagar nada", async () => {
     const { service, queued, repository } = setup();
     const created = await service.createItem({ campaignId, createdBy: master, draft: amulet });
     if (!created.ok) throw new Error("create");
     const off = await service.setItemDisabled(created.value, true);
     expect(off).toMatchObject({ ok: true, value: { disabled: true, revision: 2 } });
     if (!off.ok) return;
-    const on = await service.setItemDisabled(off.value, false);
-    expect(on).toMatchObject({ ok: true, value: { disabled: false, revision: 3 } });
-    if (!on.ok) return;
-    // Excluir com uma versão antiga não apaga nada.
-    expect((await service.deleteItem(created.value)).ok).toBe(false);
+    expect(await service.setItemDisabled(off.value, false)).toMatchObject({ ok: true, value: { disabled: false, revision: 3 } });
     expect(repository.stores["campaign-item"].size).toBe(1);
-    expect((await service.deleteItem(on.value)).ok).toBe(true);
-    expect(repository.stores["campaign-item"].size).toBe(0);
-    expect(queued.at(-1)).toMatchObject({ aggregateType: "campaign-item", mutation: "delete", baseRevision: 3, scope: { campaignId } });
-    // O nome fica livre para um item novo.
-    expect((await service.createItem({ campaignId, createdBy: master, draft: amulet })).ok).toBe(true);
+    expect(queued.every((operation) => operation.mutation === "upsert")).toBe(true);
   });
 });
 

@@ -155,6 +155,16 @@ describe("item avulso na derivação da ficha", () => {
     expect(bare.value.resistanceProfile.resistances).not.toContain("fire");
   });
 
+  it("item desativado continua com o nome, mas não pesa, não vale nem dá bônus", () => {
+    const inert = buildEquipmentDefinition({ ...campaignItem(), disabled: true });
+    expect(inert).toMatchObject({ name: "Amuleto do Corvo", weightGrams: 0, valueCp: 0 });
+    expect(inert.tags).toContain("inactive");
+    expect(inert.modifiers).toBeUndefined();
+    expect(inert.armor).toBeUndefined();
+    expect(inert.weapon).toBeUndefined();
+    expect(buildEquipmentDefinition({ ...campaignItem(), disabled: false }).modifiers).toHaveLength(3);
+  });
+
   it("não aplica os bônus quando o item está só carregado", () => {
     const { bare, worn } = setup("carried");
     expect(bare.ok && worn.ok).toBe(true);

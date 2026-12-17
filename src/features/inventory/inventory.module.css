@@ -182,3 +182,5 @@ tbody tr:hover { background: color-mix(in srgb, var(--color-primary) 7%, transpa
 .pendingRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing-md); padding: var(--spacing-sm) var(--spacing-md); border: 1px solid var(--color-border); border-left: 3px solid var(--color-primary); border-radius: var(--radius-control); opacity: .88; }
 .pendingRow > div { display: grid; gap: .15rem; min-width: 0; }
 .pendingRow strong { overflow-wrap: anywhere; }
+
+.inactiveRow { opacity: .6; }

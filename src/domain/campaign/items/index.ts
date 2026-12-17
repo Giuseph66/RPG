@@ -383,10 +383,29 @@ export function bonusToModifier(bonus: ItemBonus, id: string, sourceRef: SourceR
   }
 }
 
+/** Marca da definição de um item desativado pelo mestre. */
+export const INACTIVE_ITEM_TAG = "inactive";
+
 /** Monta a definição que entra no catálogo do pack. Os bônus viram `modifiers` (aplicados só com o item equipado). */
-export function buildEquipmentDefinition(item: Pick<CampaignItem, "id" | "rulesetId" | "draft">): EquipmentDefinition {
+export function buildEquipmentDefinition(item: Pick<CampaignItem, "id" | "rulesetId" | "draft" | "disabled">): EquipmentDefinition {
   const { draft } = item;
   const sourceRef: SourceRef = { sourceId: item.rulesetId, chapter: "Item da campanha" };
+  // Desativado: a ficha que o tem continua mostrando o nome, mas ele não pesa, não vale, não arma nem dá bônus.
+  // A ficha não é alterada, então reativar devolve tudo como estava.
+  if (item.disabled) {
+    return {
+      id: asEntityId(item.id),
+      name: draft.name,
+      tags: ["equipment", INACTIVE_ITEM_TAG, draft.category],
+      sourceRefs: [sourceRef],
+      category: draft.category,
+      weightGrams: asGrams(0),
+      valueCp: asCopperPieces(0),
+      stackable: draft.stackable,
+      properties: [],
+      ...(draft.description ? { description: draft.description } : {}),
+    };
+  }
   return {
     id: asEntityId(item.id),
     name: draft.name,

@@ -154,31 +154,34 @@ function QuantityField({ entry, onIntent, onInvalid, onRemove }: { readonly entr
 }
 
 function ItemRow({ entry, onIntent, onInvalidQuantity, onRemove, onConsumed }: { readonly entry: InventoryItemView; readonly onIntent: InventoryProps["onIntent"]; readonly onInvalidQuantity: (message: string) => void; readonly onRemove: (entry: InventoryItemView) => void; readonly onConsumed: (entry: InventoryItemView) => void }) {
-  const equipped = entry.item.equippedState === "equipped";
-  const equippable = equipped || entry.canEquip === true || (entry.category !== undefined && EQUIPPABLE_CATEGORIES.has(entry.category));
+  const inactive = entry.inactive === true;
+  const equipped = !inactive && entry.item.equippedState === "equipped";
+  const equippable = !inactive && (equipped || entry.canEquip === true || (entry.category !== undefined && EQUIPPABLE_CATEGORIES.has(entry.category)));
   const properties = entry.properties?.map((property) => PROPERTY_LABELS[property]) ?? [];
   const rule = useRuleHint();
 
   return (
-    <tr className={equipped ? styles.equippedRow : undefined} data-item-id={String(entry.item.id)}>
+    <tr className={inactive ? styles.inactiveRow : equipped ? styles.equippedRow : undefined} data-item-id={String(entry.item.id)}>
       <th {...rule({ category: "equipment", title: entry.name, entityId: String(entry.item.equipmentRef.entityId) })} scope="row" data-label="Item">
         <div className={styles.itemName}>
           <strong>{entry.item.customName || entry.name}</strong>
           {equipped ? <Badge tone="xp">Equipado</Badge> : null}
+          {inactive ? <Badge tone="warning">Inativo</Badge> : null}
         </div>
         {entry.category ? <span className={styles.itemMeta}>{CATEGORY_LABELS[entry.category] ?? entry.category}</span> : null}
+        {inactive ? <span className={styles.itemMeta}>Desativado pelo mestre: não pesa nem dá bônus.</span> : null}
         {entry.bonusSummary ? <span className={styles.itemMeta}>{entry.bonusSummary}</span> : null}
         {entry.description ? <p className={styles.description}>{entry.description}</p> : null}
       </th>
       <td data-label="Qtd."><QuantityField entry={entry} onIntent={onIntent} onInvalid={onInvalidQuantity} onRemove={onRemove} /></td>
       <td data-label="Peso" className={styles.numeric}>{entry.unitWeightGrams === undefined || Number(entry.unitWeightGrams) === 0 ? <span title="O livro não informa peso para este item.">—</span> : formatWeight(Number(entry.unitWeightGrams) * entry.item.quantity)}</td>
-      <td data-label="Valor" className={styles.numeric}>{entry.unitValueCp === undefined ? "—" : formatValue(Number(entry.unitValueCp) * entry.item.quantity)}</td>
+      <td data-label="Valor" className={styles.numeric}>{entry.unitValueCp === undefined || inactive ? "—" : formatValue(Number(entry.unitValueCp) * entry.item.quantity)}</td>
       <td data-label="Propriedades" className={properties.length === 0 ? styles.emptyCell : undefined}><div className={styles.propertyList}>{properties.length === 0 ? <span className={styles.muted}>—</span> : properties.map((property) => <Badge key={property}>{property}</Badge>)}</div></td>
       <td data-label="Ações">
         <div className={styles.actions}>
           <div className={styles.itemButtons}>
             {equippable ? <Button size="sm" variant={equipped ? "secondary" : "primary"} aria-pressed={equipped} disabled={!onIntent} disabledReason={onIntent ? undefined : "Operações de inventário indisponíveis."} onClick={() => sendIntent(onIntent, equipped ? { kind: "unequip", itemId: entry.item.id } : { kind: "equip", itemId: entry.item.id })}>{equipped ? "Desequipar" : "Equipar"}</Button> : null}
-            {entry.consumable?.consumeOnUse ? <Button size="sm" variant="secondary" disabled={!onIntent} disabledReason={onIntent ? undefined : "Operações de inventário indisponíveis."} onClick={() => onConsumed(entry)}>Consumir</Button> : null}
+            {!inactive && entry.consumable?.consumeOnUse ? <Button size="sm" variant="secondary" disabled={!onIntent} disabledReason={onIntent ? undefined : "Operações de inventário indisponíveis."} onClick={() => onConsumed(entry)}>Consumir</Button> : null}
           </div>
           <Button size="sm" variant="ghost" className={styles.removeButton} aria-label={`Remover ${entry.name}`} disabled={!onIntent} disabledReason={onIntent ? undefined : "Operações de inventário indisponíveis."} onClick={() => onRemove(entry)}><span className={styles.removeText}>Remover</span><Trash className={styles.removeIcon} size={20} aria-hidden="true" /></Button>
         </div>

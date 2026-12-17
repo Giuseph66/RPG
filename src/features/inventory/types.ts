@@ -20,6 +20,8 @@ export interface InventoryItemView {
   readonly canEquip?: boolean;
   /** Frase curta com o que o item concede quando equipado. */
   readonly bonusSummary?: string;
+  /** Desativado pelo mestre: continua na lista, sem efeito, e não pode ser equipado nem consumido. */
+  readonly inactive?: boolean;
 }
 
 export type InventoryIntent =

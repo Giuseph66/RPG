@@ -254,6 +254,19 @@ describe("Inventory", () => {
     await second.unmount();
   });
 
+  it("item desativado pelo mestre aparece como inativo: sem equipar nem consumir, mas removível", async () => {
+    const inactive = { ...item("sword", 1, "equipped"), name: "Amuleto do Corvo", inactive: true, consumable: { consumeOnUse: true, effectDescription: "x" } };
+    const { container, unmount } = await mount(<Inventory items={[inactive]} currency={currency} onIntent={vi.fn()} />);
+    const row = container.querySelector("tbody tr")!;
+    expect(row.textContent).toContain("Inativo");
+    expect(row.textContent).toContain("não pesa nem dá bônus");
+    expect(row.textContent).not.toContain("Equipado");
+    const labels = [...row.querySelectorAll("button")].map((button) => button.textContent ?? "");
+    expect(labels.some((label) => label.includes("Equipar") || label.includes("Desequipar") || label.includes("Consumir"))).toBe(false);
+    expect(labels.some((label) => label.includes("Remover"))).toBe(true);
+    await unmount();
+  });
+
   it("deixa equipar item com bônus e mostra o resumo do que ele concede", async () => {
     const onIntent = vi.fn();
     const view = { ...item("rope", 1), name: "Amuleto do Corvo", category: "adventuring-gear", canEquip: true, bonusSummary: "Equipamento de aventura · +1 na CA" };

@@ -79,8 +79,6 @@ export interface ItemService {
   updateItem(item: CampaignItem, draft: ItemDraft): Promise<Result<CampaignItem, AppError>>;
   /** Desativar tira o item da busca e de Regras sem mexer nas fichas; reativar o devolve. */
   setItemDisabled(item: CampaignItem, disabled: boolean): Promise<Result<CampaignItem, AppError>>;
-  /** Apaga o item da campanha. Fichas que o tinham passam a mostrá-lo como indisponível, sem efeito. */
-  deleteItem(item: CampaignItem): Promise<Result<void, AppError>>;
   submitProposal(input: ItemProposalInput): Promise<Result<ItemProposal, AppError>>;
   listProposals(campaignId: Uuid, filter: ItemProposalListFilter): Promise<Result<readonly ItemProposal[], AppError>>;
   reviewProposal(input: ItemProposalReviewInput): Promise<Result<ItemProposalReviewResult, AppError>>;
@@ -176,14 +174,6 @@ export function createItemService(options: ItemServiceOptions): ItemService {
 
     async setItemDisabled(item, disabled) {
       return run((context) => persistItem({ ...item, disabled }, context));
-    },
-
-    async deleteItem(item) {
-      return run(async (context) => {
-        const removed = await repository.delete("campaign-item", item.id, item.revision, context);
-        if (!removed.ok) return removed;
-        return enqueue("campaign-item", item.campaignId, item.id, item.revision, undefined, context);
-      });
     },
 
     async submitProposal(input) {

@@ -705,7 +705,6 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
       async createItem(input) { const result = await baseItemService.createItem(input); if (result.ok) await refreshCampaignEquipment(); return result; },
       async updateItem(item, draft) { const result = await baseItemService.updateItem(item, draft); if (result.ok) await refreshCampaignEquipment(); return result; },
       async setItemDisabled(item, disabled) { const result = await baseItemService.setItemDisabled(item, disabled); if (result.ok) await refreshCampaignEquipment(); return result; },
-      async deleteItem(item) { const result = await baseItemService.deleteItem(item); if (result.ok) await refreshCampaignEquipment(); return result; },
       async reviewProposal(input) { const result = await baseItemService.reviewProposal(input); if (result.ok && result.value.item) await refreshCampaignEquipment(); return result; },
     };
     const wildShape = createWildShapeApplicationService({

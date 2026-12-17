@@ -35,6 +35,7 @@ import type { AccountSyncState } from "@features/account";
 import type { AccountCampaign } from "@features/account/types";
 import type { CampaignAdjustmentTarget, CollaborationCharacter } from "@features/collaboration/types";
 import { visibleCampaigns, type VisibleCampaign } from "@application/membership/visible-campaigns";
+import { INACTIVE_ITEM_TAG } from "@domain/campaign/items";
 import { CampaignItemsBoardRoute, useCampaignItemsBoardData, useCharacterCustomItems } from "./campaign-items-route";
 import { isCustomEquipmentId } from "@domain/contracts/definitions/equipment";
 import type { CampaignLogEntry } from "@domain/contracts/campaign-log";
@@ -571,6 +572,7 @@ function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerI
     return {
       item,
       name: definition?.name ?? item.customName ?? (isCustomEquipmentId(String(item.equipmentRef.entityId)) ? "Item da campanha indisponível" : String(item.equipmentRef.entityId)),
+      ...(definition?.tags.includes(INACTIVE_ITEM_TAG) ? { inactive: true } : {}),
       category: definition?.category,
       unitWeightGrams: definition?.weightGrams,
       unitValueCp: definition?.valueCp,
