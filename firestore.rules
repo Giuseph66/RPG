@@ -229,7 +229,9 @@ service cloud.firestore {
         revisionAdvances(resource.data, request.resource.data);
       allow delete: if campaignOwner(campaignId) && resource.data.id == campaignId;
 
-      // Link de convite é uma capacidade aleatória, curta e de uso único. Não pode ser enumerado.
+      // Link de convite é uma capacidade aleatória e curta, sem limite de pessoas: vale até expirar ou ser
+      // desativado. 'accepted' só registra o último uso (links antigos de uso único também seguem válidos).
+      // Não pode ser enumerado.
       match /inviteLinks/{tokenHash} {
         allow get: if signedIn() && (resource == null || resource.data.campaignId == campaignId);
         allow list: if false;
@@ -243,14 +245,15 @@ service cloud.firestore {
           request.resource.data.expiresAt is timestamp &&
           request.resource.data.expiresAt > request.time;
         allow update: if (campaignOwner(campaignId) &&
-          resource.data.campaignId == campaignId && resource.data.ownerUid == request.auth.uid && resource.data.status == 'open' &&
+          resource.data.campaignId == campaignId && resource.data.ownerUid == request.auth.uid && resource.data.status in ['open', 'accepted'] &&
           request.resource.data.campaignId == campaignId && request.resource.data.ownerUid == resource.data.ownerUid &&
           request.resource.data.createdAt == resource.data.createdAt &&
           request.resource.data.expiresAt == resource.data.expiresAt &&
           request.resource.data.status == 'revoked' && request.resource.data.revokedAt == request.time &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'revokedAt'])) ||
           (signedIn() &&
-          resource.data.campaignId == campaignId && resource.data.status == 'open' &&
+          resource.data.campaignId == campaignId && resource.data.status in ['open', 'accepted'] &&
+          resource.data.expiresAt is timestamp && resource.data.expiresAt > request.time &&
           request.resource.data.campaignId == campaignId &&
           request.resource.data.ownerUid == resource.data.ownerUid &&
           request.resource.data.createdAt == resource.data.createdAt &&

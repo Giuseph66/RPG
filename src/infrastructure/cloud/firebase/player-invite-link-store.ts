@@ -163,8 +163,9 @@ export class FirebasePlayerInviteLinkStore implements PlayerInviteLinkStore {
         if (invite.ownerUid !== input.ownerUid) {
           return failure("membership-forbidden", "Somente o mestre que criou o link pode desativá-lo.", input.campaignId, input.ownerUid);
         }
-        if (invite.status !== "open") {
-          return failure("membership-invalid-state", invite.status === "accepted" ? "Este link já foi usado." : "Este link já foi desativado.", input.campaignId, input.ownerUid);
+        // Links aceitam várias pessoas: "accepted" só registra o último uso e continua desativável.
+        if (invite.status !== "open" && invite.status !== "accepted") {
+          return failure("membership-invalid-state", "Este link já foi desativado.", input.campaignId, input.ownerUid);
         }
         transaction.set(reference, {
           ...invite,
@@ -200,15 +201,9 @@ export class FirebasePlayerInviteLinkStore implements PlayerInviteLinkStore {
         if (!isRecord(invite) || invite.campaignId !== input.campaignId || typeof invite.ownerUid !== "string") {
           return failure("membership-invalid-state", "Link de convite inválido.", input.campaignId, input.accountId);
         }
-        if (invite.status === "accepted") {
-          if (invite.acceptedBy === input.accountId && memberSnapshot.exists()) {
-            const existing = memberSnapshot.data();
-            const membership = isRecord(existing) ? membershipFromRemote(existing, input.campaignId, input.accountId, input.now) : undefined;
-            if (membership?.status === "active") return ok(membership);
-          }
-          return failure("membership-invalid-state", "Este link já foi usado.", input.campaignId, input.accountId);
-        }
-        if (invite.status !== "open") return failure("membership-invalid-state", "Este link foi revogado.", input.campaignId, input.accountId);
+        // Sem limite de pessoas: "open" (nunca usado) e "accepted" (já usado por alguém, inclusive links
+        // antigos de uso único) continuam válidos até o mestre desativar ou o prazo acabar.
+        if (invite.status !== "open" && invite.status !== "accepted") return failure("membership-invalid-state", "Este link foi revogado.", input.campaignId, input.accountId);
         const expiresAt = timestampMillis(invite.expiresAt);
         if (expiresAt === undefined || expiresAt <= Date.parse(input.now)) {
           return failure("membership-invalid-state", "Este link expirou.", input.campaignId, input.accountId);
@@ -224,6 +219,9 @@ export class FirebasePlayerInviteLinkStore implements PlayerInviteLinkStore {
         if (isRecord(existing) && existing.ownerUid !== undefined && existing.ownerUid !== invite.ownerUid) {
           return failure("membership-forbidden", "Este convite pertence a outra campanha.", input.campaignId, input.accountId);
         }
+        // Quem já está na campanha só reabre o link: devolve o vínculo atual, sem regravar nada.
+        const current = isRecord(existing) ? membershipFromRemote(existing, input.campaignId, input.accountId, input.now) : undefined;
+        if (current?.status === "active") return ok(current);
 
         const currentRevision = isRecord(existing) && typeof existing.revision === "number" && Number.isInteger(existing.revision)
           ? existing.revision

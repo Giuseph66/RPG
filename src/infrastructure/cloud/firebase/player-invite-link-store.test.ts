@@ -56,7 +56,7 @@ describe("FirebasePlayerInviteLinkStore", () => {
     });
   });
 
-  it("accepts once, creates the active membership atomically, and permits same-account retry", async () => {
+  it("accepts, creates the active membership atomically, and permits same-account retry", async () => {
     const invitePath = `campaigns/${campaignId}/inviteLinks/${tokenHash}`;
     const memberPath = `campaigns/${campaignId}/members/${playerUid}`;
     const { documents, store } = fakeStore({ [invitePath]: inviteRecord() });
@@ -70,7 +70,23 @@ describe("FirebasePlayerInviteLinkStore", () => {
     expect(await store.accept(input)).toMatchObject({ ok: true, value: { accountId: playerUid, status: "active" } });
   });
 
-  it("revokes an open link and rejects another owner or a previously used link", async () => {
+  it("lets several players join through the same link, including links already used before the limit was removed", async () => {
+    const invitePath = `campaigns/${campaignId}/inviteLinks/${tokenHash}`;
+    const secondUid = asAccountId("player-2");
+    const fresh = fakeStore({ [invitePath]: inviteRecord() });
+    expect(await fresh.store.accept({ campaignId, accountId: playerUid, tokenHash, now })).toMatchObject({ ok: true, value: { accountId: playerUid, status: "active" } });
+    expect(await fresh.store.accept({ campaignId, accountId: secondUid, tokenHash, now })).toMatchObject({ ok: true, value: { accountId: secondUid, status: "active" } });
+    expect(fresh.documents.get(`campaigns/${campaignId}/members/${playerUid}`)).toMatchObject({ status: "active", inviteLinkId: tokenHash });
+    expect(fresh.documents.get(`campaigns/${campaignId}/members/${secondUid}`)).toMatchObject({ status: "active", inviteLinkId: tokenHash });
+    expect(fresh.documents.get(invitePath)).toMatchObject({ status: "accepted", acceptedBy: secondUid });
+
+    // Link gerado antes da mudança e já marcado como usado por outra conta.
+    const legacy = fakeStore({ [invitePath]: inviteRecord({ status: "accepted", acceptedBy: ownerUid, acceptedAt: now }) });
+    expect(await legacy.store.accept({ campaignId, accountId: playerUid, tokenHash, now })).toMatchObject({ ok: true, value: { accountId: playerUid, status: "active" } });
+    expect(legacy.documents.get(invitePath)).toMatchObject({ status: "accepted", acceptedBy: playerUid });
+  });
+
+  it("revokes open and used links and rejects another owner or an already revoked link", async () => {
     const invitePath = `campaigns/${campaignId}/inviteLinks/${tokenHash}`;
     const open = fakeStore({ [invitePath]: inviteRecord() });
     expect(await open.store.revoke({ campaignId, ownerUid, tokenHash })).toEqual({ ok: true, value: undefined });
@@ -83,17 +99,20 @@ describe("FirebasePlayerInviteLinkStore", () => {
       .toMatchObject({ ok: false, error: { code: "membership-forbidden" } });
 
     const accepted = fakeStore({ [invitePath]: inviteRecord({ status: "accepted", acceptedBy: playerUid }) });
+    expect(await accepted.store.revoke({ campaignId, ownerUid, tokenHash })).toEqual({ ok: true, value: undefined });
+    expect(await accepted.store.accept({ campaignId, accountId: asAccountId("player-2"), tokenHash, now }))
+      .toMatchObject({ ok: false, error: { code: "membership-invalid-state" } });
     expect(await accepted.store.revoke({ campaignId, ownerUid, tokenHash }))
       .toMatchObject({ ok: false, error: { code: "membership-invalid-state" } });
   });
 
-  it("rejects expired, reused-by-another-account, and unknown links", async () => {
+  it("rejects expired and unknown links", async () => {
     const invitePath = `campaigns/${campaignId}/inviteLinks/${tokenHash}`;
     const expired = fakeStore({ [invitePath]: inviteRecord({ expiresAt: now }) });
     expect(await expired.store.accept({ campaignId, accountId: playerUid, tokenHash, now })).toMatchObject({ ok: false, error: { code: "membership-invalid-state" } });
 
-    const reused = fakeStore({ [invitePath]: inviteRecord({ status: "accepted", acceptedBy: ownerUid }) });
-    expect(await reused.store.accept({ campaignId, accountId: playerUid, tokenHash, now })).toMatchObject({ ok: false, error: { code: "membership-invalid-state" } });
+    const usedAndExpired = fakeStore({ [invitePath]: inviteRecord({ status: "accepted", acceptedBy: ownerUid, expiresAt: now }) });
+    expect(await usedAndExpired.store.accept({ campaignId, accountId: playerUid, tokenHash, now })).toMatchObject({ ok: false, error: { code: "membership-invalid-state" } });
 
     const missing = fakeStore();
     expect(await missing.store.accept({ campaignId, accountId: playerUid, tokenHash, now })).toMatchObject({ ok: false, error: { code: "membership-not-found" } });
