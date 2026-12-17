@@ -84,7 +84,7 @@ function sendIntent(onIntent: InventoryProps["onIntent"], intent: InventoryInten
  * celular. Enquanto digita, só valores válidos vão para `onCommit`. Ao sair do campo, vazio vira
  * `emptyValue` (se definido) e o texto volta ao valor atual.
  */
-function DraftNumberInput({ value, min, emptyValue, isValid, invalidMessage, onCommit, onInvalid, ...inputProps }: Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "onBlur" | "onFocus" | "type" | "min"> & { readonly value: number; readonly min: number; readonly emptyValue?: number; readonly isValid: (next: number) => boolean; readonly invalidMessage?: string; readonly onCommit: (next: number) => void; readonly onInvalid?: (message: string) => void }) {
+function DraftNumberInput({ value, min, emptyValue, isValid, invalidMessage, onCommit, onValidationMessage, ...inputProps }: Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "onBlur" | "onFocus" | "type" | "min"> & { readonly value: number; readonly min: number; readonly emptyValue?: number; readonly isValid: (next: number) => boolean; readonly invalidMessage?: string; readonly onCommit: (next: number) => void; readonly onValidationMessage?: (message: string) => void }) {
   const [draft, setDraft] = useState(String(value));
   const [editing, setEditing] = useState(false);
   // Enquanto a pessoa digita, o rascunho é dela; o valor salvo só reescreve o texto ao sair.
@@ -108,9 +108,9 @@ function DraftNumberInput({ value, min, emptyValue, isValid, invalidMessage, onC
         // Vazio é só o meio da digitação: não mostra erro nem envia nada até sair do campo.
         if (next === undefined) return;
         if (isValid(next)) {
-          onInvalid?.("");
+          onValidationMessage?.("");
           onCommit(next);
-        } else if (invalidMessage) onInvalid?.(invalidMessage);
+        } else if (invalidMessage) onValidationMessage?.(invalidMessage);
       }}
       onBlur={() => {
         setEditing(false);
@@ -119,7 +119,7 @@ function DraftNumberInput({ value, min, emptyValue, isValid, invalidMessage, onC
           if (emptyValue !== undefined && value !== emptyValue) onCommit(emptyValue);
           return;
         }
-        if (!isValid(next) && invalidMessage) onInvalid?.(invalidMessage);
+        if (!isValid(next) && invalidMessage) onValidationMessage?.(invalidMessage);
       }}
     />
   );
@@ -143,7 +143,7 @@ function QuantityField({ entry, onIntent, onInvalid, onRemove }: { readonly entr
         min={1}
         isValid={isValidQuantity}
         invalidMessage="A quantidade deve ser um inteiro maior que zero."
-        onInvalid={onInvalid}
+        onValidationMessage={onInvalid}
         onCommit={set}
         disabled={!onIntent}
       />
@@ -193,7 +193,7 @@ function CurrencyPanel({ currency, onIntent, onInvalid }: { readonly currency: I
         {COINS.map(({ key, label, abbr }) => (
           <label className={styles.currencyField} key={key}>
             <span><abbr title={label}>{abbr}</abbr> <small>{label}</small></span>
-            <DraftNumberInput aria-label={`Quantidade de moedas ${label}`} value={currency[key]} min={0} emptyValue={0} isValid={isValidCurrency} invalidMessage="Moedas devem ser um inteiro igual ou maior que zero." onInvalid={onInvalid} onCommit={(amount) => sendIntent(onIntent, { kind: "set-currency", denomination: key, amount })} disabled={!onIntent} />
+            <DraftNumberInput aria-label={`Quantidade de moedas ${label}`} value={currency[key]} min={0} emptyValue={0} isValid={isValidCurrency} invalidMessage="Moedas devem ser um inteiro igual ou maior que zero." onValidationMessage={onInvalid} onCommit={(amount) => sendIntent(onIntent, { kind: "set-currency", denomination: key, amount })} disabled={!onIntent} />
           </label>
         ))}
       </div>
