@@ -424,6 +424,17 @@ export function collectRules(
     for (const modifier of condition.mechanicalEffects) add(modifier, `condição ${condition.id} (${instance.id})`);
   }
 
+  // Bônus de itens avulsos da campanha valem só com o item equipado; o mesmo item equipado
+  // em mais de uma entrada do inventário conta uma vez.
+  const appliedEquipment = new Set<string>();
+  for (const item of character.inventory) {
+    if (item.equippedState !== "equipped") continue;
+    const definition = pack.equipment.get(item.equipmentRef.entityId);
+    if (!definition?.modifiers?.length || appliedEquipment.has(String(definition.id))) continue;
+    appliedEquipment.add(String(definition.id));
+    for (const modifier of definition.modifiers) add(modifier, `item ${definition.name}`);
+  }
+
   const fallbackSource = pack.manifest.sourceRefs[0];
   if (!fallbackSource) return err(appError.unresolvedRule("Rule pack sem sourceRef para explicar ajustes e valores-base."));
   for (const adjustment of character.manualAdjustments) {

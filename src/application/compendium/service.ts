@@ -14,6 +14,7 @@ export class CompendiumService {
   private readonly loader?: CompendiumServiceOptions["loadCategory"];
   private readonly pending: ReadonlySet<CompendiumCategoryId>;
   private readonly loadedCategories = new Set<CompendiumCategoryId>();
+  private readonly groups = new Map<string, Map<string, CompendiumCatalogRecord>>();
 
   constructor(options: CompendiumServiceOptions = {}) {
     const excluded = new Set(options.excludePackEntityTypes ?? []);
@@ -43,6 +44,29 @@ export class CompendiumService {
       changed = true;
     }
     if (changed) this.index = [...this.entriesByKey.values()].map(({ entry }) => entry).sort((a, b) => a.key.localeCompare(b.key, "en"));
+  }
+  /**
+   * Troca o conjunto de entradas de um grupo (ex.: itens da jornada ativa). O que o grupo já tinha sai do
+   * índice, então editar, apagar ou trocar de jornada nunca deixa entrada velha. Entradas de outros grupos e
+   * os favoritos não mudam. Devolve `true` se o índice mudou.
+   */
+  replaceGroup(group: string, items: readonly CompendiumCatalogItem[]): boolean {
+    const previous = this.groups.get(group) ?? new Map<string, CompendiumCatalogRecord>();
+    const next = new Map<string, CompendiumCatalogRecord>();
+    for (const item of items) {
+      const entry = createIndexEntry(item);
+      next.set(entry.key, { entry, definition: item.definition });
+    }
+    const same = previous.size === next.size && [...next].every(([key, record]) => {
+      const before = previous.get(key);
+      return before !== undefined && JSON.stringify(before.entry) === JSON.stringify(record.entry) && JSON.stringify(before.definition) === JSON.stringify(record.definition);
+    });
+    if (same) return false;
+    for (const key of previous.keys()) this.entriesByKey.delete(key);
+    for (const [key, record] of next) this.entriesByKey.set(key, record);
+    this.groups.set(group, next);
+    this.index = [...this.entriesByKey.values()].map(({ entry }) => entry).sort((a, b) => a.key.localeCompare(b.key, "en"));
+    return true;
   }
   getCategories(): readonly CompendiumCategory[] {
     return COMPENDIUM_CATEGORIES.map((category) => {

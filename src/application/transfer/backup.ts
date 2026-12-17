@@ -5,6 +5,7 @@ import { CAMPAIGN_SCHEMA_VERSION, type Asset, type Campaign, type JournalEntry, 
 import { asIsoTimestamp, isUuid, type RulesetRef, type Uuid } from "@domain/contracts/ids";
 import type { DiceRoll } from "@domain/contracts/dice";
 import { isCreatureGuess, isCreatureProposal, isCreatureRecord, isCreatureSighting, sightingId, type CreatureGuess, type CreatureProposal, type CreatureRecord, type CreatureSighting } from "@domain/campaign/creatures";
+import { ITEM_PROPOSAL_ID_PREFIX, customItemId, isCampaignItem, isItemProposal, type CampaignItem, type ItemProposal } from "@domain/campaign/items";
 import type { BackupMigration } from "@infrastructure/persistence/migrations";
 import { CURRENT_BACKUP_SCHEMA_VERSION, migratePayload } from "@infrastructure/persistence/migrations";
 import type { BackupService } from "@application/ports/backup-service";
@@ -78,7 +79,7 @@ function validateEnvelope(value: unknown, maxAssetBytes: number): Result<BackupE
   if (typeof value.rootId !== "string" || !isUuid(value.rootId)) return fail("rootId", "rootId inválido.");
   const rawRecords = value.records;
   if (!isRecord(rawRecords) || !Array.isArray(rawRecords.characters) || !Array.isArray(rawRecords.campaigns) || !Array.isArray(rawRecords.journalEntries) || !Array.isArray(rawRecords.maps) || !Array.isArray(rawRecords.rolls) || !Array.isArray(rawRecords.favorites) || !Array.isArray(value.assets)) return fail("records", "Coleções do backup estão inválidas.");
-  const optionalCollections = ["creatures", "sightings", "guesses", "proposals"] as const;
+  const optionalCollections = ["creatures", "sightings", "guesses", "proposals", "itemProposals", "campaignItems"] as const;
   if (optionalCollections.some((key) => rawRecords[key] !== undefined && !Array.isArray(rawRecords[key]))) return fail("records", "Coleções de criaturas estão inválidas.");
   const records = {
     characters: rawRecords.characters,
@@ -91,18 +92,20 @@ function validateEnvelope(value: unknown, maxAssetBytes: number): Result<BackupE
     sightings: Array.isArray(rawRecords.sightings) ? rawRecords.sightings : [],
     guesses: Array.isArray(rawRecords.guesses) ? rawRecords.guesses : [],
     proposals: Array.isArray(rawRecords.proposals) ? rawRecords.proposals : [],
+    itemProposals: Array.isArray(rawRecords.itemProposals) ? rawRecords.itemProposals : [],
+    campaignItems: Array.isArray(rawRecords.campaignItems) ? rawRecords.campaignItems : [],
   };
-  const collections = [records.characters, records.campaigns, records.journalEntries, records.maps, records.rolls, records.favorites, records.creatures, records.sightings, records.guesses, records.proposals, value.assets] as readonly unknown[][];
+  const collections = [records.characters, records.campaigns, records.journalEntries, records.maps, records.rolls, records.favorites, records.creatures, records.sightings, records.guesses, records.proposals, records.itemProposals, records.campaignItems, value.assets] as readonly unknown[][];
   if (collections.some((collection) => collection.length > MAX_COLLECTION_ITEMS)) return fail("records", "Backup contém coleções excessivamente grandes.");
-  if (!records.characters.every(isObjectWithId) || !records.campaigns.every(isObjectWithId) || !records.journalEntries.every(isObjectWithId) || !records.maps.every(isObjectWithId) || !records.rolls.every(isObjectWithId) || !records.favorites.every((id) => typeof id === "string" && isUuid(id)) || !records.creatures.every(isCreatureRecord) || !records.sightings.every(isCreatureSighting) || !records.guesses.every(isCreatureGuess) || !records.proposals.every(isCreatureProposal) || !value.assets.every((asset) => validateAsset(asset, maxAssetBytes))) return fail("records", "Registro ou asset inválido.");
-  const idCollections = [records.characters, records.campaigns, records.journalEntries, records.maps, records.rolls, records.creatures, records.sightings, records.guesses, records.proposals, value.assets] as readonly unknown[][];
+  if (!records.characters.every(isObjectWithId) || !records.campaigns.every(isObjectWithId) || !records.journalEntries.every(isObjectWithId) || !records.maps.every(isObjectWithId) || !records.rolls.every(isObjectWithId) || !records.favorites.every((id) => typeof id === "string" && isUuid(id)) || !records.creatures.every(isCreatureRecord) || !records.sightings.every(isCreatureSighting) || !records.guesses.every(isCreatureGuess) || !records.proposals.every(isCreatureProposal) || !records.itemProposals.every(isItemProposal) || !records.campaignItems.every(isCampaignItem) || !value.assets.every((asset) => validateAsset(asset, maxAssetBytes))) return fail("records", "Registro ou asset inválido.");
+  const idCollections = [records.characters, records.campaigns, records.journalEntries, records.maps, records.rolls, records.creatures, records.sightings, records.guesses, records.proposals, records.itemProposals, records.campaignItems, value.assets] as readonly unknown[][];
   if (idCollections.some((collection) => {
     const ids = collection.map((record) => (record as { readonly id: string }).id);
     return new Set(ids).size !== ids.length;
   })) return fail("records", "IDs duplicados dentro de uma coleção do backup.");
   const rootRecords = value.kind === "character" ? records.characters : records.campaigns;
   if (!rootRecords.some((record) => (record as { readonly id: string }).id === value.rootId)) return fail("rootId", "O agregado raiz não existe no backup.");
-  if (value.kind === "character" && (records.campaigns.length || records.journalEntries.length || records.maps.length || records.creatures.length || records.sightings.length || records.guesses.length || records.proposals.length)) return fail("kind", "Backup de personagem não pode conter dados da campanha.");
+  if (value.kind === "character" && (records.campaigns.length || records.journalEntries.length || records.maps.length || records.creatures.length || records.sightings.length || records.guesses.length || records.proposals.length || records.itemProposals.length || records.campaignItems.length)) return fail("kind", "Backup de personagem não pode conter dados da campanha.");
   if (!isRecord(value.manifest) || !isRecord(value.manifest.counts) || !isRecord(value.manifest.hashes)) return fail("manifest", "Manifesto inválido.");
   if (!Array.isArray(value.rulesetRefs) || !value.rulesetRefs.every((ref) => isRecord(ref) && typeof ref.id === "string" && typeof ref.version === "string")) return fail("rulesetRefs", "Referência de ruleset inválida.");
   if (typeof value.exportedAt !== "string" || typeof value.appVersion !== "string") return fail("envelope", "Metadados do backup inválidos.");
@@ -122,8 +125,8 @@ export function parseBackupJson(input: string, options: { readonly maxBytes?: nu
 }
 
 function toAsset(asset: Asset): ExportedAsset { return { id: asset.id, mediaType: asset.mediaType, encoding: "base64", bytes: encodeBase64(asset.bytes), hash: hashBytes(asset.bytes), width: asset.width, height: asset.height }; }
-function emptyRecords() { return { characters: [] as readonly Character[], campaigns: [] as readonly Campaign[], journalEntries: [] as readonly JournalEntry[], maps: [] as readonly MapRecord[], rolls: [] as readonly DiceRoll[], favorites: [] as readonly Uuid[], creatures: [] as readonly CreatureRecord[], sightings: [] as readonly CreatureSighting[], guesses: [] as readonly CreatureGuess[], proposals: [] as readonly CreatureProposal[] }; }
-function counts(records: ReturnType<typeof emptyRecords>, assets: readonly ExportedAsset[]): Readonly<Record<string, number>> { return { characters: records.characters.length, campaigns: records.campaigns.length, journalEntries: records.journalEntries.length, maps: records.maps.length, rolls: records.rolls.length, favorites: records.favorites.length, creatures: records.creatures.length, sightings: records.sightings.length, guesses: records.guesses.length, proposals: records.proposals.length, assets: assets.length }; }
+function emptyRecords() { return { characters: [] as readonly Character[], campaigns: [] as readonly Campaign[], journalEntries: [] as readonly JournalEntry[], maps: [] as readonly MapRecord[], rolls: [] as readonly DiceRoll[], favorites: [] as readonly Uuid[], creatures: [] as readonly CreatureRecord[], sightings: [] as readonly CreatureSighting[], guesses: [] as readonly CreatureGuess[], proposals: [] as readonly CreatureProposal[], itemProposals: [] as readonly ItemProposal[], campaignItems: [] as readonly CampaignItem[] }; }
+function counts(records: ReturnType<typeof emptyRecords>, assets: readonly ExportedAsset[]): Readonly<Record<string, number>> { return { characters: records.characters.length, campaigns: records.campaigns.length, journalEntries: records.journalEntries.length, maps: records.maps.length, rolls: records.rolls.length, favorites: records.favorites.length, creatures: records.creatures.length, sightings: records.sightings.length, guesses: records.guesses.length, proposals: records.proposals.length, itemProposals: records.itemProposals.length, campaignItems: records.campaignItems.length, assets: assets.length }; }
 
 function refsFor(records: ReturnType<typeof emptyRecords>, assets: readonly ExportedAsset[]): Set<string> {
   const refs = new Set<string>();
@@ -161,8 +164,10 @@ export class DefaultBackupService implements BackupService {
     const sightingsResult = await this.options.journey.list("sighting", campaignId); if (!sightingsResult.ok) return sightingsResult;
     const guessesResult = await this.options.journey.list("guess", campaignId); if (!guessesResult.ok) return guessesResult;
     const proposalsResult = await this.options.journey.list("proposal", campaignId); if (!proposalsResult.ok) return proposalsResult;
+    const itemProposalsResult = await this.options.journey.list("item-proposal", campaignId); if (!itemProposalsResult.ok) return itemProposalsResult;
+    const campaignItemsResult = await this.options.journey.list("campaign-item", campaignId); if (!campaignItemsResult.ok) return campaignItemsResult;
     for (const map of mapsResult.value) { const asset = await assetFor(map.assetId, this.options.assets); if (!asset.ok) return asset; if (!assets.some((entry) => entry.id === asset.value.id)) assets.push(toAsset(asset.value)); }
-    const records = { ...emptyRecords(), campaigns: [campaign.value], characters: fullCharacters, journalEntries: journalResult.value, maps: mapsResult.value, creatures: creaturesResult.value, sightings: sightingsResult.value, guesses: guessesResult.value, proposals: proposalsResult.value };
+    const records = { ...emptyRecords(), campaigns: [campaign.value], characters: fullCharacters, journalEntries: journalResult.value, maps: mapsResult.value, creatures: creaturesResult.value, sightings: sightingsResult.value, guesses: guessesResult.value, proposals: proposalsResult.value, itemProposals: itemProposalsResult.value, campaignItems: campaignItemsResult.value };
     return this.envelope("campaign", campaign.value.id, records, assets, campaign.value.rulesetRef);
   }
 
@@ -221,6 +226,9 @@ export class DefaultBackupService implements BackupService {
     const map = new Map<string, string>();
     for (const id of idsIn(envelope)) map.set(id, this.options.idGenerator.uuid());
     for (const proposal of envelope.records.proposals ?? []) map.set(proposal.id, `proposal__${this.options.idGenerator.uuid()}`);
+    for (const proposal of envelope.records.itemProposals ?? []) map.set(proposal.id, `${ITEM_PROPOSAL_ID_PREFIX}${this.options.idGenerator.uuid()}`);
+    // O ID do item é o entityId das fichas do inventário; o `rewrite` abaixo reescreve as duas pontas.
+    for (const item of envelope.records.campaignItems ?? []) map.set(item.id, customItemId(this.options.idGenerator.uuid()));
     for (const sighting of envelope.records.sightings ?? []) map.set(sighting.id, sightingId(map.get(sighting.creatureId) ?? sighting.creatureId, sighting.accountId));
     for (const guess of envelope.records.guesses ?? []) map.set(guess.id, sightingId(map.get(guess.creatureId) ?? guess.creatureId, guess.accountId));
     const identityFields = new Set(["accountId", "proposedBy", "reviewedBy"]);
@@ -239,7 +247,7 @@ function idsIn(envelope: BackupEnvelope): string[] {
   return [...new Set(envelopeIds(envelope))];
 }
 function envelopeIds(envelope: BackupEnvelope): string[] {
-  const ids = [...envelope.records.characters, ...envelope.records.campaigns, ...envelope.records.journalEntries, ...envelope.records.maps, ...envelope.records.rolls, ...(envelope.records.creatures ?? []), ...(envelope.records.sightings ?? []), ...(envelope.records.guesses ?? []), ...(envelope.records.proposals ?? []), ...envelope.assets].map((record) => record.id);
+  const ids = [...envelope.records.characters, ...envelope.records.campaigns, ...envelope.records.journalEntries, ...envelope.records.maps, ...envelope.records.rolls, ...(envelope.records.creatures ?? []), ...(envelope.records.sightings ?? []), ...(envelope.records.guesses ?? []), ...(envelope.records.proposals ?? []), ...(envelope.records.itemProposals ?? []), ...(envelope.records.campaignItems ?? []), ...envelope.assets].map((record) => record.id);
   for (const campaign of envelope.records.campaigns) {
     for (const quest of campaign.quests) ids.push(quest.id);
     for (const npc of campaign.npcs) ids.push(npc.id);
@@ -275,6 +283,9 @@ function brokenReferences(envelope: BackupEnvelope): ImportConflict[] {
   for (const guess of envelope.records.guesses ?? []) {
     if (!campaignIds.has(guess.campaignId)) conflicts.push({ kind: "broken-reference", referrerId: guess.id as Uuid, targetId: guess.campaignId });
     if (!creatureIds.has(guess.creatureId)) conflicts.push({ kind: "broken-reference", referrerId: guess.id as Uuid, targetId: guess.creatureId });
+  }
+  for (const record of [...(envelope.records.itemProposals ?? []), ...(envelope.records.campaignItems ?? [])]) {
+    if (!campaignIds.has(record.campaignId)) conflicts.push({ kind: "broken-reference", referrerId: record.id as Uuid, targetId: record.campaignId });
   }
   for (const proposal of envelope.records.proposals ?? []) {
     if (!campaignIds.has(proposal.campaignId)) conflicts.push({ kind: "broken-reference", referrerId: proposal.id as Uuid, targetId: proposal.campaignId });

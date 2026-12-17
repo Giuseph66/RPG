@@ -48,6 +48,8 @@ export interface InventoryDispatcherOptions {
    */
   readonly onError?: (error: AppError, intent: InventoryIntent) => void;
   readonly onResult?: (result: RuleResult, intent: InventoryIntent) => void;
+  /** Resolve a definição de um equipamento; por padrão só o catálogo do livro. Itens avulsos da campanha entram por aqui. */
+  readonly findDefinition?: (equipmentId: string) => EquipmentDefinition | undefined;
 }
 
 let generatedCommandSequence = 0;
@@ -73,11 +75,11 @@ function newItemId(): InventoryItem["id"] {
   return asUuid(random);
 }
 
-function applyIntent(state: InventoryState, intent: InventoryIntent): Result<InventoryState, AppError> {
+function applyIntent(state: InventoryState, intent: InventoryIntent, findDefinition: (equipmentId: string) => EquipmentDefinition | undefined): Result<InventoryState, AppError> {
   switch (intent.kind) {
     case "add": {
       // Empilháveis (flechas, rações…) somam na instância carregada existente.
-      const stackable = findEquipment(String(intent.equipmentRef.entityId))?.stackable ?? false;
+      const stackable = findDefinition(String(intent.equipmentRef.entityId))?.stackable ?? false;
       const existing = stackable
         ? state.inventory.find((item) => item.equipmentRef.entityId === intent.equipmentRef.entityId && item.equippedState !== "equipped" && !item.customName)
         : undefined;
@@ -122,6 +124,7 @@ function applyIntent(state: InventoryState, intent: InventoryIntent): Result<Inv
  */
 export function createInventoryDispatcher(options: InventoryDispatcherOptions): (intent: InventoryIntent) => void {
   const { characterService, onError, onResult } = options;
+  const findDefinition = options.findDefinition ?? ((equipmentId: string) => findEquipment(equipmentId));
 
   return (intent: InventoryIntent): void => {
     const character: Character | undefined = characterService.store.getSnapshot().value;
@@ -134,7 +137,7 @@ export function createInventoryDispatcher(options: InventoryDispatcherOptions): 
     }
 
     if (intent.kind === "consume") {
-      const definition: EquipmentDefinition | undefined = findEquipment(String(intent.equipmentRef.entityId));
+      const definition: EquipmentDefinition | undefined = findDefinition(String(intent.equipmentRef.entityId));
       if (!definition) {
         onError?.({ code: "not-found", entity: "equipment", id: String(intent.equipmentRef.entityId), message: `Equipamento "${intent.equipmentRef.entityId}" não foi encontrado no catálogo local.` }, intent);
         return;
@@ -174,7 +177,7 @@ export function createInventoryDispatcher(options: InventoryDispatcherOptions): 
       return;
     }
 
-    const mutationResult = applyIntent(stateResult.value, intent);
+    const mutationResult = applyIntent(stateResult.value, intent, findDefinition);
     if (!mutationResult.ok) {
       onError?.(mutationResult.error, intent);
       return;

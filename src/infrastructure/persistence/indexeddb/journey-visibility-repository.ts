@@ -1,4 +1,5 @@
 import { isCreatureGuess, isCreatureProposal, isCreatureRecord, isCreatureSighting } from "@domain/campaign/creatures";
+import { isCampaignItem, isItemProposal } from "@domain/campaign/items";
 import { appError, err, ok, type AppError, type Result } from "@domain/contracts/errors";
 import { type Uuid } from "@domain/contracts/ids";
 import { asRevision, type Revision } from "@domain/contracts/versioning";
@@ -18,6 +19,8 @@ const STORES: Readonly<Record<JourneyVisibilityKind, string>> = {
   sighting: STORE_NAMES.sightings,
   guess: STORE_NAMES.guesses,
   proposal: STORE_NAMES.proposals,
+  "item-proposal": STORE_NAMES.itemProposals,
+  "campaign-item": STORE_NAMES.campaignItems,
 };
 
 const GUARDS: Readonly<Record<JourneyVisibilityKind, (value: unknown) => boolean>> = {
@@ -25,6 +28,8 @@ const GUARDS: Readonly<Record<JourneyVisibilityKind, (value: unknown) => boolean
   sighting: isCreatureSighting,
   guess: isCreatureGuess,
   proposal: isCreatureProposal,
+  "item-proposal": isItemProposal,
+  "campaign-item": isCampaignItem,
 };
 
 export class IndexedDbJourneyVisibilityRepository implements JourneyVisibilityRepository {

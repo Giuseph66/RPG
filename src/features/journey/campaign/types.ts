@@ -97,6 +97,10 @@ export interface JourneyCampaignProps extends CampaignPanelProps {
   readonly creaturesPanel?: ReactNode;
   /** Catálogo completo em uma aba separada do Elenco, exibido apenas para conta mestre. */
   readonly creaturesCatalogPanel?: ReactNode;
+  /** Gestão de itens avulsos (sugestões e catálogo da campanha); a aba só existe quando o painel é passado, e só o mestre o recebe. */
+  readonly itemsPanel?: ReactNode;
+  /** Sugestões de item aguardando o mestre, mostradas no nome da aba. */
+  readonly itemsPending?: number;
   /** Mestre vê tudo; jogador vê a própria jornada. Ausente = mestre local. */
   readonly role?: "master" | "player";
   readonly playerJourneys?: readonly PlayerJourneySummary[];

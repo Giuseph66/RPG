@@ -7,6 +7,11 @@ import {
   CREATURE_SCHEMA_VERSION,
   compareGuess,
   creatureFromLegacyNpc,
+  creatureImage,
+  isCreatureRecord,
+  isCreatureSighting,
+  sameSightingContent,
+  statBlockCreatureImage,
   playerView,
   projectSighting,
   revealFor,
@@ -14,8 +19,10 @@ import {
   setRevealPresence,
   sightingId,
   validateCreatureContent,
+  type CreatureImage,
   type CreatureRecord,
 } from "./index";
+import type { CreatureStatBlock } from "@domain/creatures";
 
 const at = asIsoTimestamp("2026-09-28T12:00:00.000Z");
 const tester = asAccountId("player-teste");
@@ -61,6 +68,61 @@ describe("revelações de criaturas", () => {
     expect(sighting.revealed).toEqual({ appearance: "Um vulto enorme entre as árvores" });
     expect(JSON.stringify(sighting)).not.toContain("bruxa");
     expect(JSON.stringify(sighting)).not.toContain("37");
+  });
+
+  it("imagem só chega ao jogador com o olho de Imagem, inclusive a arte do bloco", () => {
+    const upload: CreatureImage = { kind: "upload", assetId: "00000000-0000-4000-8000-0000000a55e7", sha256: "b".repeat(64), ownerUid: "master-1" };
+    const statBlock = {
+      id: "lobo-atroz", name: "Lobo atroz", creatureType: "beast", size: "large", armorClass: 14, hitPoints: { average: 37 }, speeds: { walkCm: 1500 },
+      abilityScores: { str: 17, dex: 15, con: 15, int: 3, wis: 12, cha: 7 }, challengeRating: { numerator: 1, denominator: 1 },
+      sourceRefs: [{ sourceId: "teste", chapter: "Teste" }], image: { src: "https://example.com/lobo.png", origin: "remote", attribution: "Arte de teste" },
+    } as unknown as CreatureStatBlock;
+    const base: CreatureRecord = { ...wolf(), image: upload, statBlock };
+    const times = { createdAt: at, updatedAt: at };
+
+    const hidden = setRevealField(base, [tester], "statBlock", true);
+    const withoutImage = projectSighting(hidden, revealFor(hidden, tester)!, times, asRevision(0));
+    expect(withoutImage.revealed.image).toBeUndefined();
+    expect(withoutImage.revealed.statBlock).toBeDefined();
+    expect(withoutImage.revealed.statBlock).not.toHaveProperty("image");
+    expect(isCreatureSighting(withoutImage)).toBe(true);
+
+    const shown = setRevealField(hidden, [tester], "image", true);
+    const withImage = projectSighting(shown, revealFor(shown, tester)!, times, asRevision(0));
+    expect(withImage.revealed.image).toEqual(upload);
+    expect(withImage.revealed.statBlock?.image?.src).toBe("https://example.com/lobo.png");
+    expect(isCreatureSighting(withImage)).toBe(true);
+    expect(isCreatureRecord(shown)).toBe(true);
+    expect(sameSightingContent(withoutImage, withImage)).toBe(false);
+    expect(sameSightingContent(withImage, projectSighting(shown, revealFor(shown, tester)!, times, asRevision(1)))).toBe(true);
+
+    // A imagem do bloco pode virar a imagem da criatura no elenco.
+    expect(statBlockCreatureImage(statBlock)).toEqual({ kind: "stat-block", src: "https://example.com/lobo.png", attribution: "Arte de teste" });
+  });
+
+  it("sem imagem própria, a arte do bloco do livro vale como imagem, ainda atrás do olho", () => {
+    const statBlock = {
+      id: "abutre", name: "Abutre", creatureType: "beast", size: "medium", armorClass: 10, hitPoints: { average: 5 }, speeds: { walkCm: 300 },
+      abilityScores: { str: 7, dex: 10, con: 13, int: 2, wis: 12, cha: 4 }, challengeRating: { numerator: 0, denominator: 1 },
+      sourceRefs: [{ sourceId: "teste", chapter: "Teste" }], image: { src: "https://example.com/abutre.png", origin: "remote" },
+    } as unknown as CreatureStatBlock;
+    const legacy: CreatureRecord = { ...wolf(), statBlock };
+    expect(creatureImage(legacy)).toEqual({ kind: "stat-block", src: "https://example.com/abutre.png" });
+    const presence = setRevealPresence(legacy, [tester], true);
+    expect(projectSighting(presence, revealFor(presence, tester)!, { createdAt: at, updatedAt: at }, asRevision(0)).revealed.image).toBeUndefined();
+    const shown = setRevealField(legacy, [tester], "image", true);
+    expect(projectSighting(shown, revealFor(shown, tester)!, { createdAt: at, updatedAt: at }, asRevision(0)).revealed.image).toEqual({ kind: "stat-block", src: "https://example.com/abutre.png" });
+    // A imagem própria tem prioridade sobre a arte do bloco.
+    const own: CreatureImage = { kind: "stat-block", src: "https://example.com/outra.png" };
+    expect(creatureImage({ ...legacy, image: own })).toEqual(own);
+  });
+
+  it("recusa imagem com link inseguro ou referência incompleta", () => {
+    const content = { kind: "enemy" as const, name: "Lobo", appearance: "", race: "", description: "", hitPoints: "", armorClass: "", abilities: "", notes: "" };
+    expect(validateCreatureContent({ ...content, image: { kind: "stat-block", src: "javascript:alert(1)" } }).ok).toBe(false);
+    expect(validateCreatureContent({ ...content, image: { kind: "stat-block", src: "http://example.com/a.png" } }).ok).toBe(false);
+    expect(validateCreatureContent({ ...content, image: { kind: "upload", assetId: "x", sha256: "curto", ownerUid: "m" } as CreatureImage }).ok).toBe(false);
+    expect(validateCreatureContent({ ...content, image: { kind: "stat-block", src: "https://example.com/a.png" } }).ok).toBe(true);
   });
 
   it("esconder a presença remove todos os campos daquela conta", () => {

@@ -122,6 +122,28 @@ describe("CreatureService", () => {
     expect(payloads.join("")).not.toContain("37");
   });
 
+  it("guarda a imagem, só a projeta com o olho de Imagem e a remove de verdade", async () => {
+    const { service } = setup();
+    const image = { kind: "stat-block" as const, src: "https://example.com/vulto.png" };
+    const created = await service.create(campaignId, { ...content, image });
+    if (!created.ok) throw new Error(created.error.message);
+    expect(created.value.image).toEqual(image);
+    const presence = await service.save(setRevealPresence(created.value, [tester], true));
+    if (!presence.ok) throw new Error(presence.error.message);
+    let sightings = await service.listSightings(campaignId, tester);
+    expect(sightings.ok && sightings.value[0]!.revealed.image).toBeFalsy();
+    const shown = await service.save(setRevealField(presence.value, [tester], "image", true));
+    if (!shown.ok) throw new Error(shown.error.message);
+    sightings = await service.listSightings(campaignId, tester);
+    expect(sightings.ok && sightings.value[0]!.revealed.image).toEqual(image);
+    const { image: _removed, ...withoutImage } = shown.value;
+    const cleared = await service.save(withoutImage);
+    if (!cleared.ok) throw new Error(cleared.error.message);
+    expect(cleared.value).not.toHaveProperty("image");
+    sightings = await service.listSightings(campaignId, tester);
+    expect(sightings.ok && sightings.value[0]!.revealed.image).toBeFalsy();
+  });
+
   it("remove a projeção de quem deixou de ver e não reenvia projeções sem mudança", async () => {
     const { service, queued } = setup();
     const created = await service.create(campaignId, content);
@@ -168,7 +190,7 @@ describe("CreatureService", () => {
     expect(approved.ok).toBe(true);
     if (!approved.ok || !approved.value.creature) return;
     expect(approved.value.proposal.status).toBe("approved");
-    expect(approved.value.creature.reveals).toEqual([{ accountId: tester, fields: ["name", "kind", "statBlock"] }]);
+    expect(approved.value.creature.reveals).toEqual([{ accountId: tester, fields: ["name", "kind", "image", "statBlock"] }]);
     const sightings = await service.listSightings(campaignId, tester);
     expect(sightings.ok && sightings.value[0]?.revealed.statBlock).toEqual(proposalBlock);
     expect(isCreatureProposal({ ...approved.value.proposal, status: "approved", creatureId: undefined })).toBe(false);
@@ -192,7 +214,7 @@ describe("CreatureService", () => {
     if (!approved.ok || !approved.value.creature) return;
     expect(approved.value.proposal).toMatchObject({ status: "approved", statBlock: draft, reviewedStatBlock: proposalBlock });
     expect(approved.value.creature.statBlock).toEqual(proposalBlock);
-    expect(approved.value.creature.reveals).toEqual([{ accountId: tester, fields: ["name", "kind", "statBlock"] }]);
+    expect(approved.value.creature.reveals).toEqual([{ accountId: tester, fields: ["name", "kind", "image", "statBlock"] }]);
     expect(repository.stores.sighting.size).toBe(1);
     expect([...repository.stores.sighting.values()][0]).toMatchObject({ accountId: tester, revealed: { name: proposalBlock.name, statBlock: proposalBlock } });
   });

@@ -9,7 +9,7 @@
 
 import { type AccountId, type IsoTimestamp, type Uuid } from "@domain/contracts/ids";
 import { type NpcRecord } from "@domain/contracts/campaign";
-import { isBeastDefinition, isCreatureStatBlock, type CreatureStatBlock } from "@domain/creatures";
+import { isBeastDefinition, isCreatureStatBlock, isSafeCreatureImageSource, type CreatureStatBlock } from "@domain/creatures";
 import { appError, err, ok, type AppError, type Result } from "@domain/contracts/errors";
 import { asRevision, type Revision } from "@domain/contracts/versioning";
 
@@ -19,13 +19,22 @@ export type CreatureKind = "npc" | "enemy" | "animal" | "unknown";
 export const CREATURE_KINDS: readonly CreatureKind[] = ["npc", "enemy", "animal", "unknown"];
 
 /** Campos que o mestre pode revelar. As notas do mestre ficam fora de propósito. */
-export type CreatureField = "name" | "kind" | "appearance" | "race" | "description" | "hitPoints" | "armorClass" | "abilities" | "statBlock";
-export const CREATURE_FIELDS: readonly CreatureField[] = ["name", "kind", "appearance", "race", "description", "hitPoints", "armorClass", "abilities", "statBlock"];
+export type CreatureField = "name" | "kind" | "image" | "appearance" | "race" | "description" | "hitPoints" | "armorClass" | "abilities" | "statBlock";
+export const CREATURE_FIELDS: readonly CreatureField[] = ["name", "kind", "image", "appearance", "race", "description", "hitPoints", "armorClass", "abilities", "statBlock"];
 
-export type CreatureTextField = Exclude<CreatureField, "kind" | "statBlock">;
+export type CreatureTextField = Exclude<CreatureField, "kind" | "statBlock" | "image">;
+
+/**
+ * Imagem da criatura no elenco. Só uma referência: os bytes enviados pelo mestre ficam no
+ * armazenamento de retratos (`campaigns/{id}/portraits/{assetId}`); a do livro é o próprio link.
+ */
+export type CreatureImage =
+  | { readonly kind: "upload"; readonly assetId: string; readonly sha256: string; /** Conta que enviou (o mestre): quem lê confere a posse. */ readonly ownerUid: string }
+  | { readonly kind: "stat-block"; readonly src: string; readonly attribution?: string };
 
 export interface CreatureSightingRevealed extends Partial<Record<CreatureTextField, string>> {
   readonly statBlock?: CreatureStatBlock;
+  readonly image?: CreatureImage;
 }
 
 export interface CreatureReveal {
@@ -50,6 +59,8 @@ export interface CreatureRecord {
   readonly notes: string;
   /** Bloco completo fica privado ao mestre e só é projetado com reveal explícito. */
   readonly statBlock?: CreatureStatBlock;
+  /** Imagem opcional; também só chega ao jogador com reveal explícito do campo "image". */
+  readonly image?: CreatureImage;
   readonly characterRef?: Uuid;
   readonly reveals: readonly CreatureReveal[];
   readonly createdAt: IsoTimestamp;
@@ -124,6 +135,7 @@ export const CREATURE_KIND_LABELS: Readonly<Record<CreatureKind, string>> = {
 export const CREATURE_FIELD_LABELS: Readonly<Record<CreatureField, string>> = {
   name: "Nome",
   kind: "Categoria",
+  image: "Imagem",
   appearance: "Aparência",
   race: "Raça ou espécie",
   description: "O que se sabe",
@@ -157,7 +169,35 @@ export function isCreatureField(value: unknown): value is CreatureField {
   return typeof value === "string" && (CREATURE_FIELDS as readonly string[]).includes(value);
 }
 
-export type CreatureContent = Pick<CreatureRecord, "kind" | "name" | "appearance" | "race" | "description" | "hitPoints" | "armorClass" | "abilities" | "notes" | "characterRef" | "statBlock">;
+export type CreatureContent = Pick<CreatureRecord, "kind" | "name" | "appearance" | "race" | "description" | "hitPoints" | "armorClass" | "abilities" | "notes" | "characterRef" | "statBlock" | "image">;
+
+export function isCreatureImage(value: unknown): value is CreatureImage {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const item = value as Record<string, unknown>;
+  if (item.kind === "upload") {
+    return Object.keys(item).every((key) => ["kind", "assetId", "sha256", "ownerUid"].includes(key)) &&
+      typeof item.assetId === "string" && /^[A-Za-z0-9-]{1,64}$/.test(item.assetId) &&
+      typeof item.sha256 === "string" && /^[a-f0-9]{64}$/.test(item.sha256) &&
+      typeof item.ownerUid === "string" && item.ownerUid.length > 0 && item.ownerUid.length <= 128;
+  }
+  if (item.kind === "stat-block") {
+    return Object.keys(item).every((key) => ["kind", "src", "attribution"].includes(key)) && isSafeCreatureImageSource(item.src) &&
+      (item.attribution === undefined || (typeof item.attribution === "string" && item.attribution.length <= 512));
+  }
+  return false;
+}
+
+/** Imagem que vale para a criatura: a própria ou, sem ela, a arte do bloco do livro. Revelar continua sendo pelo olho "image". */
+export function creatureImage(creature: Pick<CreatureRecord, "image" | "statBlock">): CreatureImage | undefined {
+  return creature.image ?? statBlockCreatureImage(creature.statBlock);
+}
+
+/** Imagem do bloco publicado, pronta para virar a imagem da criatura no elenco. */
+export function statBlockCreatureImage(statBlock: CreatureStatBlock | undefined): CreatureImage | undefined {
+  const image = statBlock?.image;
+  if (!image || !isSafeCreatureImageSource(image.src)) return undefined;
+  return { kind: "stat-block", src: image.src, ...(image.attribution ? { attribution: image.attribution } : {}) };
+}
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -181,6 +221,7 @@ export function validateCreatureContent(input: CreatureContent): Result<Creature
     if (input[field].length > limit) return err(appError.validation(field, `${field === "notes" ? "Notas do mestre" : CREATURE_FIELD_LABELS[field]} aceita até ${limit} caracteres.`));
   }
   if (input.statBlock !== undefined && !isCreatureStatBlock(input.statBlock)) return err(appError.validation("statBlock", "O bloco de estatísticas da criatura está incompleto ou contém valores inválidos."));
+  if (input.image !== undefined && !isCreatureImage(input.image)) return err(appError.validation("image", "A imagem da criatura é inválida. Envie outra ou remova."));
   return ok({ ...input, name });
 }
 
@@ -222,10 +263,20 @@ export function setRevealField(creature: CreatureRecord, accountIds: readonly Ac
 /** Projeção pura de um registro para um jogador. Campos vazios não são enviados. */
 export function projectSighting(creature: CreatureRecord, reveal: CreatureReveal, times: { readonly createdAt: IsoTimestamp; readonly updatedAt: IsoTimestamp }, revision: Revision): CreatureSighting {
   const revealed: { -readonly [key in keyof CreatureSightingRevealed]?: CreatureSightingRevealed[key] } = {};
+  const imageRevealed = reveal.fields.includes("image");
   for (const field of reveal.fields) {
     if (field === "kind") continue;
+    if (field === "image") {
+      const image = creatureImage(creature);
+      if (image) revealed.image = image;
+      continue;
+    }
     if (field === "statBlock") {
-      if (creature.statBlock) revealed.statBlock = creature.statBlock;
+      if (creature.statBlock) {
+        // A arte do bloco também é imagem: sem o olho de "Imagem", o jogador recebe o bloco sem ela.
+        const { image: _hidden, ...withoutImage } = creature.statBlock;
+        revealed.statBlock = imageRevealed ? creature.statBlock : withoutImage;
+      }
       continue;
     }
     const value = creature[field].trim();
@@ -248,13 +299,11 @@ export function projectSighting(creature: CreatureRecord, reveal: CreatureReveal
 /** Duas projeções mostram a mesma coisa ao jogador? Evita reescrever documentos sem mudança. */
 export function sameSightingContent(left: Pick<CreatureSighting, "kind" | "revealed">, right: Pick<CreatureSighting, "kind" | "revealed">): boolean {
   if (left.kind !== right.kind) return false;
-  const keys = new Set([...Object.keys(left.revealed), ...Object.keys(right.revealed)]) as Set<CreatureTextField | "statBlock">;
+  const keys = new Set([...Object.keys(left.revealed), ...Object.keys(right.revealed)]) as Set<CreatureTextField | "statBlock" | "image">;
   for (const key of keys) {
-    const leftValue = left.revealed[key];
-    const rightValue = right.revealed[key];
-    if (key === "statBlock") {
-      if (JSON.stringify(left.revealed.statBlock) !== JSON.stringify(right.revealed.statBlock)) return false;
-    } else if (leftValue !== rightValue) return false;
+    if (key === "statBlock" || key === "image") {
+      if (JSON.stringify(left.revealed[key]) !== JSON.stringify(right.revealed[key])) return false;
+    } else if (left.revealed[key] !== right.revealed[key]) return false;
   }
   return true;
 }
@@ -330,7 +379,8 @@ export function isCreatureRecord(value: unknown): value is CreatureRecord {
   const texts = ["name", "appearance", "race", "description", "hitPoints", "armorClass", "abilities", "notes"];
   return typeof item.id === "string" && typeof item.campaignId === "string" && item.schemaVersion === CREATURE_SCHEMA_VERSION &&
     Number.isInteger(item.revision) && Number(item.revision) >= 0 && isCreatureKind(item.kind) &&
-    texts.every((key) => typeof item[key] === "string") && (item.statBlock === undefined || isCreatureStatBlock(item.statBlock)) && Array.isArray(item.reveals) &&
+    texts.every((key) => typeof item[key] === "string") && (item.statBlock === undefined || isCreatureStatBlock(item.statBlock)) &&
+    (item.image === undefined || isCreatureImage(item.image)) && Array.isArray(item.reveals) &&
     item.reveals.every((reveal) => typeof reveal === "object" && reveal !== null && typeof (reveal as CreatureReveal).accountId === "string" && Array.isArray((reveal as CreatureReveal).fields)) &&
     typeof item.createdAt === "string" && typeof item.updatedAt === "string";
 }
@@ -342,12 +392,12 @@ export function isCreatureSighting(value: unknown): value is CreatureSighting {
     item.schemaVersion === CREATURE_SCHEMA_VERSION && Number.isInteger(item.revision) && Number(item.revision) >= 0 &&
     (item.kind === undefined || isCreatureKind(item.kind)) && typeof item.revealed === "object" && item.revealed !== null && !Array.isArray(item.revealed) &&
     Object.entries(item.revealed as Record<string, unknown>).every(([field, content]) =>
-      field === "statBlock" ? isCreatureStatBlock(content) : isCreatureTextField(field) && typeof content === "string") &&
+      field === "statBlock" ? isCreatureStatBlock(content) : field === "image" ? isCreatureImage(content) : isCreatureTextField(field) && typeof content === "string") &&
     typeof item.createdAt === "string" && typeof item.updatedAt === "string";
 }
 
 function isCreatureTextField(value: string): value is CreatureTextField {
-  return (CREATURE_FIELDS as readonly string[]).includes(value) && value !== "kind" && value !== "statBlock";
+  return (CREATURE_FIELDS as readonly string[]).includes(value) && value !== "kind" && value !== "statBlock" && value !== "image";
 }
 
 export function isCreatureProposal(value: unknown): value is CreatureProposal {
@@ -439,7 +489,7 @@ export function compareGuess(
   }
   const guessedText: Readonly<Partial<Record<CreatureTextField, string>>> = { name: guess.name, description: guess.note, ...guess.fields };
   for (const field of CREATURE_FIELDS) {
-    if (field === "kind" || field === "statBlock") continue;
+    if (field === "kind" || field === "statBlock" || field === "image") continue;
     const revealed = sighting.revealed[field];
     const guessed = guessedText[field]?.trim();
     if (!revealed || !guessed) continue;

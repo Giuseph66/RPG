@@ -2,7 +2,7 @@ import { type Character, type InventoryItem } from "@domain/contracts/character"
 import { type Contribution, type Explanation } from "@domain/contracts/derived";
 import { appError, err, ok, type AppError, type Result } from "@domain/contracts/errors";
 import { type DefinitionRef, type RulesetId } from "@domain/contracts/ids";
-import { type EquipmentDefinition, type EquipmentProperty } from "@domain/contracts/definitions/equipment";
+import { isCustomEquipmentId, type EquipmentDefinition, type EquipmentProperty } from "@domain/contracts/definitions/equipment";
 import { type RulePack } from "@domain/contracts/definitions/rulepack";
 import { asCentimeters, asGrams, type Centimeters, type Grams } from "@domain/contracts/primitives";
 import { type EncumbranceSummary, type EquippedEquipment, type EquipmentProficiency, type InventoryExplanation, type InventoryRules } from "./model";
@@ -118,6 +118,8 @@ export function deriveEquipmentImpact(character: Character, pack: RulePack, opti
   for (const item of character.inventory) {
     const valid = validateInventoryItem(item);
     if (!valid.ok) return valid;
+    // Item avulso da campanha ainda não sincronizado (ou removido): fica fora do cálculo, sem quebrar a ficha.
+    if (item.equipmentRef.rulesetId === pack.manifest.id && isCustomEquipmentId(String(item.equipmentRef.entityId)) && !pack.equipment.has(item.equipmentRef.entityId)) continue;
     const definitionResult = equipmentFor(item, pack);
     if (!definitionResult.ok) return definitionResult;
     const definition = definitionResult.value;

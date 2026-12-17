@@ -13,7 +13,7 @@ export interface MembershipRepository {
   listMembershipsForAccount(accountId: AccountId, context?: TransactionContext): Promise<Result<readonly Membership[], AppError>>;
 }
 
-/** Nuvem valida links de convite de uso único; o segredo nunca entra na outbox local. */
+/** Nuvem valida links de convite (sem limite de pessoas, até expirar ou ser desativado); o segredo nunca entra na outbox local. */
 export interface PlayerInviteLinkStore {
   create(input: {
     readonly campaignId: Uuid;

@@ -121,6 +121,8 @@ export interface CompendiumCatalogItem {
   readonly ruleset: RulesetRef;
   readonly aliases?: readonly string[];
   readonly summary?: string;
+  /** `campaign`: item avulso criado na jornada ativa (não vem do livro). */
+  readonly origin?: "campaign";
 }
 
 export interface CompendiumIndexEntry {
@@ -134,6 +136,8 @@ export interface CompendiumIndexEntry {
   readonly searchText: string;
   readonly summary?: string;
   readonly sourceRefs: readonly SourceRef[];
+  /** Itens avulsos da jornada ativa; sem valor, a entrada é do livro. */
+  readonly origin?: "campaign";
   /** Criaturas do livro: tipo estruturado (filtro) e arte da criatura (miniatura nos resultados). */
   readonly creatureType?: CreatureType;
   readonly imageSrc?: string;

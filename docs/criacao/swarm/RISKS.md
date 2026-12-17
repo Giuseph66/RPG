@@ -27,3 +27,10 @@ Riscos não são defeitos já comprovados da aplicação: nenhuma aplicação fo
 - Concorrência: contratos primeiro, ownership disjunto e preservação dos dois diffs preexistentes do wizard.
 
 SUP — risco de fidelidade ao complemento: revisão de Tasha p.51–56 detectou progressão de Consciência Primordial, efeitos do Andarilho Feérico, duração de Véu da Natureza, recursos por proficiência e lista expandida incompletos/incorretos no pacote intermediário. Correção com SUP-01 e suporte contratual SUP-02, seguida de provas do fluxo real, é condição de aceite. Catálogo de campanha deve servir jogador comum/offline sem expor propostas pendentes de terceiros; aprovação não concede avistamento.
+
+# Riscos — itens avulsos da campanha (17/12/2026)
+
+- Bônus de item desbalanceado: o jogador propõe valores livres dentro de limites fixos (CA −5..+10, atributo −10..+10…). Mitigação: só o mestre aprova e pode ajustar antes; item nunca entra na ficha sem aprovação.
+- Regras do Firestore não publicadas: a leitura de `items` e `itemProposals` falha com `permission-denied`; o pull ignora a coleção sem derrubar a mesa, mas os itens não sincronizam até publicar `firestore.rules`.
+- Item removido do catálogo com cópia em ficha: a ficha segue calculando sem ele. Não há exclusão de item da campanha na interface nesta versão (só edição).
+- Cache do catálogo: `refreshCampaignEquipment` relê todas as campanhas do aparelho ao abrir o app, ao aprovar/editar e quando o sync traz `campaign-item`. Custo proporcional ao número de itens.

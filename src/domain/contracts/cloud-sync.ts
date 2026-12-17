@@ -60,10 +60,12 @@ export type SyncAggregateType =
   | "creature"
   | "sighting"
   | "guess"
-  | "proposal";
+  | "proposal"
+  | "item-proposal"
+  | "campaign-item";
 
 const SYNC_AGGREGATE_TYPES: readonly SyncAggregateType[] = [
-  "account", "membership", "campaign", "campaign-cleanup", "character", "journal", "map", "asset", "portrait", "session", "creature", "sighting", "guess", "proposal",
+  "account", "membership", "campaign", "campaign-cleanup", "character", "journal", "map", "asset", "portrait", "session", "creature", "sighting", "guess", "proposal", "item-proposal", "campaign-item",
 ];
 
 /** Referência explícita de um asset da campanha durante uma remoção remota. */
@@ -93,6 +95,9 @@ export interface CampaignCleanupManifest {
   readonly sightingIds?: readonly string[];
   readonly guessIds?: readonly string[];
   readonly proposalIds?: readonly string[];
+  /** Ausentes em manifestos anteriores aos itens avulsos. */
+  readonly itemProposalIds?: readonly string[];
+  readonly campaignItemIds?: readonly string[];
   readonly assets: readonly CampaignCleanupAsset[];
 }
 

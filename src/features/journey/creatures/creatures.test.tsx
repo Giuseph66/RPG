@@ -70,6 +70,43 @@ describe("CreatureBoard (mestre)", () => {
   });
 });
 
+describe("imagem da criatura no elenco", () => {
+  const image = { kind: "stat-block" as const, src: "https://example.com/lobo.png" };
+
+  it("o mestre vê a imagem no cartão e decide pelo olho se o jogador a recebe", async () => {
+    const onSave = vi.fn(async (next: CreatureRecord) => ok({ ...next, revision: asRevision(next.revision + 1) }));
+    const { container, unmount } = await mount(<CreatureBoard creatures={[{ ...creature, image }]} players={players} onSave={onSave} />);
+    expect(container.querySelector("ul > li > button img")?.getAttribute("src")).toBe(image.src);
+    await click(byText(container, "button", "Lobo atroz"));
+    await click(byText(document.body, "button[role='radio']", "Teste"));
+    const eye = document.body.querySelector<HTMLButtonElement>("button[aria-label='Revelar imagem para Teste']")!;
+    expect(eye.disabled).toBe(false);
+    await click(eye);
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ reveals: [{ accountId: tester, fields: ["image"] }] }));
+    await unmount();
+  });
+
+  it("sem imagem o olho de Imagem fica desligado", async () => {
+    const { container, unmount } = await mount(<CreatureBoard creatures={[creature]} players={players} onSave={vi.fn()} />);
+    await click(byText(container, "button", "Lobo atroz"));
+    await click(byText(document.body, "button[role='radio']", "Teste"));
+    expect(document.body.querySelector<HTMLButtonElement>("button[aria-label='Revelar imagem para Teste']")?.disabled).toBe(true);
+    await unmount();
+  });
+
+  it("o jogador só vê a imagem que o mestre revelou", async () => {
+    const base: CreatureSighting = { id: `${creature.id}__${tester}`, campaignId: creature.campaignId, creatureId: creature.id, accountId: tester, schemaVersion: CREATURE_SCHEMA_VERSION, revision: asRevision(1), revealed: { name: "Lobo atroz" }, createdAt: at, updatedAt: at };
+    const hidden = await mount(<PlayerCreatureBoard sightings={[base]} />);
+    expect(hidden.container.querySelector("img")).toBeNull();
+    await hidden.unmount();
+    const shown = await mount(<PlayerCreatureBoard sightings={[{ ...base, revealed: { ...base.revealed, image } }]} />);
+    expect(shown.container.querySelector("ul > li > button img")?.getAttribute("src")).toBe(image.src);
+    await click(byText(shown.container, "button", "Lobo atroz"));
+    expect(document.body.querySelector("[role='dialog'] img[alt='Imagem de Lobo atroz']")?.getAttribute("src")).toBe(image.src);
+    await shown.unmount();
+  });
+});
+
 describe("CreatureBoard: palpites em card separado", () => {
   const guess = { id: `${creature.id}__${tester}`, campaignId: creature.campaignId, creatureId: creature.id, accountId: tester, schemaVersion: CREATURE_SCHEMA_VERSION as 1, revision: asRevision(1), kind: "animal" as const, name: "Lobão", note: "Uivou", fields: { hitPoints: "uns 30" }, createdAt: at, updatedAt: at };
 

@@ -22,4 +22,35 @@ describe("JourneyCampaign", () => {
     expect([...mounted.container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent)).not.toContain("Criaturas");
     await mounted.unmount();
   });
+
+  it("mostra a aba Itens só para o mestre, com o número de sugestões pendentes", async () => {
+    const onTabChange = vi.fn();
+    const mounted = await mount(<JourneyCampaign campaigns={[]} role="master" itemsPanel={<p>Gestão de itens</p>} itemsPending={2} onTabChange={onTabChange} />);
+    const tab = [...mounted.container.querySelectorAll('[role="tab"]')].find((candidate) => candidate.textContent === "Itens (2)")!;
+    expect(tab).toBeTruthy();
+    expect(mounted.container.textContent).not.toContain("Gestão de itens");
+    await fireEvent(tab, new MouseEvent("click", { bubbles: true }));
+    expect(mounted.container.textContent).toContain("Gestão de itens");
+    expect(onTabChange).toHaveBeenLastCalledWith("items");
+    await mounted.unmount();
+  });
+
+  it("o nome da aba não leva contador quando não há sugestão pendente", async () => {
+    const mounted = await mount(<JourneyCampaign campaigns={[]} role="master" itemsPanel={<p>Gestão de itens</p>} />);
+    expect([...mounted.container.querySelectorAll('[role="tab"]')].map((candidate) => candidate.textContent)).toContain("Itens");
+    await mounted.unmount();
+  });
+
+  it("jogador não vê a aba Itens nem abre por URL, mesmo que o painel chegue", async () => {
+    const mounted = await mount(<JourneyCampaign campaigns={[]} role="player" requestedTabId="items" itemsPanel={<p>Gestão de itens</p>} />);
+    expect([...mounted.container.querySelectorAll('[role="tab"]')].map((candidate) => candidate.textContent)).not.toContain("Itens");
+    expect(mounted.container.textContent).not.toContain("Gestão de itens");
+    await mounted.unmount();
+  });
+
+  it("sem painel de itens a aba não existe", async () => {
+    const mounted = await mount(<JourneyCampaign campaigns={[]} role="master" />);
+    expect([...mounted.container.querySelectorAll('[role="tab"]')].map((candidate) => candidate.textContent)).not.toContain("Itens");
+    await mounted.unmount();
+  });
 });

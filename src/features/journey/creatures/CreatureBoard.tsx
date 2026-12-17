@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { AppModal, Button, InlineStatus } from "@components/ui";
-import { BookOpen, ChatCircleDots, Eye, EyeSlash, IdentificationCard, LockSimple, PencilSimple, Plus, Sword, Trash, UsersThree } from "@phosphor-icons/react";
+import { BookOpen, ChatCircleDots, Eye, EyeSlash, IdentificationCard, LockSimple, PencilSimple, Plus, Sword, Trash, UploadSimple, UsersThree } from "@phosphor-icons/react";
 import {
   CREATURE_FIELD_LABELS,
   CREATURE_FIELDS,
@@ -11,6 +11,7 @@ import {
   revealFor,
   setRevealField,
   setRevealPresence,
+  creatureImage,
   type CreatureContent,
   type CreatureField,
   type CreatureGuess,
@@ -25,8 +26,8 @@ import { CreatureProposalBoard } from "./CreatureProposalBoard";
 import { BookCreaturePicker } from "./BookCreaturePicker";
 import { applyBookBase, friendlyName } from "./book-base";
 
-import { CreatureKindIcon, CreatureToolbar, countByKind, kindLabel, matchesQuery } from "./shared";
-import type { CreatureBoardProps, CreatureFilter, JourneyPlayer } from "./types";
+import { CreatureImageThumb, CreatureKindIcon, CreatureToolbar, countByKind, kindLabel, matchesQuery } from "./shared";
+import type { CreatureBoardProps, CreatureFilter, CreatureImageStore, JourneyPlayer } from "./types";
 import styles from "./creatures.module.css";
 
 function useMediaQuery(query: string): boolean {
@@ -48,11 +49,15 @@ type Focus = AccountId | typeof ALL;
 const EMPTY_CONTENT: CreatureContent = { kind: "unknown", name: "", appearance: "", race: "", description: "", hitPoints: "", armorClass: "", abilities: "", notes: "" };
 
 function contentOf(creature: CreatureRecord): CreatureContent {
-  return { kind: creature.kind, name: creature.name, appearance: creature.appearance, race: creature.race, description: creature.description, hitPoints: creature.hitPoints, armorClass: creature.armorClass, abilities: creature.abilities, notes: creature.notes, ...(creature.characterRef ? { characterRef: creature.characterRef } : {}), ...(creature.statBlock ? { statBlock: creature.statBlock } : {}) };
+  return { kind: creature.kind, name: creature.name, appearance: creature.appearance, race: creature.race, description: creature.description, hitPoints: creature.hitPoints, armorClass: creature.armorClass, abilities: creature.abilities, notes: creature.notes, ...(creature.characterRef ? { characterRef: creature.characterRef } : {}), ...(creature.statBlock ? { statBlock: creature.statBlock } : {}), ...(creature.image ? { image: creature.image } : {}) };
 }
 
 function fieldValue(creature: CreatureRecord, field: CreatureField): string {
   if (field === "kind") return kindLabel(creature.kind);
+  if (field === "image") {
+    const image = creatureImage(creature);
+    return image ? (image.kind === "upload" ? "Imagem enviada" : creature.image ? "Imagem do livro" : "Arte do bloco do livro (automática)") : "";
+  }
   if (field === "statBlock") return creature.statBlock ? "Bloco completo disponível" : "";
   return creature[field];
 }
@@ -86,7 +91,50 @@ function FormSection({ icon, title, hint, action, children }: { readonly icon: R
 
 interface BookBaseState { readonly name: string; readonly blockId: string }
 
-function CreatureForm({ draft, onChange, onStatBlockValidityChange, onSuggestStatBlock, bookBase, onOpenBookPicker }: {
+interface ImageTools {
+  readonly store?: CreatureImageStore;
+  readonly campaignId?: string;
+  /** Conta do mestre; sem ela não há dono para a imagem enviada. */
+  readonly viewerId?: string;
+}
+
+/** Imagem opcional da criatura: enviar uma, usar a do bloco do livro ou ficar sem. Revelar é outro passo, pelo olho. */
+function ImagePicker({ draft, onChange, tools }: { readonly draft: CreatureContent; readonly onChange: (patch: Partial<CreatureContent>) => void; readonly tools: ImageTools }) {
+  const baseId = useId();
+  const [uploading, setUploading] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  // Sem imagem própria, a arte do bloco do livro vale automaticamente (e continua oculta até o olho).
+  const shown = creatureImage(draft);
+  const usingBook = shown !== undefined && shown.kind === "stat-block";
+  const canUpload = Boolean(tools.store?.upload && tools.viewerId);
+  const upload = async (file: File | undefined) => {
+    if (!file || !tools.store?.upload || !tools.viewerId) return;
+    setUploading(true); setProblem(undefined);
+    const result = await tools.store.upload(file);
+    setUploading(false);
+    if (!result.ok) { setProblem(result.message); return; }
+    onChange({ image: { kind: "upload", assetId: String(result.assetId), sha256: result.sha256, ownerUid: tools.viewerId } });
+  };
+  return <div className={[styles.fieldCell, styles.wide].join(" ")}>
+    <div className={styles.imagePicker} role="group" aria-labelledby={`${baseId}-label`} aria-describedby={`${baseId}-hint`}>
+      <CreatureImageThumb image={shown} store={tools.store} campaignId={tools.campaignId} kind={draft.kind} alt={`Imagem de ${draft.name.trim() || "criatura"}`} className={styles.imagePreview} />
+      <div className={styles.imageActions}>
+        <span id={`${baseId}-label`} className={styles.imageLabel}>Imagem <small>opcional</small></span>
+        <div className={styles.imageButtons}>
+          {canUpload ? <label className={styles.uploadButton} data-busy={uploading || undefined}>
+            <UploadSimple size={15} aria-hidden="true" />{uploading ? "Enviando…" : draft.image?.kind === "upload" ? "Trocar imagem" : "Enviar imagem"}
+            <input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void upload(file); }} />
+          </label> : null}
+          {draft.image ? <Button type="button" size="sm" variant="ghost" onClick={() => { setProblem(undefined); onChange({ image: undefined }); }}><Trash size={15} aria-hidden="true" /> {draft.statBlock?.image ? "Voltar à arte do livro" : "Remover imagem"}</Button> : null}
+        </div>
+        <small id={`${baseId}-hint`} className={styles.fieldHint}>{usingBook ? "Usando a arte do bloco do livro. " : ""}Os jogadores só a veem quando você revelar pelo olho “Imagem”; se não quiser mostrar, deixe o olho desligado.{canUpload ? "" : " Para enviar uma imagem sua, entre na sua conta."}</small>
+        {problem ? <InlineStatus tone="error" assertive>{problem}</InlineStatus> : null}
+      </div>
+    </div>
+  </div>;
+}
+
+function CreatureForm({ draft, onChange, onStatBlockValidityChange, onSuggestStatBlock, bookBase, onOpenBookPicker, imageTools }: {
   readonly draft: CreatureContent;
   readonly onChange: (patch: Partial<CreatureContent>) => void;
   readonly onStatBlockValidityChange: (valid: boolean) => void;
@@ -94,6 +142,7 @@ function CreatureForm({ draft, onChange, onStatBlockValidityChange, onSuggestSta
   readonly bookBase?: BookBaseState;
   /** Presente só quando há catálogo de criaturas dos livros para escolher. */
   readonly onOpenBookPicker?: () => void;
+  readonly imageTools: ImageTools;
 }) {
   const baseId = useId();
   const wideClass = (wide?: boolean) => [styles.fieldCell, wide ? styles.wide : ""].filter(Boolean).join(" ");
@@ -125,6 +174,7 @@ function CreatureForm({ draft, onChange, onStatBlockValidityChange, onSuggestSta
         <div>{CREATURE_KINDS.map((kind) => <button key={kind} type="button" aria-pressed={draft.kind === kind} onClick={() => onChange({ kind })}><CreatureKindIcon kind={kind} size={17} />{kindLabel(kind)}</button>)}</div>
         <small id={`${baseId}-kind`} className={styles.fieldHint}>{KIND_HINTS[draft.kind]}</small>
       </fieldset>
+      <ImagePicker draft={draft} onChange={onChange} tools={imageTools} />
     </FormSection>
 
     <FormSection icon={<Eye size={20} weight="duotone" />} title="Aparência e história" hint="Cada texto pode ser revelado aos jogadores separadamente, depois de salvar.">
@@ -221,11 +271,14 @@ function SheetSection({ choice, onChoice, draft, onChange, tools, otherLinked, e
   </fieldset>;
 }
 
-function RevealPanel({ creature, players, busy, onChange }: { readonly creature: CreatureRecord; readonly players: readonly JourneyPlayer[]; readonly busy: boolean; readonly onChange: (next: CreatureRecord) => void }) {
+function RevealPanel({ creature, players, busy, onChange, imageTools }: { readonly creature: CreatureRecord; readonly players: readonly JourneyPlayer[]; readonly busy: boolean; readonly onChange: (next: CreatureRecord) => void; readonly imageTools: ImageTools }) {
+  const shownImage = creatureImage(creature);
+  const imageThumb = shownImage ? <CreatureImageThumb image={shownImage} store={imageTools.store} campaignId={imageTools.campaignId} kind={creature.kind} alt={`Imagem de ${creature.name}`} className={styles.fieldImage} /> : null;
   const [focus, setFocus] = useState<Focus>(ALL);
   if (players.length === 0) return <section className={styles.reveal} aria-label="Ficha da criatura">
     <div className={styles.noPlayers}><UsersThree size={22} weight="duotone" aria-hidden="true" /><p><strong>Nenhum jogador ativo</strong><span>Quando jogadores entrarem na campanha, cada informação ganha um olho para você revelar.</span></p></div>
-    <ul className={styles.fieldList}>{CREATURE_FIELDS.filter((field) => field !== "kind" && field !== "statBlock").map((field) => <li key={field} data-revealed="none"><div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS[field]}</span><p className={creature[field].trim() ? undefined : styles.emptyValue}>{creature[field].trim() || "Não preenchido"}</p></div></li>)}
+    <ul className={styles.fieldList}><li data-revealed="none"><div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS.image}</span>{imageThumb ?? <p className={styles.emptyValue}>Não preenchido</p>}</div></li>
+      {CREATURE_FIELDS.filter((field): field is Exclude<CreatureField, "kind" | "statBlock" | "image"> => field !== "kind" && field !== "statBlock" && field !== "image").map((field) => <li key={field} data-revealed="none"><div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS[field]}</span><p className={creature[field].trim() ? undefined : styles.emptyValue}>{creature[field].trim() || "Não preenchido"}</p></div></li>)}
       <li data-revealed="none"><div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS.statBlock}</span>{creature.statBlock ? <StatBlock creature={creature.statBlock} headingLevel={3} rollBonuses /> : <p className={styles.emptyValue}>Não preenchido</p>}</div></li>
       <li data-revealed="locked"><div><span className={styles.fieldLabel}>Notas do mestre</span><p className={creature.notes.trim() ? undefined : styles.emptyValue}>{creature.notes.trim() || "Sem notas"}</p></div><span className={styles.lock} title="Nunca é revelado"><LockSimple size={18} aria-hidden="true" /></span></li></ul>
   </section>;
@@ -258,7 +311,7 @@ function RevealPanel({ creature, players, busy, onChange }: { readonly creature:
         const partial = seen > 0 && !on;
         const empty = field === "statBlock" ? creature.statBlock === undefined : field !== "kind" && !value.trim();
         return <li key={field} data-revealed={on ? "all" : partial ? "some" : "none"}>
-          <div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS[field]}</span>{field === "statBlock" && creature.statBlock ? <><p>{value}</p><StatBlock creature={creature.statBlock} headingLevel={3} rollBonuses /></> : <p className={empty ? styles.emptyValue : undefined}>{empty ? "Não preenchido" : value}</p>}</div>
+          <div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS[field]}</span>{field === "statBlock" && creature.statBlock ? <><p>{value}</p><StatBlock creature={creature.statBlock} headingLevel={3} rollBonuses /></> : field === "image" && imageThumb ? <><p>{value}</p>{imageThumb}</> : <p className={empty ? styles.emptyValue : undefined}>{empty ? "Não preenchido" : value}</p>}</div>
           <button type="button" className={styles.eye} aria-pressed={on} disabled={busy || empty} aria-label={`${on ? "Ocultar" : "Revelar"} ${CREATURE_FIELD_LABELS[field].toLocaleLowerCase("pt-BR")} para ${focusName}`} onClick={() => onChange(setRevealField(creature, accounts, field, !on))}>
             {on ? <Eye size={19} weight="fill" aria-hidden="true" /> : <EyeSlash size={19} aria-hidden="true" />}{focus === ALL && accounts.length > 1 ? <small>{seen}/{accounts.length}</small> : null}
           </button>
@@ -311,6 +364,7 @@ export function CreatureBoard(props: CreatureBoardProps) {
   const [bookBase, setBookBase] = useState<BookBaseState>();
   const bookCreatures = props.bookCreatures ?? [];
   const sideBySide = useMediaQuery("(min-width: 1400px)");
+  const imageTools = useMemo<ImageTools>(() => ({ store: props.imageStore, campaignId: props.campaignId, viewerId: props.viewerId }), [props.imageStore, props.campaignId, props.viewerId]);
 
   // A gravação local responde antes do recarregamento da lista; a versão mais nova vence.
   const list = useMemo(() => creatures.map((creature) => {
@@ -407,7 +461,7 @@ export function CreatureBoard(props: CreatureBoardProps) {
         const known = coverage(creature, players.map((player) => player.accountId));
         const guessTotal = guessesFor(creature.id).length;
         return <li key={creature.id}><button type="button" className={styles.card} data-kind={creature.kind} onClick={() => { setOpenId(creature.id); setMode("view"); setMessage(undefined); }}>
-          <span className={styles.cardTop}><span className={styles.cardIcon}><CreatureKindIcon kind={creature.kind} /></span><span className={styles.cardKind}>{kindLabel(creature.kind)}</span></span>
+          <span className={styles.cardTop}>{creatureImage(creature) ? <CreatureImageThumb image={creatureImage(creature)} store={props.imageStore} campaignId={props.campaignId} kind={creature.kind} alt="" className={styles.cardAvatar} /> : <span className={styles.cardIcon}><CreatureKindIcon kind={creature.kind} /></span>}<span className={styles.cardKind}>{kindLabel(creature.kind)}</span></span>
           <strong className={styles.cardName}>{creature.name}</strong>
           <span className={styles.cardText}>{creature.appearance || creature.description || creature.race || "Sem descrição ainda."}</span>
           <span className={styles.cardMeta}>
@@ -421,7 +475,7 @@ export function CreatureBoard(props: CreatureBoardProps) {
     <AppModal open={formOpen || open !== undefined} title={dialogTitle} onClose={close} className={styles.dialog} aside={mode === "view" && open && sideBySide ? { title: "Palpites dos jogadores", children: <GuessList guesses={guessesFor(open.id)} players={players} showHeading={false} /> } : undefined} headerActions={mode === "view" && open ? <>{onSave ? <Button size="sm" variant="ghost" aria-label={`Editar ${open.name}`} onClick={() => { setDraft(contentOf(open)); setSheet({ ...NO_SHEET, mode: open.characterRef ? "existing" : "none" }); setStatBlockValid(true); setBookBase(undefined); setMode("edit"); }}><PencilSimple size={17} aria-hidden="true" /></Button> : null}{onDelete ? <Button size="sm" variant="ghost" aria-label={`Remover ${open.name}`} onClick={() => setConfirmDelete(true)}><Trash size={17} aria-hidden="true" /></Button> : null}</> : undefined}>
       {message ? <InlineStatus tone="error" assertive>{message}</InlineStatus> : null}
       {formOpen ? <form className={styles.form} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-        <CreatureForm key={mode === "create" ? "new-creature" : open?.id} draft={draft} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} onStatBlockValidityChange={setStatBlockValid} onSuggestStatBlock={props.onSuggestStatBlock} bookBase={bookBase} onOpenBookPicker={bookCreatures.length > 0 ? () => setPickerOpen(true) : undefined} />
+        <CreatureForm key={mode === "create" ? "new-creature" : open?.id} imageTools={imageTools} draft={draft} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} onStatBlockValidityChange={setStatBlockValid} onSuggestStatBlock={props.onSuggestStatBlock} bookBase={bookBase} onOpenBookPicker={bookCreatures.length > 0 ? () => setPickerOpen(true) : undefined} />
         <SheetSection choice={sheet} onChoice={(next) => { setSheet(next); if (next.mode === "generate" && next.race && !draft.race.trim()) { const name = props.raceOptions?.find((option) => String(option.id) === next.race)?.name; if (name) setDraft((current) => ({ ...current, race: current.race.trim() ? current.race : name })); } }} draft={draft} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} tools={props} otherLinked={otherLinked} editing={mode === "edit" ? open : undefined} onDeleteSheet={() => { setMode("view"); setConfirmSheetDelete(true); }} />
         <p className={styles.hint}>Tudo começa oculto. Depois de salvar, use o olho de cada informação para revelá-la.</p>
         <div className={styles.formActions}><Button type="button" variant="ghost" disabled={busy} onClick={() => mode === "create" ? close() : setMode("view")}>Cancelar</Button><Button type="submit" disabled={busy || !statBlockValid || !draft.name.trim() || Boolean(sheetProblem(sheet, draft)) || (sheet.mode === "existing" && !draft.characterRef)}>{busy ? (sheet.mode === "generate" ? "Criando ficha…" : "Salvando…") : sheet.mode === "generate" ? (mode === "create" ? "Criar ficha e adicionar ao elenco" : "Criar ficha e salvar") : mode === "create" ? "Adicionar ao elenco" : "Salvar alterações"}</Button></div>
@@ -429,7 +483,7 @@ export function CreatureBoard(props: CreatureBoardProps) {
         <div className={styles.detailKind} data-kind={open.kind}><CreatureKindIcon kind={open.kind} size={18} />{kindLabel(open.kind)}{open.characterRef && onOpenSheet ? <button type="button" className={styles.textAction} onClick={() => onOpenSheet(open.characterRef!)}>Editar ficha</button> : null}{open.characterRef && props.onDeleteSheet ? <button type="button" className={[styles.textAction, styles.dangerAction].join(" ")} onClick={() => setConfirmSheetDelete(true)}>Excluir ficha</button> : null}</div>
         {confirmSheetDelete ? <div className={styles.confirm}><span>Excluir a ficha de {open.name}? Atributos, PV e equipamento serão apagados. A criatura continua no elenco, sem ficha.</span><div className={styles.inlineActions}><Button size="sm" variant="danger" disabled={busy} onClick={() => void removeSheet()}>Excluir ficha</Button><Button size="sm" variant="ghost" onClick={() => setConfirmSheetDelete(false)}>Manter</Button></div></div> : null}
         {confirmDelete ? <div className={styles.confirm}><span>Remover {open.name}? Os jogadores deixam de vê-la e os palpites somem.{open.characterRef ? " A ficha dela também será excluída." : ""}</span><div className={styles.inlineActions}><Button size="sm" variant="danger" disabled={busy} onClick={() => void remove()}>Remover</Button><Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>Manter</Button></div></div> : null}
-        <RevealPanel creature={open} players={players} busy={busy || !onSave} onChange={(next) => void persist(next)} />
+        <RevealPanel creature={open} imageTools={imageTools} players={players} busy={busy || !onSave} onChange={(next) => void persist(next)} />
         {sideBySide ? null : <GuessList guesses={guessesFor(open.id)} players={players} hideWhenEmpty />}
       </div> : null}
     </AppModal>

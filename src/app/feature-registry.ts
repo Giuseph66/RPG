@@ -1,4 +1,5 @@
 import type { CreatureService } from "@application/campaign/creature-service";
+import type { ItemService } from "@application/campaign/item-service";
 import type { CreatureApplicationRuntime } from "@application/character/wild-shape-service";
 import type { MapPublication } from "@application/campaign/map-publication";
 import type { ApplicationServices } from "@application/state";
@@ -76,6 +77,8 @@ export interface FeatureRegistryDependencies {
   readonly creatures?: CreatureApplicationRuntime;
   /** Envio da imagem do mapa ao Firebase e compartilhamento com jogadores. */
   readonly mapPublication?: MapPublication;
+  /** Sugestões de item dos jogadores e itens aprovados da campanha. */
+  readonly items?: ItemService;
   readonly dataManagement?: {
     readonly service: DataManagementService;
     readonly previewImport: (envelope: BackupEnvelope) => Promise<Result<ImportPreview, AppError>>;
@@ -124,6 +127,7 @@ export interface FeatureRegistry {
     readonly getLocalAsset?: (assetId: Uuid) => Promise<Result<Asset, AppError>>;
     readonly getJournalDraftState?: () => JournalDraftState | undefined;
     readonly creatures?: CreatureService;
+    readonly items?: ItemService;
     readonly mapPublication?: MapPublication;
   };
   readonly compendium: {
@@ -216,6 +220,7 @@ export function createFeatureRegistry(dependencies: FeatureRegistryDependencies)
     getLocalAsset: dependencies.getLocalAsset,
     getJournalDraftState: dependencies.journalDraftState,
     ...(dependencies.creatures ? { creatures: dependencies.creatures.service } : {}),
+    ...(dependencies.items ? { items: dependencies.items } : {}),
     ...(dependencies.mapPublication ? { mapPublication: dependencies.mapPublication } : {}),
   };
 

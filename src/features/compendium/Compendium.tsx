@@ -147,7 +147,7 @@ export function CompendiumDetailPanel({ detail }: CompendiumDetailProps) {
   const description = definitionDescription(detail.definition);
   const body = description !== undefined && EQUIPMENT_TABLE_ROW.test(description) ? undefined : description ?? detail.summary;
   const showPrice = equipment !== undefined && (Number(equipment.valueCp) > 0 || Number(equipment.weightGrams) > 0);
-  return <article className={styles.detail} aria-labelledby="compendium-detail-title"><div className={styles.detailHeading}><h2 id="compendium-detail-title">{detail.title}</h2><span className={styles.technicalId}>{formatHumanReference(detail)}</span></div>{bookSpell ? <p className={styles.summary}>{bookSpell.description}</p> : !bookRule && body ? <p className={styles.summary}>{body}</p> : null}{equipment && showPrice ? <EquipmentDetails item={equipment} /> : null}{isSpellDefinition(detail.definition) ? <SpellDetails spell={detail.definition} /> : bookSpell ? <BookSpellDetails spell={bookSpell} /> : null}{bookRule ? <section className={styles.bookRuleText} aria-label="Texto da regra"><h3>{bookRule.sourceHeading}</h3>{bookRule.text.split(/\n{2,}/).map((block, index) => BOOK_SUBHEADING.test(block) ? <h4 key={index} className={styles.bookSubheading}>{block}</h4> : <p key={index} className={block.startsWith("•") ? styles.bookListItem : undefined}>{block}</p>)}</section> : null}{bookSpell?.higherLevels ? <section className={styles.higherLevels}><h3>Em níveis superiores</h3><p>{bookSpell.higherLevels}</p></section> : null}{detail.sourceRefs.length > 0 ? <div className={styles.detailMeta}><span>Fonte · {detail.sourceRefs.map(formatSource).join(" · ")}</span></div> : null}{detail.tags.length > 0 ? <div className={styles.tagList}>{detail.tags.map((tag) => <Badge key={tag}>{tag}</Badge>)}</div> : null}</article>;
+  return <article className={styles.detail} aria-labelledby="compendium-detail-title"><div className={styles.detailHeading}><h2 id="compendium-detail-title">{detail.title}</h2><span className={styles.technicalId}>{detail.origin === "campaign" ? "Item da jornada · aprovado pelo mestre" : formatHumanReference(detail)}</span></div>{detail.origin === "campaign" && detail.summary ? <p className={styles.summary}>{detail.summary}</p> : null}{bookSpell ? <p className={styles.summary}>{bookSpell.description}</p> : !bookRule && body ? <p className={styles.summary}>{body}</p> : null}{equipment && showPrice ? <EquipmentDetails item={equipment} /> : null}{isSpellDefinition(detail.definition) ? <SpellDetails spell={detail.definition} /> : bookSpell ? <BookSpellDetails spell={bookSpell} /> : null}{bookRule ? <section className={styles.bookRuleText} aria-label="Texto da regra"><h3>{bookRule.sourceHeading}</h3>{bookRule.text.split(/\n{2,}/).map((block, index) => BOOK_SUBHEADING.test(block) ? <h4 key={index} className={styles.bookSubheading}>{block}</h4> : <p key={index} className={block.startsWith("•") ? styles.bookListItem : undefined}>{block}</p>)}</section> : null}{bookSpell?.higherLevels ? <section className={styles.higherLevels}><h3>Em níveis superiores</h3><p>{bookSpell.higherLevels}</p></section> : null}{detail.sourceRefs.length > 0 ? <div className={styles.detailMeta}><span>Fonte · {detail.sourceRefs.map(formatSource).join(" · ")}</span></div> : null}{detail.tags.length > 0 ? <div className={styles.tagList}>{detail.tags.map((tag) => <Badge key={tag}>{tag}</Badge>)}</div> : null}</article>;
 }
 
 /**
@@ -195,7 +195,7 @@ function ResultRow({ entry, active, favorite, onOpen }: { readonly entry: Compen
   return <li><button type="button" className={active ? styles.activeResult : undefined} aria-current={active ? "true" : undefined} aria-haspopup="dialog" onClick={onOpen}>{entry.category === "creature" ? <CreatureThumb src={entry.imageSrc} /> : <span className={styles.resultGlyph} aria-hidden="true">{categoryIcon(entry.category)}</span>}<span className={styles.resultText}><strong data-shout={isShouted(entry.title) ? "" : undefined}>{entry.title}</strong><small>{entry.category === "creature" ? entry.summary ?? categoryName(entry.category) : `${categoryName(entry.category)}${entry.summary ? ` · ${entry.summary}` : ""}`}</small></span>{favorite ? <BookmarkSimple size={17} weight="fill" aria-label="Favorito" /> : null}</button></li>;
 }
 
-type GroupKey = "rules" | "book" | "expanded";
+type GroupKey = "rules" | "book" | "expanded" | "campaign";
 const COLLAPSED_GROUPS_KEY = "rpg.compendium.collapsed-groups";
 
 /**
@@ -208,7 +208,7 @@ function useCollapsedGroups(): readonly [Readonly<Partial<Record<GroupKey, boole
   });
   const toggle = (key: GroupKey) => setCollapsed((current) => {
     const next = { ...current, [key]: !current[key] };
-    try { window.localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify({ rules: next.rules, book: next.book })); } catch { /* armazenamento indisponível: vale só nesta visita */ }
+    try { window.localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify({ rules: next.rules, book: next.book, campaign: next.campaign })); } catch { /* armazenamento indisponível: vale só nesta visita */ }
     return next;
   });
   const collapseExpanded = useCallback(() => setCollapsed((current) => (current.expanded ? current : { ...current, expanded: true })), []);
@@ -252,16 +252,20 @@ export function Compendium({ entries, filters = DEFAULT_FILTERS, categories = []
     });
   };
   const openEntry = (entry: CompendiumIndexEntry) => { onSelect?.(entry); setSelectedEntry(entry as CompendiumDetail); setDetailOpen(true); };
-  const ruleEntries = entries.filter((entry) => entry.category !== "creature");
+  // Itens avulsos da jornada ativa ficam num grupo próprio, separado do livro (como criaturas do livro e ampliadas).
+  const campaignItems = entries.filter((entry) => entry.origin === "campaign").sort(byTitle);
+  const ruleEntries = entries.filter((entry) => entry.category !== "creature" && entry.origin !== "campaign");
+  const equipmentScope = filters.category === "equipment" || filters.category === "weapons" || filters.category === "armor";
   // Criaturas sempre em ordem alfabética (a relevância da busca só decide a ordem dos grupos).
   const bookCreatures = entries.filter((entry) => entry.category === "creature").sort(byTitle);
   // Grupos só quando ajudam: Criaturas sempre separa livro e ampliadas; numa busca geral, regras e criaturas ficam em blocos próprios.
-  const grouped = creatureCategory || (ruleEntries.length > 0 && bookCreatures.length > 0);
+  const grouped = creatureCategory || (ruleEntries.length > 0 && bookCreatures.length > 0) || campaignItems.length > 0;
   const showExpanded = Boolean(expandedCreatures && creatureCategory && !filters.favoriteOnly);
   // A ordem dos grupos segue o melhor resultado: buscar "lobo" mostra primeiro a criatura, não "Globo de Luz".
   const creaturesFirst = entries[0]?.category === "creature";
   const renderRows = (list: readonly CompendiumIndexEntry[], label: string) => <ul aria-label={label}>{list.map((entry) => <ResultRow key={entry.key} entry={entry} active={activeDetail?.key === entry.key} favorite={favoriteKeys.has(entry.key)} onOpen={() => openEntry(entry)} />)}</ul>;
-  const rulesGroup = <ResultGroup titleId="compendium-rules-group" title="Regras" count={ruleEntries.length.toLocaleString("pt-BR")} collapsed={Boolean(collapsedGroups.rules)} onToggle={() => toggleGroup("rules")}>{renderRows(ruleEntries, "Regras encontradas")}</ResultGroup>;
+  const rulesGroup = <ResultGroup titleId="compendium-rules-group" title={equipmentScope && campaignItems.length > 0 ? "Do livro" : "Regras"} count={ruleEntries.length.toLocaleString("pt-BR")} collapsed={Boolean(collapsedGroups.rules)} onToggle={() => toggleGroup("rules")}>{renderRows(ruleEntries, "Regras encontradas")}</ResultGroup>;
+  const campaignGroup = campaignItems.length > 0 ? <ResultGroup titleId="compendium-campaign-items" title={equipmentScope ? "Da jornada" : "Itens da jornada"} count={campaignItems.length.toLocaleString("pt-BR")} collapsed={Boolean(collapsedGroups.campaign)} onToggle={() => toggleGroup("campaign")} note={<p className={styles.groupNote}>Criados nesta jornada e aprovados pelo mestre. Só valem nesta mesa.</p>}>{renderRows(campaignItems, "Itens da jornada")}</ResultGroup> : null;
   useEffect(() => { setQueryInput(filters.query); }, [filters.query]);
   useEffect(() => {
     const trimmedQuery = queryInput.trim();
@@ -297,8 +301,9 @@ export function Compendium({ entries, filters = DEFAULT_FILTERS, categories = []
       <ActiveFilters filters={filters} categories={categories} onClear={updateFilter} />
       {!grouped ? (entries.length === 0 ? <p className={styles.empty}><Books size={28} weight="duotone" aria-hidden="true" /><span>Nenhum resultado para estes filtros.</span></p> : renderRows(entries, "Resultados")) : <>
         {ruleEntries.length > 0 && !creaturesFirst ? rulesGroup : null}
-        <ResultGroup titleId="compendium-book-creatures" title={creatureCategory ? "Do livro" : "Criaturas do livro"} count={bookCreatures.length.toLocaleString("pt-BR")} collapsed={Boolean(collapsedGroups.book)} onToggle={() => toggleGroup("book")}>{bookCreatures.length ? renderRows(bookCreatures, "Criaturas do livro") : <p className={styles.groupEmpty}>Nenhuma criatura do livro para estes filtros.</p>}</ResultGroup>
+        {creatureCategory || bookCreatures.length > 0 ? <ResultGroup titleId="compendium-book-creatures" title={creatureCategory ? "Do livro" : "Criaturas do livro"} count={bookCreatures.length.toLocaleString("pt-BR")} collapsed={Boolean(collapsedGroups.book)} onToggle={() => toggleGroup("book")}>{bookCreatures.length ? renderRows(bookCreatures, "Criaturas do livro") : <p className={styles.groupEmpty}>Nenhuma criatura do livro para estes filtros.</p>}</ResultGroup> : null}
         {ruleEntries.length > 0 && creaturesFirst ? rulesGroup : null}
+        {campaignGroup}
         {showExpanded && expandedCreatures ? <ExpandedCreatureGroup catalog={expandedCreatures} query={filters.query.trim()} creatureTypes={filters.creatureTypes} challenges={filters.challenges} armorClass={filters.creatureArmorClass} hitPoints={filters.creatureHitPoints} includeReferences={showReferences} onOpen={setExpandedEntry} collapsed={collapsedGroups.expanded !== false} onToggle={() => toggleGroup("expanded")} /> : null}
       </>}
       {expandedCreatures && !filters.category && filters.query.trim() ? <button type="button" className={styles.loadMore} onClick={() => updateFilter({ category: "creature" })}>Procurar “{filters.query.trim()}” também nas criaturas ampliadas</button> : null}
@@ -306,7 +311,7 @@ export function Compendium({ entries, filters = DEFAULT_FILTERS, categories = []
     {orphanFavorites.length > 0 ? <section className={styles.orphansPanel} aria-labelledby="orphan-favorites-title"><h2 id="orphan-favorites-title">Favoritos órfãos</h2><p className={styles.muted}>Alguns favoritos não existem no pack atual.</p><ul className={styles.orphans}>{orphanFavorites.map((favorite) => <li key={favorite.key}>{favorite.ref.kind === "static" ? favorite.ref.category : favorite.ref.entityType} · {favorite.ref.entityId}</li>)}</ul></section> : null}
     {showExpanded ? <button type="button" className={styles.referencesToggle} aria-pressed={showReferences} aria-label={showReferences ? "Ocultar referências" : "Exibir referências"} title={showReferences ? "Ocultar referências (criaturas sem ficha completa)" : "Exibir referências (criaturas sem ficha completa)"} onClick={() => setShowReferences((value) => !value)}>{showReferences ? <Eye size={17} aria-hidden="true" /> : <EyeSlash size={17} aria-hidden="true" />}</button> : null}
     {expandedEntry && expandedCreatures ? <ExpandedCreatureDetailModal catalog={expandedCreatures} entry={expandedEntry} onClose={() => setExpandedEntry(undefined)} /> : null}
-    {activeDetail ? <AppModal open={detailOpen} title={activeDetail.category === "creature" ? "Criatura" : "Regra"} titleClassName={styles.modalTitle} onClose={() => setDetailOpen(false)} dismissOnBackdrop closeClassName={styles.detailClose} headerActions={onToggleFavorite ? <IconButton className={styles.favoriteIcon} label={favoriteKeys.has(activeDetail.key) ? "Remover favorito" : "Favoritar"} icon={<BookmarkSimple size={19} weight={favoriteKeys.has(activeDetail.key) ? "fill" : "regular"} />} variant="ghost" aria-pressed={favoriteKeys.has(activeDetail.key)} onClick={() => onToggleFavorite(activeDetail)} /> : undefined} className={styles.detailModal}><CompendiumDetailPanel detail={activeDetail} /></AppModal> : null}
+    {activeDetail ? <AppModal open={detailOpen} title={activeDetail.category === "creature" ? "Criatura" : activeDetail.origin === "campaign" ? "Item da jornada" : "Regra"} titleClassName={styles.modalTitle} onClose={() => setDetailOpen(false)} dismissOnBackdrop closeClassName={styles.detailClose} headerActions={onToggleFavorite ? <IconButton className={styles.favoriteIcon} label={favoriteKeys.has(activeDetail.key) ? "Remover favorito" : "Favoritar"} icon={<BookmarkSimple size={19} weight={favoriteKeys.has(activeDetail.key) ? "fill" : "regular"} />} variant="ghost" aria-pressed={favoriteKeys.has(activeDetail.key)} onClick={() => onToggleFavorite(activeDetail)} /> : undefined} className={styles.detailModal}><CompendiumDetailPanel detail={activeDetail} /></AppModal> : null}
     </div>
   </section>;
 }

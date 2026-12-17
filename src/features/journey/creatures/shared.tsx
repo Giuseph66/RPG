@@ -1,8 +1,8 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { MagnifyingGlass, PawPrint, Question, Skull, UserCircle } from "@phosphor-icons/react";
-import { CREATURE_KIND_LABELS, CREATURE_KINDS, type CreatureKind } from "@domain/campaign/creatures";
+import { CREATURE_KIND_LABELS, CREATURE_KINDS, type CreatureImage, type CreatureKind } from "@domain/campaign/creatures";
 
-import type { CreatureFilter } from "./types";
+import type { CreatureFilter, CreatureImageStore } from "./types";
 import styles from "./creatures.module.css";
 
 export function CreatureKindIcon({ kind, size = 20 }: { readonly kind: CreatureKind; readonly size?: number }) {
@@ -54,4 +54,40 @@ export function kindLabel(kind: CreatureKind): string {
 export function matchesQuery(query: string, ...values: readonly (string | undefined)[]): boolean {
   const normalized = query.trim().toLocaleLowerCase("pt-BR");
   return !normalized || values.some((value) => value?.toLocaleLowerCase("pt-BR").includes(normalized));
+}
+
+/** URL exibível da imagem: a do livro é o próprio link; a enviada vem da cópia local ou da campanha. */
+export function useCreatureImageUrl(image: CreatureImage | undefined, store: CreatureImageStore | undefined, campaignId: string | undefined): string | undefined {
+  const [url, setUrl] = useState<string>();
+  const key = image ? (image.kind === "upload" ? `${image.assetId}:${image.sha256}` : image.src) : "";
+  useEffect(() => {
+    if (!image) { setUrl(undefined); return undefined; }
+    if (image.kind === "stat-block") { setUrl(image.src); return undefined; }
+    if (!store) { setUrl(undefined); return undefined; }
+    let active = true;
+    let loaded: string | undefined;
+    setUrl(undefined);
+    void store.load(image.assetId, image.sha256, { ...(campaignId ? { campaignId } : {}), ownerUid: image.ownerUid }).then((next) => {
+      loaded = next;
+      if (active) setUrl(next); else if (next?.startsWith("blob:")) URL.revokeObjectURL(next);
+    }, () => undefined);
+    return () => { active = false; if (loaded?.startsWith("blob:")) URL.revokeObjectURL(loaded); };
+  }, [key, store, campaignId]);
+  return url;
+}
+
+/** Retrato da criatura; sem imagem (ou enquanto carrega) mostra o ícone da categoria. */
+export function CreatureImageThumb({ image, store, campaignId, kind, alt, className }: {
+  readonly image: CreatureImage | undefined;
+  readonly store: CreatureImageStore | undefined;
+  readonly campaignId: string | undefined;
+  readonly kind: CreatureKind;
+  readonly alt: string;
+  readonly className?: string;
+}) {
+  const url = useCreatureImageUrl(image, store, campaignId);
+  const [failed, setFailed] = useState<string>();
+  const classes = [styles.creatureImage, className ?? ""].filter(Boolean).join(" ");
+  if (!url || failed === url) return <span className={classes} data-empty="true" aria-hidden="true"><CreatureKindIcon kind={kind} size={18} /></span>;
+  return <span className={classes}><img src={url} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(url)} /></span>;
 }

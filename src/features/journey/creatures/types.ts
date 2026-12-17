@@ -22,7 +22,21 @@ export interface CreatureSheetTools {
   readonly onDeleteSheet?: (creature: CreatureRecord) => Promise<Result<CreatureRecord, AppError>>;
 }
 
-export interface CreatureBoardProps extends CreatureSheetTools {
+/** Imagens do elenco: mesma pipeline dos retratos (cópia local + cópia da campanha que os jogadores leem). */
+export interface CreatureImageStore {
+  readonly load: (assetId: string, sha256: string, context: { readonly campaignId?: string; readonly ownerUid?: string }) => Promise<string | undefined>;
+  readonly upload?: (file: File) => Promise<{ readonly ok: true; readonly assetId: string; readonly sha256: string } | { readonly ok: false; readonly message: string }>;
+}
+
+export interface CreatureImageProps {
+  readonly imageStore?: CreatureImageStore;
+  /** Campanha da jornada: os jogadores leem a cópia da imagem guardada nela. */
+  readonly campaignId?: string;
+}
+
+export interface CreatureBoardProps extends CreatureSheetTools, CreatureImageProps {
+  /** Conta do mestre: dona das imagens que ele envia. */
+  readonly viewerId?: string;
   readonly creatures: readonly CreatureRecord[];
   readonly guesses?: readonly CreatureGuess[];
   readonly players?: readonly JourneyPlayer[];
@@ -47,7 +61,7 @@ export interface GuessDraft {
   readonly fields?: CreatureGuess["fields"];
 }
 
-export interface PlayerCreatureBoardProps {
+export interface PlayerCreatureBoardProps extends CreatureImageProps {
   readonly sightings: readonly CreatureSighting[];
   readonly guesses?: readonly CreatureGuess[];
   readonly loading?: boolean;

@@ -34,6 +34,8 @@ import { DRAFT_STEP_LABELS } from "@features/character/selection/types";
 import type { AccountSyncState } from "@features/account";
 import type { AccountCampaign } from "@features/account/types";
 import type { CampaignAdjustmentTarget, CollaborationCharacter } from "@features/collaboration/types";
+import { CampaignItemsBoardRoute, useCampaignItemsBoardData, useCharacterCustomItems } from "./campaign-items-route";
+import { isCustomEquipmentId } from "@domain/contracts/definitions/equipment";
 import type { CampaignLogEntry } from "@domain/contracts/campaign-log";
 import type { CompendiumCategoryId, CompendiumDetail, CompendiumFilters } from "@application/compendium";
 import type { CreatureService } from "@application/campaign/creature-service";
@@ -451,6 +453,7 @@ function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerI
   const turnBudget = useMemo(() => validId ? readTurnActionBudget(String(validId)) : undefined, [validId, character?.value?.revision]);
   const currentCharacter = validId && character?.value?.id === validId ? character.value : undefined;
   const canView = currentCharacter ? canViewCharacter(currentCharacter, viewerId, isCampaignMaster, activeCampaignId) : true;
+  const customItemData = useCharacterCustomItems(registry, currentCharacter, viewerId, isCampaignMaster, activeCampaignId);
   useEffect(() => {
     if (validId && character?.value?.id !== validId) void registry.character.service.select(validId);
   }, [character?.value?.id, registry.character.service, validId]);
@@ -566,12 +569,15 @@ function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerI
     const definition = pack?.equipment.get(item.equipmentRef.entityId);
     return {
       item,
-      name: definition?.name ?? item.customName ?? String(item.equipmentRef.entityId),
+      name: definition?.name ?? item.customName ?? (isCustomEquipmentId(String(item.equipmentRef.entityId)) ? "Item da campanha (ainda não sincronizado)" : String(item.equipmentRef.entityId)),
       category: definition?.category,
       unitWeightGrams: definition?.weightGrams,
       unitValueCp: definition?.valueCp,
       properties: definition?.properties,
       consumable: definition?.consumable,
+      ...(definition?.description ? { description: definition.description } : {}),
+      ...(definition?.modifiers?.length ? { canEquip: true } : {}),
+      ...(customItemData.summaryById.get(String(item.equipmentRef.entityId)) ? { bonusSummary: customItemData.summaryById.get(String(item.equipmentRef.entityId)) } : {}),
     };
   });
   const sheetProps = registry.character.bindSheetProps({
@@ -678,7 +684,7 @@ function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerI
       <div>
         <Sheet {...sheetProps} pdfExportTarget={pdfExportTarget} pdfProficiencies={pdfProficiencies} pdfCastingLabel={pdfCastingLabel} />
         {registry.inventory.pendingDependencies.length ? <InlineStatus tone="warning">{registry.inventory.pendingDependencies.join(" ")}</InlineStatus> : null}
-        <Inventory {...registry.inventory.bindProps({ items: inventory, currency: currentCharacter.currency, catalog: equipmentCatalog(pack), carrying: carryingFor(currentCharacter, sheetProps.derived, pack) })} />
+        <Inventory {...registry.inventory.bindProps({ items: inventory, currency: currentCharacter.currency, catalog: [...equipmentCatalog(pack), ...customItemData.catalogExtras].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")), carrying: carryingFor(currentCharacter, sheetProps.derived, pack), ...(customItemData.customItems ? { customItems: customItemData.customItems } : {}), pendingItems: customItemData.pendingItems })} />
         <div ref={setPdfExportTarget} />
       </div>
     </RuleLookupBoundary>
@@ -1089,6 +1095,8 @@ function JourneyRoute({ registry, campaign, campaignRole, isAccountMaster, match
   const session = registry.account.auth?.currentSession() ?? null;
   const viewerId = session ? asAccountId(session.uid) : registry.membership?.localActor()?.accountId;
   const creaturesService = registry.journey.creatures;
+  // Aba Itens: só o mestre lê as sugestões dos jogadores; para o jogador nada é carregado.
+  const itemsBoard = useCampaignItemsBoardData(registry, campaignId, viewerId, master && Boolean(registry.journey.items), syncHydration);
   const publishedCreatureCatalog = registry.creatures?.wildShape.listCatalog({});
   const [campaigns, setCampaigns] = useState<readonly Campaign[]>(activeCampaign ? [activeCampaign] : []);
   const [availableCharacters, setAvailableCharacters] = useState<readonly CharacterSummary[]>([]);
@@ -1189,6 +1197,12 @@ function JourneyRoute({ registry, campaign, campaignRole, isAccountMaster, match
     status: campaignStatus(campaign?.status),
     error: campaign?.errorMessage,
   });
+  // Imagens do elenco usam a mesma pipeline dos retratos: cópia local e cópia da campanha que os jogadores leem.
+  const creatureImageStore = useMemo<import("@features/journey/creatures").CreatureImageStore | undefined>(() => {
+    const portrait = registry.character.bindSheetProps({}).portrait;
+    if (!portrait) return undefined;
+    return { load: (assetId, sha256, context) => portrait.load(assetId as Uuid, sha256, context), ...(portrait.upload ? { upload: portrait.upload } : {}) };
+  }, [registry.character]);
   const sheetTools = master ? {
     availableCharacters: availableCharacters.filter((item) => !item.campaignId || item.campaignId === campaignId).map((item) => ({ id: item.id, name: item.name, detail: [item.classSummary.map((entry) => registry.character.bindSheetProps({}).resolveName?.("class", String(entry.classId)) ?? String(entry.classId)).join("/"), item.totalLevel ? `nível ${item.totalLevel}` : ""].filter(Boolean).join(" ") || undefined })),
     onCreateSheet: () => navigate("/character/create"),
@@ -1264,9 +1278,9 @@ function JourneyRoute({ registry, campaign, campaignRole, isAccountMaster, match
   ) => mutate(creaturesService.submitProposal({ campaignId, proposedBy: viewerId, statBlock, suggestionReasons }))
     : undefined;
   const creaturesPanel = !campaignId || !creaturesService ? undefined : master
-    ? <Creatures {...sheetTools} creatures={data.creatures} guesses={data.guesses} players={data.players} loading={!data.loaded} proposals={data.proposals} proposalLoading={!data.loaded} proposalError={data.proposalError} onReviewProposal={onReviewProposal} onSuggestStatBlock={onSuggestCreatureStatBlock("master")} bookCreatures={publishedCreatureCatalog?.ok ? publishedCreatureCatalog.value : undefined} {...creatureActions} />
+    ? <Creatures {...sheetTools} imageStore={creatureImageStore} campaignId={campaignId ? String(campaignId) : undefined} viewerId={viewerId ? String(viewerId) : undefined} creatures={data.creatures} guesses={data.guesses} players={data.players} loading={!data.loaded} proposals={data.proposals} proposalLoading={!data.loaded} proposalError={data.proposalError} onReviewProposal={onReviewProposal} onSuggestStatBlock={onSuggestCreatureStatBlock("master")} bookCreatures={publishedCreatureCatalog?.ok ? publishedCreatureCatalog.value : undefined} {...creatureActions} />
     : !campaignId || !creaturesService ? undefined
-      : <PlayerCreatures sightings={data.sightings} guesses={data.guesses} loading={!data.loaded} proposals={data.proposals} proposalLoading={!data.loaded} proposalError={data.proposalError} onSubmitProposal={onSubmitProposal} onSuggestStatBlock={onSuggestCreatureStatBlock("player-beast")} onSaveGuess={viewerId ? (creatureId, guess) => mutate(creaturesService.saveGuess({ campaignId, creatureId, accountId: viewerId, ...guess })) : undefined} />;
+      : <PlayerCreatures imageStore={creatureImageStore} campaignId={campaignId ? String(campaignId) : undefined} sightings={data.sightings} guesses={data.guesses} loading={!data.loaded} proposals={data.proposals} proposalLoading={!data.loaded} proposalError={data.proposalError} onSubmitProposal={onSubmitProposal} onSuggestStatBlock={onSuggestCreatureStatBlock("player-beast")} onSaveGuess={viewerId ? (creatureId, guess) => mutate(creaturesService.saveGuess({ campaignId, creatureId, accountId: viewerId, ...guess })) : undefined} />;
 
   const publication = registry.journey.mapPublication;
   const mapPanel = <MapWorkspace campaignId={campaignId} canManage={master}
@@ -1310,7 +1324,14 @@ function JourneyRoute({ registry, campaign, campaignRole, isAccountMaster, match
     creaturesPanel={creaturesPanel}
     sessionsPanel={sessionMatch ? <SessionRoute registry={registry} match={sessionMatch} campaign={campaign} canManage={master} syncState={syncState} syncMessage={syncMessage} syncHydration={syncHydration} onRefreshSync={onRefreshSync} /> : undefined}
     participantsPanel={master || campaignRole === "player" ? <CollaborationRoute registry={registry} campaign={campaign} navigate={navigate} view="participants" playerOnly={campaignRole === "player"} syncState={syncState} syncMessage={syncMessage} syncHydration={syncHydration} onRefreshSync={onRefreshSync} /> : undefined}
-    creaturesCatalogPanel={isAccountMaster ? <MasterCreatureCatalogRoute registry={registry} campaign={campaign} navigate={navigate} /> : undefined} />;
+    creaturesCatalogPanel={isAccountMaster ? <MasterCreatureCatalogRoute registry={registry} campaign={campaign} navigate={navigate} /> : undefined}
+    {...(master && campaignId && viewerId && registry.journey.items ? {
+      itemsPending: itemsBoard.pendingCount,
+      itemsPanel: <CampaignItemsBoardRoute registry={registry} campaignId={campaignId} viewerId={viewerId} data={itemsBoard} authorName={(accountId) => {
+        const owner = data.players.find((entry) => String(entry.accountId) === accountId);
+        return owner ? `${owner.name}${owner.detail ? ` (${owner.detail})` : ""}` : `Jogador sem ficha na mesa (${accountId.slice(-6)})`;
+      }} />,
+    } : {})} />;
   return registry.journey.pendingDependencies.length ? <div><InlineStatus tone="warning">{registry.journey.pendingDependencies.join(" ")}</InlineStatus>{content}</div> : content;
 }
 

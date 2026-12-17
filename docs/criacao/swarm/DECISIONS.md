@@ -75,3 +75,32 @@ Conjuração narrativa de Druidismo racial: a fonte textual cai no alvo mixed ge
 `CreatureDamageEntry.requiresManualResolution` exclui apenas parcelas condicionais, recorrentes ou dependentes de salvamento; `CreatureAction.requiresManualResolution` exclui a ação inteira quando sua resolução não é estruturada. Ataque automático exige bônus publicado e dano imediato integralmente suportado; dano fixo sem fórmula permanece manual. Sem bônus0 inventado nem soma de alternativas de enxame. `AttackOption.label` propaga nome da ação/forma ao histórico, preservando IDs estáveis.
 
 SUP — concentração no review de ações: uma pendência residual bloqueia confirmação mesmo quando o status agregado aparece `available`. A conjuração normal não infere consentimento para substituir concentração; o jogador pode usar primeiro `Encerrar concentração`. Não ampliar o transporte de intents nesta correção. A opção explícita de Reforço Feérico por 1 minuto continua dispensando concentração e preservando a anterior, após validação específica. Evidência de botão habilitado sem gasto é finding de UI, não autorização canônica para executar.
+
+# Itens avulsos da campanha — 17/12/2026
+
+ITEM — sugestão e aprovação: o jogador sugere um item (`ItemProposal`, `campaigns/{id}/itemProposals`, privada do autor e sempre `pending`) e só o mestre revisa. Aprovar cria, na mesma transação local, o `CampaignItem` (`campaigns/{id}/items`) que todo participante ativo lê. O rascunho enviado fica preservado em `draft`; o ajuste do mestre vai em `reviewedDraft`. Padrão idêntico ao de `CreatureProposal`. O jogador só coloca o item na ficha depois da aprovação (decisão do usuário).
+
+ITEM — ID e catálogo: o item aprovado vira `EquipmentDefinition` com ID `custom.item-<uuid>` (formato `EntityId` válido). O pack ativo ganha um mapa de equipamento que também responde pelos itens da campanha em `get`/`has`, e continua enumerando só o livro (`application/campaign/campaign-equipment.ts`). Assim derivação, peso, inventário, PDF e chat resolvem o item sem um segundo lookup, e criação de personagem/compêndio não o enxergam.
+
+ITEM — bônus: `ItemBonus` é um subconjunto fechado (CA, atributo, resistência, perícia, ataque, dano, iniciativa, deslocamento, proficiência em perícia/resistência, resistência a dano) convertido em `RuleModifier` por `bonusToModifier`. `EquipmentDefinition.modifiers?` só vale com o item equipado (`collectRules`). Sem fórmula livre. Bônus de dano entra no primeiro dano de cada arma equipada.
+
+ITEM — tolerância: referência a `custom.*` sem definição no pack (item ainda não sincronizado ou removido) não derruba a ficha; fica fora do cálculo e o inventário mostra "Item da campanha (ainda não sincronizado)".
+
+ITEM — persistência: `DB_VERSION` 7 com stores `itemProposals` e `campaignItems`; novos tipos de sync `item-proposal` e `campaign-item`; backup ganha `itemProposals?` e `campaignItems?` (opcionais, retrocompatível; importação em cópia remapeia IDs, inclusive o `entityId` do inventário); manifesto de limpeza ganha `itemProposalIds?` e `campaignItemIds?`.
+
+ITEM — regras Firestore: `itemProposals` — criar só jogador ativo não-mestre, `ownerUid == proposedBy == auth.uid`, `revision` 0 ou 1, status pending; ler só autor e mestre; revisar só mestre, alterando apenas campos de decisão. `items` — criar/editar/apagar só o mestre, ID `custom.item-*`; ler por qualquer participante ativo. Testes: `tests/rules/item-proposal-rules.test.ts` (emulador).
+
+ITEM — limite conhecido: o jogador lê o documento completo de `items` (é o catálogo da mesa, por desenho). Sugestões pendentes de outros jogadores não são legíveis por ele.
+
+ITEM — aba Itens da Jornada (17/12/2026): a gestão saiu de Personagens para uma aba própria `/journey/items`, só do mestre da campanha (`JourneyCampaign` só cria a aba quando recebe `itemsPanel`; jogador não abre nem por URL). O nome da aba leva o número de sugestões pendentes. Cada item, aprovado ou sugestão, abre um modal de leitura completo (`ItemDraftDetails`); a sugestão pendente leva a "Revisar e decidir". O autor aparece como "personagem (classe)" quando a conta tem ficha vinculada à mesa.
+
+ITEM — Regras: itens aprovados da jornada ativa entram no índice do compêndio por `CompendiumService.replaceGroup("campaign-items", …)` com `origin: "campaign"`, e a lista separa "Do livro" / "Da jornada" em Equipamentos (e "Itens da jornada" na busca geral), como criaturas do livro e adicionais. Trocar de jornada, editar ou aprovar atualiza o grupo; o livro não muda. Favoritos de item de outra jornada viram "órfãos".
+
+ITEM — sugestão pendente na ficha: revisão do combinado inicial. A sugestão do próprio jogador aparece na lista de itens da ficha como "Aguardando o mestre", só para consulta (sem quantidade, peso, valor, bônus ou equipar; fora dos totais). Não vira item da ficha antes da aprovação, e depois de aprovada o jogador a adiciona pela busca. Limite: a sugestão pertence à conta, não a uma ficha; um jogador com duas fichas na mesma campanha a vê nas duas.
+
+ITEM — remoção: remover item do inventário (botão "Remover" e o "−" na última unidade) passa a pedir confirmação.
+
+ITEM — campos numéricos (17/12/2026): o formulário aceitava só múltiplos de 1,5 no deslocamento e recusava o resto em silêncio (o campo voltava ao valor antigo). Agora há uma faixa única por tipo (`ITEM_BONUS_LIMITS`: bônus −10..+10; deslocamento −30..+60 m com até duas casas; PV máximos −100..+100), compartilhada entre formulário e validação. Dentro da faixa vale na hora; fora, o campo mostra a faixa e, ao sair, vai ao limite; vazio ou texto que não é número volta ao valor anterior. `step` só arredonda.
+
+ITEM — vida extra: novo bônus `hit-points-max` (PV máximos, enquanto equipado) → `RuleModifier` `hit-points-max`. Vida temporária não é bônus de item: é reserva que se gasta (`hp.temp`) e continua pelo campo da ficha/ações; um item que a conceda ao ser usado exigiria automação de consumível ainda inexistente.
+

@@ -214,6 +214,7 @@ export function createIndexEntry(item: CompendiumCatalogItem): CompendiumIndexEn
     searchText,
     summary: item.summary,
     sourceRefs: [...definition.sourceRefs],
+    ...(item.origin ? { origin: item.origin } : {}),
   };
 }
 

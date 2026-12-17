@@ -12,7 +12,16 @@ import {
   type DefinitionBase,
   type DiceFormula,
   type Grams,
+  type RuleModifier,
 } from "../primitives";
+
+/** IDs de equipamento criados pela campanha (itens avulsos); o resto do catálogo vem do livro. */
+/** Formato kebab com ponto, exigido por `EntityId`: `custom.item-<uuid>`. */
+export const CUSTOM_EQUIPMENT_ID_PREFIX = "custom.";
+
+export function isCustomEquipmentId(id: string): boolean {
+  return id.startsWith(CUSTOM_EQUIPMENT_ID_PREFIX);
+}
 
 export type EquipmentCategory =
   | "weapon"
@@ -87,4 +96,8 @@ export interface EquipmentDefinition extends DefinitionBase {
   readonly weapon?: WeaponDefinition;
   readonly tool?: ToolDefinition;
   readonly consumable?: ConsumableDefinition;
+  /** Texto livre do item (itens avulsos da campanha). */
+  readonly description?: string;
+  /** Efeitos aplicados enquanto o item está equipado (itens avulsos da campanha). */
+  readonly modifiers?: readonly RuleModifier[];
 }

@@ -236,6 +236,15 @@ export function firestorePathForOperation(operation: SyncOperation, privateOwner
         ? ok(`campaigns/${campaignId}/${collectionName}/${id}`)
         : err(pathError(`${operation.aggregateType} exige campaignId no escopo e ID válido.`));
     }
+    case "item-proposal":
+    case "campaign-item": {
+      const campaignId = scopeField(operation, "campaignId") ?? (deleting ? undefined : stringField(operation.payload, "campaignId"));
+      const collectionName = operation.aggregateType === "item-proposal" ? "itemProposals" : "items";
+      // Itens da campanha usam `custom.item-<uuid>`: o ponto é permitido, mas "." e ".." nunca chegam aqui.
+      return campaignId && /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(id)
+        ? ok(`campaigns/${campaignId}/${collectionName}/${id}`)
+        : err(pathError(`${operation.aggregateType} exige campaignId no escopo e ID válido.`));
+    }
     case "asset":
       return ok(`assets/${id}`);
     case "portrait": {
@@ -336,7 +345,7 @@ function firestoreDocument(operation: SyncOperation, ownerUid: string, existing?
   // may be the invited player accepting their own link. Keep that authority
   // stable across both writes; rules separately validate actor permissions.
   // A ficha de campanha continua do jogador quando o mestre ajusta PV ou condições.
-  const documentOwnerUid = operation.aggregateType === "membership" || operation.aggregateType === "proposal" || (operation.aggregateType === "character" && (scopeField(operation, "campaignId") ?? stringField(payload, "campaignId")))
+  const documentOwnerUid = operation.aggregateType === "membership" || operation.aggregateType === "proposal" || operation.aggregateType === "item-proposal" || operation.aggregateType === "campaign-item" || (operation.aggregateType === "character" && (scopeField(operation, "campaignId") ?? stringField(payload, "campaignId")))
     ? (typeof existing?.ownerUid === "string" ? existing.ownerUid : ownerUid)
     : ownerUid;
   const document: FirestoreData = {
@@ -473,12 +482,14 @@ function cleanupManifest(operation: SyncOperation): Result<CampaignCleanupManife
   const sightingIds = optionalIds(raw.sightingIds);
   const guessIds = optionalIds(raw.guessIds);
   const proposalIds = optionalIds(raw.proposalIds);
+  const itemProposalIds = optionalIds(raw.itemProposalIds);
+  const campaignItemIds = optionalIds(raw.campaignItemIds);
   const assets = raw.assets;
   if (
     raw.schemaVersion !== 1 || campaignId === undefined || campaignId !== String(operation.aggregateId) ||
     typeof campaignRevision !== "number" || !Number.isInteger(campaignRevision) || campaignRevision < 0 ||
     memberAccountIds === undefined || characterIds === undefined || journalIds === undefined ||
-    mapIds === undefined || sessionIds === undefined || creatureIds === undefined || sightingIds === undefined || guessIds === undefined || proposalIds === undefined || !Array.isArray(assets)
+    mapIds === undefined || sessionIds === undefined || creatureIds === undefined || sightingIds === undefined || guessIds === undefined || proposalIds === undefined || itemProposalIds === undefined || campaignItemIds === undefined || !Array.isArray(assets)
   ) return err(pathError("Manifesto de limpeza de campanha inválido."));
 
   const normalizedAssets: CampaignCleanupManifest["assets"][number][] = [];
@@ -502,7 +513,7 @@ function cleanupManifest(operation: SyncOperation): Result<CampaignCleanupManife
     }
     normalizedAssets.push({ assetId, ownerUid, campaignId, firestorePath, storagePath, sha256, ...(rawAsset.shared === true ? { shared: true } : {}) });
   }
-  return ok({ schemaVersion: 1, campaignId, campaignRevision: asRevision(campaignRevision), memberAccountIds, characterIds, journalIds, mapIds, sessionIds, creatureIds, sightingIds, guessIds, proposalIds, assets: normalizedAssets });
+  return ok({ schemaVersion: 1, campaignId, campaignRevision: asRevision(campaignRevision), memberAccountIds, characterIds, journalIds, mapIds, sessionIds, creatureIds, sightingIds, guessIds, proposalIds, itemProposalIds, campaignItemIds, assets: normalizedAssets });
 }
 
 function cleanupPath(campaignId: string, collectionName: string, id: string): string {
@@ -624,6 +635,8 @@ export class FirebaseFirestoreSyncAdapter implements RemoteSyncAdapter {
       ...(manifest.sightingIds ?? []).map((id) => cleanupPath(manifest.campaignId, "sightings", id)),
       ...(manifest.guessIds ?? []).map((id) => cleanupPath(manifest.campaignId, "guesses", id)),
       ...(manifest.proposalIds ?? []).map((id) => cleanupPath(manifest.campaignId, "proposals", id)),
+      ...(manifest.itemProposalIds ?? []).map((id) => cleanupPath(manifest.campaignId, "itemProposals", id)),
+      ...(manifest.campaignItemIds ?? []).map((id) => cleanupPath(manifest.campaignId, "items", id)),
       ...(manifest.creatureIds ?? []).map((id) => cleanupPath(manifest.campaignId, "creatures", id)),
     ];
 
@@ -804,6 +817,8 @@ export class FirebaseFirestoreSyncAdapter implements RemoteSyncAdapter {
     const shared = [
       ["characters", "character", base("characters")],
       ["sessions", "session", base("sessions")],
+      // Itens aprovados da campanha: todo participante ativo os lê para montar o catálogo.
+      ["items", "campaign-item", base("items")],
     ] as const;
     return master
       ? [
@@ -814,6 +829,7 @@ export class FirebaseFirestoreSyncAdapter implements RemoteSyncAdapter {
           ["sightings", "sighting", base("sightings")],
           ["guesses", "guess", base("guesses")],
           ["proposals", "proposal", base("proposals")],
+          ["itemProposals", "item-proposal", base("itemProposals")],
         ]
       : [
           ...shared,
@@ -823,6 +839,7 @@ export class FirebaseFirestoreSyncAdapter implements RemoteSyncAdapter {
           ["sightings", "sighting", own("sightings", "accountId")],
           ["guesses", "guess", own("guesses", "accountId")],
           ["proposals", "proposal", own("proposals", "proposedBy")],
+          ["itemProposals", "item-proposal", own("itemProposals", "proposedBy")],
         ];
   }
 
@@ -910,7 +927,7 @@ export class FirebaseFirestoreSyncAdapter implements RemoteSyncAdapter {
         // so a legacy document/rules mismatch is diagnosable from browser logs.
         console.warn(`[sync] Coleções da campanha recusadas pelo Firebase: ${warning}`, { recusadas: [...skipped] });
       }
-      const ALL_TYPES = ["campaign", "character", "session", "journal", "map", "sighting", "guess", "proposal", "creature"] as const;
+      const ALL_TYPES = ["campaign", "character", "session", "journal", "map", "sighting", "guess", "proposal", "item-proposal", "campaign-item", "creature"] as const;
       return ok({
         visibleCampaigns: [...activeCampaigns].map((campaignId) => ({
           campaignId,

@@ -69,7 +69,7 @@ Sem divergências.
 | heavy-crossbow | crossbow-heavy | Peso (kg) | 4.5 | 9 | exceção: peso impresso no livro pt-BR: 4.5 kg |
 | viol | viol | Peso (kg) | 3 | 0.5 | exceção: peso impresso no livro pt-BR: 3 kg |
 | manacles | manacles | Peso (kg) | 2 | 3 | exceção: peso impresso no livro pt-BR: 2 kg |
-| pouch | pouch | Preço (po) | 0.5 | 0.5 (livro: 5) | exceção: Livro pt-BR imprime 5 po; o original e a SRD trazem 5 pp (0,5 po), valor mantido. |
+| pouch | pouch | Preço (po) | 5 | 0.5 | exceção: preço impresso no livro pt-BR: 5 po |
 | whistle | signal-whistle | Preço (po) | 25 | 0.05 | exceção: preço impresso no livro pt-BR: 25 po |
 | whistle | signal-whistle | Peso (kg) | 0.5 | 0 | exceção: peso impresso no livro pt-BR: 0.5 kg |
 | caltrops | caltrops | Preço (po) | 1 | 0.05 | exceção: preço impresso no livro pt-BR: 1 po |

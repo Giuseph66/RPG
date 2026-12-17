@@ -5,6 +5,7 @@ import { appError, err, ok, type AppError, type Result } from "@domain/contracts
 import { runTransaction, requestToPromise } from "./transaction";
 import { STORE_NAMES } from "./schema";
 import { isCreatureGuess, isCreatureProposal, isCreatureRecord, isCreatureSighting } from "@domain/campaign/creatures";
+import { isCampaignItem, isItemProposal } from "@domain/campaign/items";
 
 type RecordMap = Record<string, unknown>;
 
@@ -29,6 +30,8 @@ function validPayload(type: RemoteSyncPullRecord["aggregateType"], payload: unkn
   if (type === "sighting") return isCreatureSighting(item);
   if (type === "guess") return isCreatureGuess(item);
   if (type === "proposal") return isCreatureProposal(item);
+  if (type === "item-proposal") return isItemProposal(item);
+  if (type === "campaign-item") return isCampaignItem(item);
   if (type === "session") return typeof item.campaignId === "string" && Number.isInteger(item.schemaVersion) && typeof item.revision === "number" && Number.isInteger(item.revision) && item.revision >= 0 && typeof item.title === "string" && typeof item.notes === "string" && typeof item.summary === "string" && Array.isArray(item.attendance);
   return false;
 }
@@ -56,6 +59,8 @@ function storeName(type: RemoteSyncPullRecord["aggregateType"]): string | undefi
     case "sighting": return STORE_NAMES.sightings;
     case "guess": return STORE_NAMES.guesses;
     case "proposal": return STORE_NAMES.proposals;
+    case "item-proposal": return STORE_NAMES.itemProposals;
+    case "campaign-item": return STORE_NAMES.campaignItems;
     // Asset metadata alone cannot hydrate an Asset: bytes belong to Storage.
     default: return undefined;
   }
@@ -148,7 +153,7 @@ export class IndexedDbRemoteHydrationRepository implements RemoteHydrationPort {
       const pulledIds = new Set(input.pull.records.map((entry) => `${entry.aggregateType}|${entry.aggregateId}`));
       for (const visible of input.pull.visibleCampaigns ?? []) {
         if (visible.role !== "player" || !allowedCampaigns.has(visible.campaignId)) continue;
-        for (const [type, store] of [["map", STORE_NAMES.maps], ["journal", STORE_NAMES.journalEntries], ["sighting", STORE_NAMES.sightings], ["guess", STORE_NAMES.guesses], ["proposal", STORE_NAMES.proposals], ["creature", STORE_NAMES.creatures]] as const) {
+        for (const [type, store] of [["map", STORE_NAMES.maps], ["journal", STORE_NAMES.journalEntries], ["sighting", STORE_NAMES.sightings], ["guess", STORE_NAMES.guesses], ["proposal", STORE_NAMES.proposals], ["item-proposal", STORE_NAMES.itemProposals], ["campaign-item", STORE_NAMES.campaignItems], ["creature", STORE_NAMES.creatures]] as const) {
           if (visible.types && !visible.types.includes(type)) continue;
           const local = await requestToPromise(tx.objectStore(store).index("campaignId").getAll(visible.campaignId)) as unknown[];
           for (const raw of local) {

@@ -661,6 +661,93 @@ service cloud.firestore {
           hasCampaignRecordIdentity(resource.data, campaignId, proposalId);
       }
 
+      // Itens avulsos: o jogador sugere (privado do autor e pendente) e só o mestre revisa. Aprovar
+      // cria um item da campanha (`items`), que todo participante ativo lê para montar o catálogo.
+      match /itemProposals/{proposalId} {
+        function validItemDraft(draft) {
+          return draft is map && draft.name is string && draft.name.size() >= 2 && draft.name.size() <= 80 &&
+            draft.category in ['weapon', 'armor', 'tool', 'adventuring-gear', 'consumable', 'mount', 'vehicle', 'trade-good', 'container', 'focus'] &&
+            draft.description is string && draft.description.size() <= 1000 &&
+            draft.weightGrams is int && draft.weightGrams >= 0 && draft.weightGrams <= 1000000 &&
+            draft.valueCp is int && draft.valueCp >= 0 && draft.valueCp <= 100000000 &&
+            draft.stackable is bool && draft.properties is list && draft.properties.size() <= 10 &&
+            draft.bonuses is list && draft.bonuses.size() <= 8;
+        }
+        function validItemProposalBase(data) {
+          return hasCampaignRecordIdentity(data, campaignId, proposalId) &&
+            data.id.matches('^item-proposal__.+$') && data.schemaVersion == 1 &&
+            data.proposedBy is string && data.proposedBy.size() > 0 &&
+            data.status in ['pending', 'approved', 'rejected'] &&
+            data.note is string && data.note.size() <= 500 && validItemDraft(data.draft) &&
+            data.createdAt is timestamp && data.updatedAt is timestamp && data.operationId is string;
+        }
+        function validPendingItemProposal(data) {
+          return validItemProposalBase(data) && data.revision in [0, 1] && data.status == 'pending' &&
+            data.keys().hasOnly(['id', 'campaignId', 'schemaVersion', 'revision', 'proposedBy', 'status', 'draft', 'note', 'createdAt', 'updatedAt', 'ownerUid', 'operationId']);
+        }
+        function validItemProposalReview(before, after) {
+          return validItemProposalBase(after) && before.status == 'pending' &&
+            after.status in ['approved', 'rejected'] && revisionIncrements(before, after) &&
+            after.id == before.id && after.campaignId == before.campaignId &&
+            after.ownerUid == before.ownerUid && after.proposedBy == before.proposedBy &&
+            after.createdAt == before.createdAt && after.draft == before.draft && after.note == before.note &&
+            after.reviewedBy == request.auth.uid && after.reviewedAt is string && after.reviewedAt.size() >= 10 &&
+            (!('reviewNote' in after) || (after.reviewNote is string && after.reviewNote.size() <= 500)) &&
+            after.diff(before).affectedKeys().hasOnly(['status', 'reviewedDraft', 'reviewNote', 'reviewedBy', 'reviewedAt', 'itemId', 'updatedAt', 'revision', 'operationId']) &&
+            (after.status == 'approved'
+              ? after.itemId is string && after.itemId.matches('^custom[.].+$') &&
+                (!('reviewedDraft' in after) || validItemDraft(after.reviewedDraft))
+              : !('itemId' in after) && !('reviewedDraft' in after));
+        }
+
+        allow get: if campaignOwner(campaignId) ||
+          (activeMember(campaignId, request.auth.uid) &&
+            (resource == null || (validItemProposalBase(resource.data) &&
+              resource.data.proposedBy == request.auth.uid && resource.data.ownerUid == request.auth.uid)));
+        // A consulta do jogador precisa filtrar proposedBy == auth.uid; o adapter faz isso.
+        allow list: if campaignOwner(campaignId) ||
+          (activeMember(campaignId, request.auth.uid) && resource.data.proposedBy == request.auth.uid);
+        allow create: if activeMember(campaignId, request.auth.uid) && !campaignOwner(campaignId) &&
+          validPendingItemProposal(request.resource.data) &&
+          request.resource.data.proposedBy == request.auth.uid && request.resource.data.ownerUid == request.auth.uid;
+        allow update: if campaignOwner(campaignId) &&
+          validItemProposalReview(resource.data, request.resource.data);
+        allow delete: if campaignOwner(campaignId) &&
+          hasCampaignRecordIdentity(resource.data, campaignId, proposalId);
+      }
+
+      match /items/{itemId} {
+        function validCampaignItem(data) {
+          return hasCampaignRecordIdentity(data, campaignId, itemId) &&
+            data.id.matches('^custom[.]item-.+$') && data.schemaVersion == 1 &&
+            data.createdBy is string && data.createdBy.size() > 0 &&
+            data.rulesetId is string && data.rulesetId.size() > 0 &&
+            (!('proposalId' in data) || data.proposalId is string) &&
+            validItemDraft(data.draft) &&
+            data.createdAt is timestamp && data.updatedAt is timestamp && data.operationId is string &&
+            data.keys().hasOnly(['id', 'campaignId', 'schemaVersion', 'revision', 'createdBy', 'rulesetId', 'proposalId', 'draft', 'createdAt', 'updatedAt', 'ownerUid', 'operationId']);
+        }
+        function validItemDraft(draft) {
+          return draft is map && draft.name is string && draft.name.size() >= 2 && draft.name.size() <= 80 &&
+            draft.category in ['weapon', 'armor', 'tool', 'adventuring-gear', 'consumable', 'mount', 'vehicle', 'trade-good', 'container', 'focus'] &&
+            draft.description is string && draft.description.size() <= 1000 &&
+            draft.weightGrams is int && draft.weightGrams >= 0 && draft.weightGrams <= 1000000 &&
+            draft.valueCp is int && draft.valueCp >= 0 && draft.valueCp <= 100000000 &&
+            draft.stackable is bool && draft.properties is list && draft.properties.size() <= 10 &&
+            draft.bonuses is list && draft.bonuses.size() <= 8;
+        }
+
+        allow get: if campaignMember(campaignId) && (resource == null || hasCampaignRecordIdentity(resource.data, campaignId, itemId));
+        allow list: if campaignMember(campaignId);
+        allow create: if campaignOwner(campaignId) && validCampaignItem(request.resource.data) &&
+          request.resource.data.revision in [0, 1];
+        allow update: if campaignOwner(campaignId) && validCampaignItem(request.resource.data) &&
+          hasCampaignRecordIdentity(resource.data, campaignId, itemId) &&
+          protectedFieldsUnchanged(resource.data, request.resource.data) && revisionAdvances(resource.data, request.resource.data) &&
+          request.resource.data.createdBy == resource.data.createdBy;
+        allow delete: if campaignOwner(campaignId) && hasCampaignRecordIdentity(resource.data, campaignId, itemId);
+      }
+
       // O que o mestre revelou de uma criatura para uma conta. O jogador só lê o próprio.
       match /sightings/{sightingId} {
         function sightingShape(data) {

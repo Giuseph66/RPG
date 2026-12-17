@@ -98,7 +98,16 @@ describe("Inventory", () => {
     await unmount();
     const single = await mount(<Inventory items={[item("sword", 1)]} currency={currency} onIntent={onIntent} />);
     const minus = single.container.querySelector('button[aria-label="Diminuir quantidade de Espada longa (remove o item)"]') as HTMLElement;
+    const callsBefore = onIntent.mock.calls.length;
     await fireEvent(minus, new MouseEvent("click", { bubbles: true }));
+    // Remover pede confirmação: um clique sem querer não apaga nada.
+    expect(onIntent).toHaveBeenCalledTimes(callsBefore);
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Remover item");
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Espada longa");
+    await fireEvent(Array.from(document.querySelectorAll('[role="dialog"] button')).find((button) => button.textContent === "Cancelar")!, new MouseEvent("click", { bubbles: true }));
+    expect(onIntent).toHaveBeenCalledTimes(callsBefore);
+    await fireEvent(minus, new MouseEvent("click", { bubbles: true }));
+    await fireEvent(Array.from(document.querySelectorAll('[role="dialog"] button')).find((button) => button.textContent === "Remover item")!, new MouseEvent("click", { bubbles: true }));
     expect(onIntent).toHaveBeenLastCalledWith({ kind: "remove", itemId: "sword", equipped: false });
     await single.unmount();
   });
@@ -119,6 +128,9 @@ describe("Inventory", () => {
     expect(container.textContent).toContain("Equipado");
     const remove = Array.from(container.querySelectorAll("button")).find((button) => button.textContent?.includes("Remover")) as HTMLButtonElement;
     await fireEvent(remove, new MouseEvent("click", { bubbles: true }));
+    expect(onIntent).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("efeitos deixam de valer na ficha");
+    await fireEvent(Array.from(document.querySelectorAll('[role="dialog"] button')).find((button) => button.textContent === "Remover item")!, new MouseEvent("click", { bubbles: true }));
     expect(container.textContent).toContain("fará seus efeitos deixarem de contribuir");
     expect(onIntent).toHaveBeenCalledWith({ kind: "remove", itemId: "sword", equipped: true });
     await unmount();
@@ -190,6 +202,65 @@ describe("Inventory", () => {
     expect(container.textContent).toContain("Sobrecarga: deslocamento −3 m.");
     await rerender(<Inventory items={[item("sword", 1)]} currency={currency} carrying={{ totalGrams: 80000, capacityGrams: 105000, encumberedGrams: 35000, heavilyEncumberedGrams: 70000, strengthScore: 14 }} />);
     expect(container.textContent).toContain("Sobrecarga pesada");
+    await unmount();
+  });
+
+  it("oferece cadastrar item avulso quando a busca não acha nada e leva o termo para o modal", async () => {
+    const onIntent = vi.fn();
+    const onSubmit = vi.fn(async () => ({ ok: true as const, value: undefined }));
+    const catalog = [{ equipmentRef: { rulesetId: "phb" as never, entityId: "holy-symbol" as never }, name: "Símbolo sagrado", category: "focus" }];
+    const customItems = { mode: "propose" as const, onSubmit, proposals: [{ id: "p1", name: "Amuleto do Corvo", status: "pending" as const }] };
+    const { container, unmount } = await mount(<Inventory items={[]} currency={currency} onIntent={onIntent} catalog={catalog} customItems={customItems} />);
+    [...container.querySelectorAll("button")].find((candidate) => candidate.textContent === "Adicionar item")!.click();
+    await Promise.resolve();
+    const search = document.querySelector('[role="dialog"] input[type="search"]') as HTMLInputElement;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(search, "amuleto");
+    await fireEvent(search, new Event("input", { bubbles: true }));
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain("Esse item não existe no catálogo");
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain("Minhas sugestões (1)");
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain("Aguardando o mestre");
+    const register = [...document.querySelectorAll('[role="dialog"] button')].find((candidate) => candidate.textContent === "Cadastrar item avulso") as HTMLButtonElement;
+    await fireEvent(register, new MouseEvent("click", { bubbles: true }));
+    await Promise.resolve();
+    const dialogs = [...document.querySelectorAll('[role="dialog"]')];
+    const form = dialogs[dialogs.length - 1] as HTMLElement;
+    expect(form.textContent).toContain("apenas uma sugestão");
+    expect((form.querySelector('input[maxlength="80"]') as HTMLInputElement).value).toBe("amuleto");
+    await unmount();
+  });
+
+  it("lista as sugestões aguardando o mestre à parte: sem quantidade, peso, equipar e fora do total", async () => {
+    const pendingItems = [{ id: "item-proposal__1", name: "Amuleto do Corvo", category: "adventuring-gear", summary: "+1 na CA", description: "Osso entalhado." }];
+    const { container, unmount } = await mount(<Inventory items={[item("rope", 2)]} currency={currency} onIntent={vi.fn()} pendingItems={pendingItems} />);
+    const section = container.querySelector('[aria-labelledby="inventory-pending-title"]') as HTMLElement;
+    expect(section.textContent).toContain("Aguardando o mestre");
+    expect(section.textContent).toContain("Amuleto do Corvo");
+    expect(section.textContent).toContain("+1 na CA");
+    expect(section.textContent).toContain("Ainda não contam no peso");
+    expect(section.querySelectorAll("button, input")).toHaveLength(0);
+    // Não entra na contagem do cabeçalho nem na tabela de itens.
+    expect(container.querySelector(".heroStats, [class*=heroStats]")?.textContent).toContain("1 item");
+    expect(container.querySelector("table")?.textContent).not.toContain("Amuleto do Corvo");
+    await unmount();
+  });
+
+  it("mostra a lista de sugestões mesmo com o inventário vazio, e some quando não há nenhuma", async () => {
+    const pendingItems = [{ id: "p", name: "Anel de Prata" }];
+    const first = await mount(<Inventory items={[]} currency={currency} onIntent={vi.fn()} pendingItems={pendingItems} />);
+    expect(first.container.textContent).toContain("Anel de Prata");
+    await first.unmount();
+    const second = await mount(<Inventory items={[]} currency={currency} onIntent={vi.fn()} />);
+    expect(second.container.querySelector('[aria-labelledby="inventory-pending-title"]')).toBeNull();
+    await second.unmount();
+  });
+
+  it("deixa equipar item com bônus e mostra o resumo do que ele concede", async () => {
+    const onIntent = vi.fn();
+    const view = { ...item("rope", 1), name: "Amuleto do Corvo", category: "adventuring-gear", canEquip: true, bonusSummary: "Equipamento de aventura · +1 na CA" };
+    const { container, unmount } = await mount(<Inventory items={[view]} currency={currency} onIntent={onIntent} />);
+    expect(container.textContent).toContain("+1 na CA");
+    const equip = [...container.querySelectorAll("button")].find((candidate) => candidate.textContent?.includes("Equipar"));
+    expect(equip).toBeTruthy();
     await unmount();
   });
 
