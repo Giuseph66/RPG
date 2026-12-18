@@ -358,7 +358,7 @@ export function collectRules(
       const ability = refId(proficiency).replace(/^saving-throw[.-]/, "");
       if (isAbility(ability) && (refId(proficiency).includes("saving") || refId(proficiency).includes("save"))) savingThrows.add(ability);
     }
-    for (const ability of classDefinition.savingThrowProficiencies) savingThrows.add(ability);
+    if (index === 0) for (const ability of classDefinition.savingThrowProficiencies) savingThrows.add(ability);
   }
 
   const featuresResult = collectClassFeatures(character, pack);
