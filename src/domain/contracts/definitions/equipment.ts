@@ -90,6 +90,10 @@ export interface EquipmentDefinition extends DefinitionBase {
   readonly category: EquipmentCategory;
   readonly weightGrams: Grams;
   readonly valueCp: CopperPieces;
+  /** False means the source supplied no weight; omitted remains known for backward compatibility. */
+  readonly weightKnown?: boolean;
+  /** False means the source supplied no price; omitted remains known for backward compatibility. */
+  readonly valueKnown?: boolean;
   readonly stackable: boolean;
   readonly properties: readonly EquipmentProperty[];
   readonly armor?: ArmorDefinition;

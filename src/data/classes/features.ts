@@ -8,7 +8,7 @@ import { OPTION_GROUPS, optionFeatureId } from "@data/evolution/options";
 import { SUBCLASS_FEATURE_CHOICES } from "@data/evolution/choices";
 import { type Prerequisite } from "@domain/contracts/primitives";
 import { xanatharFeatures, xanatharResources } from "@data/classes/xanathar";
-import { xanatharInvocationFeatures } from "@data/invocations";
+import { xanatharInvocationFeatures, xanatharInvocationResources } from "@data/invocations";
 
 const classFeatureNames = classes.flatMap((entry) => entry.progression.flatMap((level) => level.featureRefs.map((item) => item.entityId)));
 const subclassIds = classes.flatMap((entry) => entry.subclassIds);
@@ -163,6 +163,6 @@ export const resources: readonly ResourceDefinition[] = [...RESOURCE_SPECS.map((
   spendRules: [{ kind: "per-use", amount: 1 }],
   recoveryTriggers,
   recoveryAmountRule: { kind: "full" },
-})), ...xanatharResources];
+})), ...xanatharResources, ...xanatharInvocationResources];
 
 export const classResources = resources;

@@ -46,3 +46,9 @@ SUP — risco de fidelidade ao complemento: revisão de Tasha p.51–56 detectou
 - A mescla é por campo inteiro: se mestre e jogador mudam o PV (ou o inventário) no mesmo instante, vale a última gravação, não a soma das duas.
 - Forma Selvagem iniciada ou encerrada de um lado enquanto o outro altera a transformação continua como conflito visível.
 - Conflitos gravados por versões antigas não têm `changedFields`; recebem baixa quando uma gravação posterior da mesma ficha já foi confirmada.
+
+# Riscos — sessões (20/12/2026)
+
+- Privacidade das anotações do mestre: a tela dos jogadores só mostra o resumo, mas `sessions/{id}` é legível por todos os membros da campanha (as regras do Firestore não restringem por campo). Um jogador que consulte o banco por fora lê `notes` e os combates (só ids). Segredo de verdade exige mover as anotações para uma coleção só do mestre, como já é o Diário.
+- Combates antigos guardam só ids de participantes (sem nomes); criatura apagada do Elenco aparece como "Criatura removida" para o mestre.
+

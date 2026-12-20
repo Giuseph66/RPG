@@ -159,19 +159,70 @@ function applyAutomaticSpells(character: Character, pack: RulePack, active: read
   }
   const shadowFeature = "way-of-shadow-feature-level-3";
   const shadowActive = character.classes.some((entry) => String(entry.classId) === "monk" && String(entry.subclassId) === "way-of-shadow" && entry.level >= 3);
-  const shadowRef = ref("ilusao-menor");
+  const shadowSpells = ["ilusao-menor", "escuridao", "visao-no-escuro", "passos-sem-pegadas", "silencio"]
+    .map((spellId) => ref(spellId)).filter((spellRef) => pack.spells.has(spellRef.entityId));
   let shadowIndex = next.sources.findIndex((entry) => String(entry.grantingRef.entityId) === shadowFeature);
   if (shadowActive && shadowIndex < 0) {
-    next.sources.push({ id: newId("feature-casting-source"), grantingRef: { rulesetId: pack.manifest.id, entityId: asEntityId(shadowFeature) }, sourceKind: "feature", ability: "wis", knownSpellRefs: [], preparedSpellRefs: [], spellbookRefs: [], resourcePoolIds: [], spellListClassId: asEntityId("wizard") });
+    next.sources.push({ id: newId("feature-casting-source"), grantingRef: { rulesetId: pack.manifest.id, entityId: asEntityId(shadowFeature) }, sourceKind: "feature", ability: "wis", knownSpellRefs: [], preparedSpellRefs: [], spellbookRefs: [], resourcePoolIds: [], requiresFeatureResource: true });
     shadowIndex = next.sources.length - 1;
   }
   if (shadowIndex >= 0) {
     const source = next.sources[shadowIndex];
-    if (shadowActive) next.sources[shadowIndex] = { ...source, knownSpellRefs: withRef(source.knownSpellRefs, shadowRef) };
+    if (shadowActive) {
+      const kiPool = next.resources.find((resource) => String(resource.definitionRef.entityId) === "monk.ki" && resource.definitionRef.rulesetId === pack.manifest.id)?.id;
+      next.sources[shadowIndex] = {
+        ...source,
+        knownSpellRefs: shadowSpells,
+        featureSpellResources: shadowSpells.filter((spellRef) => String(spellRef.entityId) !== "ilusao-menor" && kiPool)
+          .map((spellRef) => ({ spellRef, resourceId: kiPool as Uuid, amount: 2 })),
+        featureSpellOverrides: shadowSpells.filter((spellRef) => String(spellRef.entityId) !== "ilusao-menor")
+          .map((spellRef) => ({ spellRef, ignoreMaterialComponents: true })),
+      };
+    }
     else {
       next.sources.splice(shadowIndex, 1);
       next.prepared = next.prepared.filter((entry) => entry.castingSourceId !== source.id);
       next.spellbook = next.spellbook.filter((entry) => entry.castingSourceId !== source.id);
+    }
+  }
+  const elementalFeature = "way-of-the-four-elements-feature-level-3";
+  const elementalActive = character.classes.some((entry) => String(entry.classId) === "monk" && String(entry.subclassId) === "way-of-the-four-elements" && entry.level >= 3);
+  const elementalSpells: Readonly<Record<string, string>> = {
+    "rush-of-the-gale-spirits": "lufada-de-vento",
+    "fist-of-four-thunders": "onda-trovejante",
+    "gong-of-the-summit": "despedacar",
+    "clench-of-the-north-wind": "imobilizar-pessoa",
+    "ride-the-wind": "voo",
+    "flames-of-the-phoenix": "fireball",
+    "mist-stance": "forma-gasosa",
+    "eternal-mountain-defense": "pele-de-pedra",
+    "wave-of-rolling-earth": "muralha-de-pedra",
+    "river-of-hungry-flame": "muralha-de-fogo",
+    "breath-of-winter": "cone-de-frio",
+  };
+  let elementalIndex = next.sources.findIndex((entry) => String(entry.grantingRef.entityId) === elementalFeature);
+  if (elementalActive && elementalIndex < 0) {
+    next.sources.push({ id: newId("feature-casting-source"), grantingRef: { rulesetId: pack.manifest.id, entityId: asEntityId(elementalFeature) }, sourceKind: "feature", ability: "wis", knownSpellRefs: [], preparedSpellRefs: [], spellbookRefs: [], resourcePoolIds: [], requiresFeatureResource: true });
+    elementalIndex = next.sources.length - 1;
+  }
+  if (elementalIndex >= 0) {
+    if (!elementalActive) {
+      const [source] = next.sources.splice(elementalIndex, 1);
+      next.prepared = next.prepared.filter((entry) => entry.castingSourceId !== source.id);
+      next.spellbook = next.spellbook.filter((entry) => entry.castingSourceId !== source.id);
+    } else {
+      const monkLevel = Math.max(0, ...character.classes.filter((entry) => String(entry.classId) === "monk").map((entry) => entry.level));
+      const choices = [...character.choices, ...selections];
+      const selected = new Set(choices.filter((entry) => /^way-of-the-four-elements\.disciplines\.(3|6|11|17)$/.test(entry.choiceId)).flatMap((entry) => entry.selectedIds.map((option) => String(option.entityId))));
+      const learnedSpells = [...selected].flatMap((optionId) => {
+        const match = /^elemental-discipline\.(.+)$/.exec(optionId);
+        const spellId = match ? elementalSpells[match[1]] : undefined;
+        return spellId && pack.spells.has(asEntityId(spellId)) ? [ref(spellId)] : [];
+      });
+      const kiPool = next.resources.find((resource) => String(resource.definitionRef.entityId) === "monk.ki" && resource.definitionRef.rulesetId === pack.manifest.id)?.id;
+      const resources = learnedSpells.flatMap((spellRef) => kiPool ? [{ spellRef, resourceId: kiPool, amount: (pack.spells.get(spellRef.entityId)?.level ?? 0) + 1, amountPerSlotLevel: 1 }] : []);
+      const source = next.sources[elementalIndex];
+      next.sources[elementalIndex] = { ...source, knownSpellRefs: learnedSpells, requiresFeatureResource: true, featureSpellResources: resources, featureSpellOverrides: learnedSpells.map((spellRef) => ({ spellRef, ignoreMaterialComponents: true })) };
     }
   }
 }

@@ -50,3 +50,30 @@
 @keyframes notice-in { from { opacity: 0; transform: translateY(-1rem) scale(.94); } }
 @keyframes gold-sweep { to { background-position: -60% 0; } }
 @media (prefers-reduced-motion: reduce) { .toast::after { display: none; } .toast { animation: none; transition: none; } }
+
+/* Ajustes de alerta: lista curta ancorada ao ícone, sem fundo escurecido nem cobrir a tela. */
+.screenTitle { display: flex; align-items: center; gap: var(--spacing-sm); width: 100%; }
+.screenTitle h1 { flex: 1; min-width: 0; }
+/* Só a seta, alinhada ao título: o alvo de toque fica grande e a seta, rente à margem. */
+.backButton { flex: 0 0 auto; margin-left: calc(var(--spacing-md) * -1); color: var(--color-secondary); }
+.backButton:hover { color: var(--color-text); }
+.alertSettings { position: relative; flex: 0 0 auto; }
+.alertPanel { position: absolute; top: calc(100% + var(--spacing-xs)); right: 0; z-index: var(--z-overlay-popover); display: grid; gap: var(--spacing-md); box-sizing: border-box; width: min(20rem, calc(100vw - 2 * var(--spacing-lg))); padding: var(--spacing-md); background: var(--color-surface-warm); border: 1px solid color-mix(in srgb, var(--color-secondary) 45%, var(--color-border-soft)); border-radius: var(--radius-surface); box-shadow: var(--shadow-overlay); }
+.alertPanel > * { min-width: 0; }
+.switchRow { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-md); }
+.switchRow > span { display: grid; gap: .15rem; min-width: 0; }
+.switchRow strong { font-size: .95rem; }
+.switchRow small { color: var(--color-text-muted); font-size: .8rem; line-height: 1.35; }
+.switch { position: relative; flex: 0 0 auto; width: 3.1rem; height: 1.9rem; padding: 0; background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: var(--radius-pill); cursor: pointer; transition: background-color var(--motion-feedback) var(--motion-easing); }
+.switch span { position: absolute; top: .2rem; left: .2rem; width: 1.3rem; height: 1.3rem; background: var(--color-text-muted); border-radius: 50%; transition: transform var(--motion-feedback) var(--motion-easing), background-color var(--motion-feedback) var(--motion-easing); }
+.switch[aria-checked="true"] { background: color-mix(in srgb, var(--color-xp) 35%, var(--color-surface)); border-color: var(--color-xp); }
+.switch[aria-checked="true"] span { background: var(--color-xp); transform: translateX(1.2rem); }
+.switch:disabled { cursor: not-allowed; opacity: .5; }
+.switch:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.testAlert { display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: var(--size-touch-target); color: var(--color-secondary); background: color-mix(in srgb, var(--color-secondary) 8%, transparent); border: 1px solid color-mix(in srgb, var(--color-secondary) 40%, transparent); border-radius: var(--radius-control); font: 700 .9rem var(--typography-body-font-family); cursor: pointer; }
+.testAlert:hover { color: var(--color-text); }
+.testAlert:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.alertNote { margin: 0; color: var(--color-text-muted); font-size: .76rem; line-height: 1.4; }
+.testLater { min-height: 2.5rem; padding: 0; color: var(--color-text-muted); background: none; border: 0; font: 600 .82rem var(--typography-body-font-family); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.testLater:hover { color: var(--color-text); }
+.testLater:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }

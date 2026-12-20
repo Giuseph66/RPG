@@ -113,7 +113,7 @@ export function SessionCard({ item, open, onToggle, service, accountId, characte
           <Input label="Nome da sessão" value={edit.title} maxLength={120} placeholder="Ex.: A ponte do troll"
             onChange={(event) => edit.setTitle(event.currentTarget.value)} onBlur={edit.leaveField} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
         </div>
-        {textArea("notes", "Anotações do mestre", "Só você vê estas anotações. Não aparecem na tela dos jogadores.", 6, "O que aconteceu, segredos, o que ficou pendente…")}
+        {textArea("notes", "Anotações do mestre", "Estas anotações não aparecem na tela dos jogadores.", 6, "O que aconteceu, segredos, o que ficou pendente…")}
         {textArea("summary", "Resumo para os jogadores", "É só isto que os jogadores leem desta sessão. Escreva depois da noite de jogo.", 3, "Ex.: O grupo atravessou a ponte e encontrou o troll…")}
       </> : summary
         ? <div className={styles.readSummary}><h3>Resumo da sessão</h3><p>{summary}</p></div>

@@ -1,2 +1,2 @@
 export * from "./settings-repository";
-export { readRevealLedger, revealLedgerKey, writeRevealLedger } from "./reveal-ledger-storage";
+export { activityLedgerKey, readActivityLedger, readRevealLedger, revealLedgerKey, writeActivityLedger, writeRevealLedger } from "./reveal-ledger-storage";

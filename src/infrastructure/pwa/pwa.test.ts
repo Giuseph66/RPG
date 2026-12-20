@@ -101,6 +101,34 @@ describe("PWA infrastructure", () => {
     expect(cache.put).toHaveBeenCalledTimes(1);
   });
 
+  it("toque na notificação do sistema avisa a janela aberta e a traz para a frente, ou abre uma nova", async () => {
+    const source = readFileSync(resolve(process.cwd(), "public/pwa-worker.js"), "utf8");
+    const listeners = new Map<string, (event: any) => void>();
+    const windowClient = { url: "https://rpg.local/journey", postMessage: vi.fn(), focus: vi.fn(async () => undefined) };
+    const foreign = { url: "https://outro.site/", postMessage: vi.fn(), focus: vi.fn() };
+    let windows: unknown[] = [foreign, windowClient];
+    const clients = { matchAll: vi.fn(async () => windows), openWindow: vi.fn(async () => undefined), claim: vi.fn() };
+    const workerSelf = { location: { origin: "https://rpg.local" }, clients, addEventListener: (type: string, listener: (event: any) => void) => listeners.set(type, listener) };
+    new Function("self", "caches", "fetch", source)(workerSelf, {}, vi.fn());
+    const click = async (data: unknown) => {
+      let pending: Promise<unknown> | undefined;
+      const notification = { close: vi.fn(), data };
+      listeners.get("notificationclick")!({ notification, waitUntil: (value: Promise<unknown>) => { pending = value; } });
+      await pending;
+      expect(notification.close).toHaveBeenCalledOnce();
+    };
+    await click({ url: "/journey/notices", creatureId: "c1", at: "2026-12-20T14:32:05.000Z" });
+    expect(windowClient.postMessage).toHaveBeenCalledWith({ type: "rpg-notification-click", url: "/journey/notices", creatureId: "c1", at: "2026-12-20T14:32:05.000Z" });
+    expect(windowClient.focus).toHaveBeenCalledOnce();
+    expect(foreign.postMessage).not.toHaveBeenCalled();
+    windows = [];
+    // Destino de fora do app nunca é aberto.
+    await click({ url: "https://golpe.example/" });
+    expect(clients.openWindow).toHaveBeenLastCalledWith("/journey/notices");
+    await click({ url: "/journey/npcs" });
+    expect(clients.openWindow).toHaveBeenLastCalledWith("/journey/npcs");
+  });
+
   it("busca o corpus pela rede antes do cache e usa o snapshot local somente offline", async () => {
     const source = readFileSync(resolve(process.cwd(), "public/pwa-worker.js"), "utf8");
     const listeners = new Map<string, (event: any) => void>();

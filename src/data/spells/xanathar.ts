@@ -1,13 +1,14 @@
 import { asEntityId, asRulesetId } from "@domain/contracts/ids";
 import { asCentimeters, asCopperPieces, type SourceRef } from "@domain/contracts/primitives";
 import type { SpellDefinition } from "@domain/contracts/definitions/spell";
+import { reviewXanatharSpell } from "./xanathar-review";
 
 const sourceId = asRulesetId("xanathar-guide-to-everything");
 const source = (page: number, pdfPage: number, section: string): SourceRef => ({ sourceId, chapter: "Capítulo 3 — Magias", printedPage: page, pdfPage, section });
 const classes = (names: readonly string[]) => names.map((name) => asEntityId(name));
 
-/** Catálogo privado Xanathar; metadados OCR preservados, sem transcrição das descrições. Efeitos aguardam revisão semântica. */
-export const xanatharSpells: readonly SpellDefinition[] = [
+/** Entradas OCR originais (identidade, fonte, nível, escola, ritual, concentração, classes). Revisadas por `xanatharSpells`. */
+export const rawXanatharSpells: readonly SpellDefinition[] = [
   {
     id: asEntityId("magia-abraco-terrestre-de-maximilian"), name: "Abraço terrestre de Maximilian", tags: ["xanathar"],
     sourceRefs: [source(150, 149, "Abraço terrestre de Maximilian")], level: 2, school: "transmutation",
@@ -864,5 +865,8 @@ export const xanatharSpells: readonly SpellDefinition[] = [
     automationStatus: "assisted", pendingDecisionIds: [],
   },
 ];
+
+/** Catálogo privado Xanathar revisado: metadados corrigidos e mecânica tipada; descrições do livro não são transcritas. */
+export const xanatharSpells: readonly SpellDefinition[] = rawXanatharSpells.map(reviewXanatharSpell);
 
 export const XANATHAR_SPELL_IDS: readonly string[] = xanatharSpells.map((spell) => String(spell.id));

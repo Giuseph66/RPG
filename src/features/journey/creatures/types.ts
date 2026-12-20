@@ -45,8 +45,13 @@ export interface CreatureBoardProps extends CreatureSheetTools, CreatureImagePro
   readonly error?: string;
   readonly onCreate?: (content: CreatureContent) => Promise<Result<CreatureRecord, AppError>>;
   readonly onSuggestStatBlock?: StatBlockEditorProps["onSuggest"];
+  /** Criatura pedida por um aviso (palpite de jogador): abre assim que estiver na lista. */
+  readonly focusId?: string;
+  readonly onFocusHandled?: () => void;
   /** Criaturas publicadas (livros e suplementos) que o mestre pode copiar como base de um animal. */
   readonly bookCreatures?: readonly import("@domain/creatures").CreatureStatBlock[];
+  /** Catálogo ampliado (importado de outras fontes). Sem ele, o seletor mostra só as criaturas dos livros. */
+  readonly expandedCatalog?: import("@application/creatures").ExpandedCreatureCatalog;
   readonly onSave?: (creature: CreatureRecord) => Promise<Result<CreatureRecord, AppError>>;
   readonly onDelete?: (creature: CreatureRecord) => Promise<Result<void, AppError>>;
   readonly proposals?: readonly CreatureProposal[];

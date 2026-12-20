@@ -9,6 +9,7 @@ import styles from "./campaign.module.css";
 // Participantes is safe for players: the panel renders only the current
 // membership and the current account's own linkable sheet in that role.
 const PLAYER_TABS = new Set(["overview", "map", "journal", "npcs", "participants"]);
+const KNOWN_TABS = new Set([...PLAYER_TABS, "sessions", "items"]);
 
 function PlayerJourneys({ journeys = [], onOpen }: { readonly journeys?: JourneyCampaignProps["playerJourneys"]; readonly onOpen?: (accountId: string) => void }) {
   if (journeys.length === 0) return null;
@@ -22,15 +23,15 @@ function PlayerJourneys({ journeys = [], onOpen }: { readonly journeys?: Journey
   </section>;
 }
 
-export function JourneyCampaign({ campaign, quests, onRecordIntent, mapPanel, journalPanel, sessionsPanel, participantsPanel, creaturesPanel, creaturesCatalogPanel, itemsPanel, itemsPending = 0, creaturesPending = 0, role, playerJourneys, onOpenPlayerJourney, requestedTabId, onTabChange, availableCharacters: _characters, onCreateSheet: _create, onOpenSheet: _open, raceOptions: _races, classOptions: _classes, onGenerateSheet: _generate, npcs: _npcs, ...panelProps }: JourneyCampaignProps) {
+export function JourneyCampaign({ campaign, quests, onRecordIntent, mapPanel, journalPanel, sessionsPanel, participantsPanel, creaturesPanel, itemsPanel, itemsPending = 0, creaturesPending = 0, role, playerJourneys, onOpenPlayerJourney, requestedTabId, onTabChange, availableCharacters: _characters, onCreateSheet: _create, onOpenSheet: _open, raceOptions: _races, classOptions: _classes, onGenerateSheet: _generate, npcs: _npcs, ...panelProps }: JourneyCampaignProps) {
   const player = role === "player";
-  const hasCreatureCatalog = Boolean(creaturesCatalogPanel);
   // Itens e catálogo de criaturas só existem para quem recebe o painel (o mestre); jogador nunca abre por URL.
   const hasItems = Boolean(itemsPanel) && !player;
-  const allowed = (id: string) => id === "creatures" ? hasCreatureCatalog : id === "items" ? hasItems : !player || PLAYER_TABS.has(id);
+  // Só abas que existem: um link antigo (ex.: a extinta aba Criaturas) cai na Visão geral em vez de abrir nada.
+  const allowed = (id: string) => id === "items" ? hasItems : id === "sessions" ? !player : KNOWN_TABS.has(id) && (!player || PLAYER_TABS.has(id));
   const initial = requestedTabId && allowed(requestedTabId) ? requestedTabId : "overview";
   const [activeTab, setActiveTab] = useState(initial);
-  useEffect(() => setActiveTab(requestedTabId && allowed(requestedTabId) ? requestedTabId : "overview"), [requestedTabId, player, hasCreatureCatalog, hasItems]);
+  useEffect(() => setActiveTab(requestedTabId && allowed(requestedTabId) ? requestedTabId : "overview"), [requestedTabId, player, hasItems]);
   const openTab = (id: string) => { setActiveTab(id); onTabChange?.(id); };
   const records = { quests: quests ?? campaign?.quests, objectives: campaign?.objectives, onIntent: player ? undefined : onRecordIntent };
   const baseStats = { objectives: records.objectives?.length ?? 0, activeQuests: records.quests?.filter((quest) => quest.status === "active").length ?? 0 };
@@ -45,7 +46,6 @@ export function JourneyCampaign({ campaign, quests, onRecordIntent, mapPanel, jo
     { id: "map", label: "Mapa", panel: mapPanel ?? <p className={styles.muted}>O mapa da campanha ainda não está disponível.</p> },
     { id: "journal", label: player ? "Meu diário" : "Diário", panel: journalPanel ?? <p className={styles.muted}>O diário da campanha ainda não está disponível.</p> },
     { id: "npcs", label: creaturesPending > 0 ? `Elenco (${creaturesPending})` : "Elenco", panel: creaturesPanel ?? <p className={styles.muted}>Selecione uma campanha para ver o elenco.</p> },
-    ...(hasCreatureCatalog ? [{ id: "creatures", label: "Criaturas", panel: creaturesCatalogPanel }] : []),
     ...(hasItems ? [{ id: "items", label: itemsPending > 0 ? `Itens (${itemsPending})` : "Itens", panel: itemsPanel }] : []),
     ...(player ? [] : [
       { id: "sessions", label: "Sessões", panel: sessionsPanel ?? <p className={styles.muted}>Selecione uma campanha para acompanhar as sessões.</p> },

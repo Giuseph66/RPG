@@ -2,12 +2,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import type { CreatureService } from "@application/campaign/creature-service";
 import { playerView, type CreatureField, type CreaturePlayerView } from "@domain/campaign/creatures";
-import { clearNotices, dismissNotice, reconcileReveals, type RevealLedger, type RevealNotice } from "@domain/campaign/creatures/reveal-notices";
+import { clearNotices, dismissNotice, noticeKey, reconcileReveals, type RevealLedger, type RevealNotice } from "@domain/campaign/creatures/reveal-notices";
 import type { AccountId, Uuid } from "@domain/contracts/ids";
 import type { AuthSession } from "@application/ports/auth-port";
 import type { AccountSyncState } from "@features/account";
 import type { NoticeItem, RevealNoticeView } from "@features/journey/notices";
 import { readRevealLedger, revealLedgerKey, writeRevealLedger } from "@infrastructure/preferences";
+import {
+  type AlertPermission, type AlertPrefs, notificationPermission, readAlertPrefs, requestNotificationPermission, writeAlertPrefs,
+} from "@features/journey/notices/alerts";
 
 export interface RevealNotices {
   readonly notices: readonly RevealNoticeView[];
@@ -34,6 +37,8 @@ interface RevealNoticesInput {
   /** A nuvem já foi lida nesta sessão: antes disso, a lista vazia de um aparelho novo não serve de ponto de partida. */
   readonly ready: boolean;
   readonly refreshKey?: object;
+  /** Revelações que chegaram agora, durante a sessão. A primeira leitura nunca conta como chegada. */
+  readonly onArrive?: (arrived: readonly RevealNoticeView[]) => void;
 }
 
 interface LedgerState {
@@ -43,7 +48,20 @@ interface LedgerState {
 }
 
 /** Compara os avistamentos a cada sync e guarda neste aparelho o que o jogador ainda não abriu. */
-export function useRevealNotices({ creatures, campaignId, viewerId, enabled, ready, refreshKey }: RevealNoticesInput): RevealNotices {
+/** Criatura escondida de novo não tem visão: some daqui também. Campo escondido sai da descrição. */
+function viewOf(state: LedgerState | undefined, list: readonly RevealNotice[] = []): readonly RevealNoticeView[] {
+  return list.flatMap((notice) => {
+    const shown = state?.views.get(notice.creatureId);
+    const fields = state?.ledger.seen[notice.creatureId]?.fields;
+    const visible = (items: readonly CreatureField[]) => items.filter((field) => fields?.[field] !== undefined);
+    return shown ? [{ ...notice, revealed: visible(notice.revealed), updated: visible(notice.updated), title: shown.title, kind: shown.kind }] : [];
+  });
+}
+
+export function useRevealNotices({ creatures, campaignId, viewerId, enabled, ready, refreshKey, onArrive }: RevealNoticesInput): RevealNotices {
+  const onArriveRef = useRef(onArrive);
+  onArriveRef.current = onArrive;
+  const known = useRef<{ readonly key: string; readonly ids: ReadonlySet<string> }>(undefined);
   const key = enabled && creatures && campaignId && viewerId ? revealLedgerKey(String(viewerId), String(campaignId)) : undefined;
   const [state, setState] = useState<LedgerState>();
   const [focused, setFocused] = useState<RevealNotice>();
@@ -59,7 +77,13 @@ export function useRevealNotices({ creatures, campaignId, viewerId, enabled, rea
       const ledger = reconcileReveals(previous, sightings.value);
       if (ledger !== previous) writeRevealLedger(key, ledger);
       const guessBy = new Map(guesses.ok ? guesses.value.map((guess) => [String(guess.creatureId), guess]) : []);
-      setState({ key, ledger, views: new Map(sightings.value.map((item) => [String(item.creatureId), playerView(item, guessBy.get(String(item.creatureId)))])) });
+      const next: LedgerState = { key, ledger, views: new Map(sightings.value.map((item) => [String(item.creatureId), playerView(item, guessBy.get(String(item.creatureId)))])) };
+      // Novidade é o que não estava na lista da leitura anterior desta sessão; a primeira leitura só marca o ponto de partida.
+      const before = known.current?.key === key ? known.current.ids : undefined;
+      known.current = { key, ids: new Set(ledger.notices.map(noticeKey)) };
+      setState(next);
+      const arrived = before ? viewOf(next, ledger.notices.filter((notice) => !before.has(noticeKey(notice)))) : [];
+      if (arrived.length > 0) onArriveRef.current?.(arrived);
     }).catch(() => undefined);
     return () => { active = false; };
   }, [campaignId, creatures, key, ready, refreshKey, version, viewerId]);
@@ -86,13 +110,7 @@ export function useRevealNotices({ creatures, campaignId, viewerId, enabled, rea
 
   return useMemo(() => {
     const current = state && state.key === key ? state : undefined;
-    // Criatura escondida de novo não tem visão: some daqui também. Campo escondido sai da descrição.
-    const view = (list: readonly RevealNotice[] = []): readonly RevealNoticeView[] => list.flatMap((notice) => {
-      const shown = current?.views.get(notice.creatureId);
-      const fields = current?.ledger.seen[notice.creatureId]?.fields;
-      const visible = (items: readonly CreatureField[]) => items.filter((field) => fields?.[field] !== undefined);
-      return shown ? [{ ...notice, revealed: visible(notice.revealed), updated: visible(notice.updated), title: shown.title, kind: shown.kind }] : [];
-    });
+    const view = (list?: readonly RevealNotice[]) => viewOf(current, list);
     return {
       notices: view(current?.ledger.notices),
       history: view(current?.ledger.history).filter((notice) => notice.isNew || notice.revealed.length > 0 || notice.updated.length > 0),
@@ -137,4 +155,39 @@ export function useSystemNotice(session: AuthSession | null, syncState: AccountS
   const id = notice?.id;
   const dismiss = useCallback(() => setDismissed(id), [id]);
   return { ...(notice && active && notice.id === `system:${active}` && dismissed !== notice.id ? { notice } : {}), dismiss };
+}
+
+/** Preferências de alerta deste aparelho; alterações em outra aba chegam aqui também. */
+export function useAlertPrefs(): readonly [AlertPrefs, (patch: Partial<AlertPrefs>) => void] {
+  const [prefs, setPrefs] = useState<AlertPrefs>(() => readAlertPrefs());
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => { if (event.key === null || event.key === "rpg-companion.alert-prefs") setPrefs(readAlertPrefs()); };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+  const update = useCallback((patch: Partial<AlertPrefs>) => {
+    setPrefs((current) => {
+      const next = { ...current, ...patch };
+      writeAlertPrefs(next);
+      return next;
+    });
+  }, []);
+  return [prefs, update];
+}
+
+/** Permissão de notificação do navegador; muda fora do app (nas configurações do site) e é relida ao voltar. */
+export function useNotificationPermission(): { readonly permission: AlertPermission; readonly request: () => Promise<AlertPermission> } {
+  const [permission, setPermission] = useState<AlertPermission>(() => notificationPermission());
+  useEffect(() => {
+    const refresh = () => setPermission(notificationPermission());
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => { document.removeEventListener("visibilitychange", refresh); window.removeEventListener("focus", refresh); };
+  }, []);
+  const request = useCallback(async () => {
+    const result = await requestNotificationPermission();
+    setPermission(result);
+    return result;
+  }, []);
+  return { permission, request };
 }

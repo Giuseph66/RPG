@@ -25,6 +25,8 @@ export interface EquipmentImpact {
   readonly strengthRequirementMet: boolean;
   readonly speedPenaltyCm: Centimeters;
   readonly weightGrams: Grams;
+  /** Number of inventory units whose source does not provide weight. */
+  readonly unknownWeightCount: number;
   readonly encumbrance?: EncumbranceSummary;
   readonly explanations: readonly InventoryExplanation[];
 }
@@ -115,6 +117,7 @@ export function deriveEquipmentImpact(character: Character, pack: RulePack, opti
   const equipped: EquippedEquipment[] = [];
   const allExplanations: InventoryExplanation[] = [];
   let weight = 0;
+  let unknownWeightCount = 0;
   for (const item of character.inventory) {
     const valid = validateInventoryItem(item);
     if (!valid.ok) return valid;
@@ -123,8 +126,13 @@ export function deriveEquipmentImpact(character: Character, pack: RulePack, opti
     const definitionResult = equipmentFor(item, pack);
     if (!definitionResult.ok) return definitionResult;
     const definition = definitionResult.value;
-    weight += itemWeight(item, definition);
-    allExplanations.push({ sourceRef: item.equipmentRef, itemId: item.id, amount: itemWeight(item, definition), description: `Peso de ${item.quantity} unidade(s) de ${definition.name}.` });
+    if (definition.weightKnown === false) {
+      unknownWeightCount += item.quantity;
+      allExplanations.push({ sourceRef: item.equipmentRef, itemId: item.id, description: `Peso de ${item.quantity} unidade(s) de ${definition.name} não informado pela fonte.` });
+    } else {
+      weight += itemWeight(item, definition);
+      allExplanations.push({ sourceRef: item.equipmentRef, itemId: item.id, amount: itemWeight(item, definition), description: `Peso de ${item.quantity} unidade(s) de ${definition.name}.` });
+    }
     if (item.equippedState !== "equipped") continue;
     equipped.push({ item, equipmentRef: item.equipmentRef, category: definition.category, properties: definition.properties, proficiency: proficiencyFor(definition, options.proficiencyRefs ?? []) });
   }
@@ -144,7 +152,7 @@ export function deriveEquipmentImpact(character: Character, pack: RulePack, opti
     : 0;
   if (!Number.isInteger(currencyWeight) || currencyWeight < 0) return err(appError.validation("encumbrance.currencyWeightGramsPerCoin", "Peso de moedas deve resultar em gramas inteiras não negativas."));
   const weightExplanations = currencyWeight > 0 ? [...allExplanations, { amount: currencyWeight, description: "Peso de moedas segundo a política opcional habilitada." }] : allExplanations;
-  const encumbranceResult = options.encumbrance?.enabled
+  const encumbranceResult = options.encumbrance?.enabled && unknownWeightCount === 0
     ? encumbrance(weight, currencyWeight, strengthScore, options.encumbrance, weightExplanations)
     : undefined;
   if (encumbranceResult && !encumbranceResult.ok) return encumbranceResult;
@@ -161,6 +169,7 @@ export function deriveEquipmentImpact(character: Character, pack: RulePack, opti
     strengthRequirementMet: requirement === undefined || strengthScore >= requirement,
     speedPenaltyCm: asCentimeters(requirement !== undefined && strengthScore < requirement ? 300 : 0),
     weightGrams: asGrams(weight),
+    unknownWeightCount,
     ...(encumbranceResult?.ok ? { encumbrance: encumbranceResult.value } : {}),
     explanations: [
       ...allExplanations,
@@ -186,5 +195,8 @@ export function calculateArmorClass(character: Character, pack: RulePack, option
 
 export function calculateInventoryWeight(character: Character, pack: RulePack): Result<Grams, AppError> {
   const result = deriveEquipmentImpact(character, pack);
-  return result.ok ? ok(result.value.weightGrams) : result;
+  if (!result.ok) return result;
+  return result.value.unknownWeightCount === 0
+    ? ok(result.value.weightGrams)
+    : err(appError.unresolvedRule(`Peso não informado para ${result.value.unknownWeightCount} unidade(s) do inventário.`));
 }

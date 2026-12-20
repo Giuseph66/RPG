@@ -1,3 +1,4 @@
+import { isActivityLedger, type ActivityLedger } from "@domain/campaign/activity-notices";
 import { isRevealLedger, type RevealLedger } from "@domain/campaign/creatures/reveal-notices";
 
 const PREFIX = "rpg-companion.reveal-notices";
@@ -25,5 +26,31 @@ export function writeRevealLedger(key: string, ledger: RevealLedger): void {
     memory.delete(key);
   } catch {
     memory.set(key, ledger);
+  }
+}
+
+// ---- Avisos do mestre: mesmo esquema, outro registro.
+const ACTIVITY_PREFIX = "rpg-companion.activity-notices";
+const activityMemory = new Map<string, ActivityLedger>();
+
+export const activityLedgerKey = (accountId: string, campaignId: string): string => `${ACTIVITY_PREFIX}.${accountId}.${campaignId}`;
+
+export function readActivityLedger(key: string): ActivityLedger | undefined {
+  if (activityMemory.has(key)) return activityMemory.get(key);
+  try {
+    const raw = localStorage.getItem(key);
+    const value: unknown = raw ? JSON.parse(raw) : undefined;
+    return isActivityLedger(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function writeActivityLedger(key: string, ledger: ActivityLedger): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(ledger));
+    activityMemory.delete(key);
+  } catch {
+    activityMemory.set(key, ledger);
   }
 }

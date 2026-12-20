@@ -8,6 +8,22 @@ const REVIEW_TAGS = ["xanathar", "revisao-assistida"] as const;
 
 type Section = readonly [id: string, name: string, summary: string, printed: number, lastPrinted: number, group: string];
 
+// Curated procedures and tables, checked against the cited pages rather than imported OCR.
+const DETAILS: Readonly<Record<string, string>> = {
+  "xan-tools-and-skills": "Quando uma ferramenta e uma perícia se aplicam ao mesmo teste, a proficiência em ambas pode conceder vantagem. A proficiência com a ferramenta também pode fornecer informações adicionais, a critério do Mestre.",
+  "xan-encounter-building": "Considere o nível e a quantidade de personagens, a ND e a quantidade de monstros; avalie terreno, recursos restantes e objetivos. As tabelas da fonte são orientações, não garantias de equilíbrio. Ajuste o encontro ao grupo.",
+  "xan-random-encounters": "Escolha o ambiente e a faixa de níveis (1–4, 5–10, 11–16 ou 17–20), role d100 na tabela correspondente e adapte o resultado. Um encontro pode ser interação, sinal ou descoberta; não precisa resultar em combate.",
+  "xan-simple-traps": "Exemplo pronto — fio de besta (níveis 1–4, perigosa): ao cruzar o fio, a criatura sofre dois ataques +8, cada acerto causando 1d10 de dano perfurante. Percepção CD 15 revela o fio; Destreza com ferramentas de ladrão CD 15 o desarma. Falhar por 5 ou mais ativa a armadilha.",
+  "xan-complex-traps": "Defina gatilho, iniciativa e elementos ativos, dinâmicos e constantes. Descreva contramedidas para cada elemento: a armadilha não é derrotada por um único teste, e soluções criativas podem reduzir ou evitar seus efeitos.",
+  "xan-crafting-items": "Item não mágico: matérias-primas custam metade do preço de venda; divida o preço em po por 50 para obter semanas de trabalho. É preciso proficiência e ferramentas adequadas. Colaboradores dividem o tempo, quando o Mestre permitir.\n\nItem mágico — raridade: semanas / custo: comum 1 / 50 po; incomum 2 / 200 po; raro 10 / 2.000 po; muito raro 25 / 20.000 po; lendário 50 / 100.000 po. Consumíveis usam metade do tempo e custo. Exige fórmula, ingrediente exótico e proficiência apropriada ou Arcanismo. Poções de cura e pergaminhos têm regras próprias.",
+  "xan-crime": "Uma semana e pelo menos 25 po; escolha CD 10, 15, 20 ou 25 para um saque potencial de 50, 100, 200 ou 1.000 po. Faça Furtividade, ferramentas de ladrão e Investigação, Percepção ou Atuação. Zero sucessos: captura, multa igual ao saque potencial e uma semana de prisão por 25 po; um: escapa sem saque; dois: metade; três: saque integral.",
+  "xan-gambling": "Uma semana de trabalho, aposta de 10 a 1.000 po. Faça Intuição, Atuação e Intimidação, cada um contra CD separada de 5 + 2d10; proficiência em jogo apropriado pode substituir a perícia. Zero sucessos: perde a aposta e contrai dívida igual; um: perde metade; dois: ganha uma vez e meia a aposta; três: ganha o dobro. Chance de complicação: 10% por semana.",
+  "xan-pit-fighting": "Uma semana de trabalho. Faça Atletismo, Acrobacia e teste de Constituição com bônus igual à rolagem do maior Dado de Vida, sem gastá-lo; pode substituir um teste por ataque com arma. Cada CD é 5 + 2d10. Prêmio por zero, um, dois ou três sucessos: 0, 50, 100 ou 200 po. Chance de complicação: 10% por semana.",
+  "xan-relaxation": "Uma semana mantendo ao menos estilo de vida modesto concede vantagem em testes de resistência para recuperar-se de doenças e venenos duradouros. Ao final, encerre um efeito que impede recuperar PV ou restaure uma característica reduzida, salvo efeito mágico de duração contínua.",
+  "xan-training": "Aprender um idioma ou proficiência em ferramenta exige instrutor e 10 semanas de trabalho, menos o modificador positivo de Inteligência; modificador negativo não aumenta a duração. Custa 25 po por semana. A cada dez semanas há 10% de chance de complicação.",
+  "xan-work": "Uma semana de trabalho; teste Atletismo, Acrobacia, ferramentas com Inteligência, Atuação ou instrumento com Carisma. Resultado 9 ou menos: estilo de vida pobre; 10–14: modesto; 15–20: confortável; 21 ou mais: confortável e 25 po. Chance de complicação: 10% por semana.",
+};
+
 function entry([id, name, summary, printed, lastPrinted, group]: Section): CompendiumCatalogItem {
   const sourceRefs = [printed, ...(lastPrinted === printed ? [] : [lastPrinted])].map((page, index) => ({
     sourceId: SOURCE_ID,
@@ -23,7 +39,7 @@ function entry([id, name, summary, printed, lastPrinted, group]: Section): Compe
     tags: [...REVIEW_TAGS, "ferramentas-do-mestre", group],
     sourceRefs,
     sourceHeading: name,
-    text: summary,
+    text: [summary, DETAILS[id]].filter(Boolean).join("\n\n"),
   };
   return { kind: "static", category: "dm-tools" as StaticCompendiumCategory, ruleset: RULESET, summary, definition };
 }

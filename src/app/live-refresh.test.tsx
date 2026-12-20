@@ -90,7 +90,7 @@ describe("tela aberta enquanto o mestre atualiza a mesa", () => {
     } finally { await table.close(); }
   });
 
-  it("o mestre continua na tela de personagens e no catálogo de criaturas", async () => {
+  it("o mestre continua na tela de personagens e no Elenco", async () => {
     const party = await openTable("live-master-party", "master", "/character");
     try {
       await vi.waitFor(() => expect(party.container.querySelector('[aria-labelledby="campaign-characters-title"]')).toBeTruthy());
@@ -100,13 +100,13 @@ describe("tela aberta enquanto o mestre atualiza a mesa", () => {
       expect(party.container.textContent).not.toContain("Confirmando seu papel");
     } finally { await party.close(); }
 
-    const catalog = await openTable("live-master-catalog", "master", "/journey/creatures");
+    const cast = await openTable("live-master-cast", "master", "/journey/npcs");
     try {
-      await vi.waitFor(() => expect(catalog.container.querySelector('[aria-labelledby="expanded-creature-catalog-title"]')).toBeTruthy());
-      const list = catalog.container.querySelector('[aria-labelledby="expanded-creature-catalog-title"]');
-      await catalog.refresh({ holdRole: true });
-      expect(catalog.container.querySelector('[aria-labelledby="expanded-creature-catalog-title"]')).toBe(list);
-    } finally { await catalog.close(); }
+      await vi.waitFor(() => expect(cast.container.querySelector('[aria-labelledby="creature-board-title"]')).toBeTruthy());
+      const board = cast.container.querySelector('[aria-labelledby="creature-board-title"]');
+      await cast.refresh({ holdRole: true });
+      expect(cast.container.querySelector('[aria-labelledby="creature-board-title"]')).toBe(board);
+    } finally { await cast.close(); }
   });
 
   it("o texto que o jogador está escrevendo no diário sobrevive à atualização, e a lista recebe o que chegou", async () => {
@@ -198,11 +198,88 @@ describe("tela aberta enquanto o mestre atualiza a mesa", () => {
     } finally { await table.close(); localStorage.clear(); }
   });
 
-  it("o mestre não recebe avisos", async () => {
+  it("a revelação que chega com a tela apagada vira notificação do sistema, e o toque nela abre a criatura", async () => {
+    localStorage.clear();
+    const showNotification = vi.fn(async (_title: string, _options: { readonly data?: unknown; readonly [key: string]: unknown }) => undefined);
+    let onMessage: ((event: { data: unknown }) => void) | undefined;
+    vi.stubGlobal("Notification", Object.assign(function Notification() {}, { permission: "granted", requestPermission: vi.fn(async () => "granted") }));
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: {
+      getRegistration: async () => ({ showNotification }),
+      addEventListener: (_type: string, listener: (event: { data: unknown }) => void) => { onMessage = listener; },
+      removeEventListener: () => undefined,
+    } });
+    const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    const table = await openTable("live-reveal-system", "player", "/journey/npcs");
+    const service = table.runtime.registry.journey.creatures!;
+    try {
+      await vi.waitFor(() => expect(Object.keys(localStorage).some((key) => key.startsWith("rpg-companion.reveal-notices"))).toBe(true));
+      expect(showNotification).not.toHaveBeenCalled();
+      const created = await service.create(campaignId, { kind: "enemy", name: "Lobo atroz", appearance: "Vulto enorme", race: "", description: "", hitPoints: "", armorClass: "", abilities: "", notes: "segredo" });
+      if (!created.ok) throw new Error(created.error.message);
+      expect((await service.save({ ...created.value, reveals: [{ accountId: table.actorId, fields: ["name", "appearance"] }] })).ok).toBe(true);
+      await table.refresh({ holdRole: false });
+      await vi.waitFor(() => expect(showNotification).toHaveBeenCalledTimes(1));
+      expect(showNotification).toHaveBeenCalledWith("Lobo atroz", expect.objectContaining({ tag: expect.stringMatching(/^reveal-/), silent: false, vibrate: [220], body: expect.stringContaining("Nome, Aparência"), data: expect.objectContaining({ url: "/journey/notices" }) }));
+      // Sincronizar de novo sem novidade não repete o aviso.
+      await table.refresh({ holdRole: false });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
+      expect(showNotification).toHaveBeenCalledTimes(1);
+      const data = (showNotification.mock.calls[0]![1] as { data: { creatureId: string; at: string } }).data;
+      await act(async () => { onMessage?.({ data: { type: "rpg-notification-click", url: "/journey/notices", ...data } }); });
+      await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain("O mestre revelou esta criatura"));
+    } finally {
+      hidden.mockRestore();
+      Reflect.deleteProperty(navigator, "serviceWorker");
+      vi.unstubAllGlobals();
+      await table.close();
+      localStorage.clear();
+    }
+  });
+
+  it("o mestre é avisado do que um jogador escreveu, com alerta do sistema, e o toque abre o diário daquele jogador", async () => {
+    localStorage.clear();
+    const showNotification = vi.fn(async (_title: string, _options: { readonly data?: unknown; readonly [key: string]: unknown }) => undefined);
+    let onMessage: ((event: { data: unknown }) => void) | undefined;
+    vi.stubGlobal("Notification", Object.assign(function Notification() {}, { permission: "granted", requestPermission: vi.fn(async () => "granted") }));
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: {
+      getRegistration: async () => ({ showNotification }),
+      addEventListener: (_type: string, listener: (event: { data: unknown }) => void) => { onMessage = listener; },
+      removeEventListener: () => undefined,
+    } });
+    const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    const table = await openTable("live-activity", "master", "/journey");
+    try {
+      await vi.waitFor(() => expect(Object.keys(localStorage).some((key) => key.startsWith("rpg-companion.activity-notices"))).toBe(true));
+      expect(showNotification).not.toHaveBeenCalled();
+      const entry = createJournalEntry({ id: asUuid("00000000-0000-4000-8000-0000000000e2"), campaignId, title: "A ponte caiu", body: "x", linkedEntityIds: [], tags: [], createdAt: now });
+      if (!entry.ok) throw new Error(entry.error.message);
+      expect((await table.repository.saveJournalEntry({ ...entry.value, authorId: asAccountId("player-ana") })).ok).toBe(true);
+      await table.refresh({ holdRole: false });
+      await vi.waitFor(() => expect(showNotification).toHaveBeenCalledTimes(1));
+      const [title, options] = showNotification.mock.calls[0]!;
+      expect(title).toContain("Jogador");
+      expect(options).toMatchObject({ body: "Escreveu no diário: A ponte caiu", silent: false, data: { activityKey: expect.stringMatching(/^journal:/), url: "/journey/notices" } });
+      await table.refresh({ holdRole: false });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
+      expect(showNotification).toHaveBeenCalledTimes(1);
+      expect(table.container.querySelector('button[aria-label="Notificações: 1 nova"]')).toBeTruthy();
+      await act(async () => { onMessage?.({ data: { type: "rpg-notification-click", ...(options.data as object) } }); });
+      await vi.waitFor(() => expect(window.location.pathname).toBe("/journey/journal"));
+    } finally {
+      hidden.mockRestore();
+      Reflect.deleteProperty(navigator, "serviceWorker");
+      vi.unstubAllGlobals();
+      await table.close();
+      localStorage.clear();
+    }
+  });
+
+  it("o mestre tem o sino, sem número enquanto nenhum jogador fez nada", async () => {
     const table = await openTable("live-reveal-master", "master", "/journey/npcs");
     try {
       await vi.waitFor(() => expect(table.container.querySelector('[aria-labelledby="creature-board-title"]')).toBeTruthy());
-      expect(table.container.querySelector('button[aria-label^="Notificações"]')).toBeNull();
+      expect(table.container.querySelector('button[aria-label="Notificações"]')).toBeTruthy();
+      expect(table.container.querySelector('button[aria-label^="Notificações:"]')).toBeNull();
     } finally { await table.close(); }
   });
 });

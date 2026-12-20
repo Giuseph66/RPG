@@ -23,6 +23,19 @@ describe("Xanathar DM catalog", () => {
     expect(XANATHAR_NAME_ROWS.length).toBe(2748);
   });
 
+  it("exposes usable procedures for traps and downtime in the catalog", () => {
+    const textFor = (id: string) => {
+      const item = XANATHAR_COMPENDIUM_ITEMS.find((entry) => "id" in entry.definition && entry.definition.id === id);
+      expect(item && "kind" in item.definition && item.definition.kind).toBe("book-rule");
+      return item && "kind" in item.definition && item.definition.kind === "book-rule" ? item.definition.text : "";
+    };
+    expect(textFor("xan-simple-traps")).toContain("CD 15");
+    expect(textFor("xan-crafting-items")).toContain("lendário 50 / 100.000 po");
+    expect(textFor("xan-crime")).toContain("Zero sucessos");
+    expect(textFor("xan-pit-fighting")).toContain("0, 50, 100 ou 200 po");
+    expect(textFor("xan-training")).toContain("25 po por semana");
+  });
+
   it("draws the indexed d100 row and keeps source gaps visible", () => {
     const group = XANATHAR_NAME_GROUPS[0]!;
     const matching = XANATHAR_NAME_ROWS.find((row) => row.group === group)!;

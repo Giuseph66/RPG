@@ -10,7 +10,7 @@ export interface RevealNoticeView extends RevealNotice {
 /** Item exibido na pilha, no sino e na tela de notificações, venha do mestre ou do próprio app. */
 export interface NoticeItem {
   readonly id: string;
-  readonly icon: CreatureKind | "login" | "sync";
+  readonly icon: CreatureKind | "login" | "sync" | "alerts" | "guess" | "journal" | "proposal" | "item" | "participant" | "character";
   readonly title: string;
   readonly summary: string;
   readonly at: string;

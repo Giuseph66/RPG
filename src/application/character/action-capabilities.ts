@@ -83,7 +83,7 @@ import { REST_RULE_SOURCE_REF, resolveRest, type RestInput } from "@domain/rules
 import { deriveCharacter } from "@domain/rules/derived/derive-character";
 import { spendResource } from "@domain/rules/resources";
 import { resolveCharacterCommand } from "./command-dispatcher";
-import { previewCast } from "@domain/spells";
+import { previewCast, supportsTableResolution } from "@domain/spells";
 import { type ResourceDefinition } from "@domain/contracts/definitions/resource";
 import { type ActionCapability, type ActionCapabilityKind } from "@features/actions/types";
 import { EXTRACTED_PHB_SPELLS } from "@data/spells/spells-book-catalog";
@@ -410,7 +410,8 @@ function buildSpellCapabilities(
         continue;
       }
 
-      const featureResourceId = source.featureSpellResources?.find((entry) => sameRef(entry.spellRef, spellRef))?.resourceId ?? source.featureResourceId;
+      const featureSpellResource = source.featureSpellResources?.find((entry) => sameRef(entry.spellRef, spellRef));
+      const featureResourceId = featureSpellResource?.resourceId ?? source.featureResourceId;
       const featureResourceState = featureResourceId ? character.resources.find((entry) => entry.id === featureResourceId && entry.ownerInstanceId === source.id) : undefined;
       const featureResourceCapacity = featureResourceState
         ? derived.resourceCapacities.find((entry) => sameRef(entry.definitionRef, featureResourceState.definitionRef))
@@ -474,6 +475,7 @@ function buildSpellCapabilities(
       const assistedRacialGrant = spell.automationStatus === "blocked"
         && (explicitlySupportedRacialAssist || explicitlySupportedRacialCantripAssist);
       const manualRacialCantripResolution = explicitlySupportedRacialCantripAssist && spell.targetType.manualResolution === true;
+      const resolveAtTable = manualRacialCantripResolution || supportsTableResolution(spell);
       if (spell.automationStatus === "blocked" && !assistedRacialGrant) {
         capabilities.push({
           id: baseId,
@@ -502,7 +504,9 @@ function buildSpellCapabilities(
           ? `; +${spell.higherLevels.diceIncrease.quantity}d${spell.higherLevels.diceIncrease.faces} por nível acima do ${spell.level}º`
           : "";
         return `Cura ${part.expression.quantity}d${part.expression.faces}${bonus}${scaling} na própria ficha, limitada ao máximo de PV.`;
-      }) : undefined;
+      }) : spell.automationStatus === "assisted"
+        ? spell.effects.flatMap((effect) => effect.kind === "narrative" ? [effect.description] : [])
+        : undefined;
       const casterAbilityModifier = derived.abilityScores.find((entry) => entry.ability === source.ability)?.modifier.value;
       const baseCastContext = {
         subclassDefinitions: pack.subclasses,
@@ -524,11 +528,28 @@ function buildSpellCapabilities(
         ? [{ kind: "cantrip" as const, mode: "normal" as const }]
         : [
           { kind: "slot" as const, mode: "normal" as const },
-          ...(hasFeatureUse ? [{ kind: "feature" as const, mode: "feature" as const }] : []),
+          ...(hasFeatureUse ? (() => {
+            const baseCost = featureSpellResource?.amount ?? 1;
+            const costPerLevel = featureSpellResource?.amountPerSlotLevel ?? 0;
+            const monkLevel = Math.max(0, ...character.classes.filter((entry) => String(entry.classId) === "monk").map((entry) => entry.level));
+            const maximumChi = String(source.grantingRef.entityId) === "way-of-the-four-elements-feature-level-3"
+              ? monkLevel < 3 ? 0 : monkLevel < 5 ? 2 : monkLevel < 9 ? 3 : monkLevel < 13 ? 4 : monkLevel < 17 ? 5 : 6
+              : Number.POSITIVE_INFINITY;
+            const availableChi = featureResourceState && featureResourceCapacity
+              ? featureResourceCapacity.capacity.value - featureResourceState.spent
+              : 0;
+            const maximumCost = Math.min(maximumChi, availableChi);
+            const levelCount = costPerLevel > 0 ? Math.max(0, Math.floor((maximumCost - baseCost) / costPerLevel)) : 0;
+            return Array.from({ length: levelCount + 1 }, (_, index) => ({
+              kind: "feature" as const,
+              mode: "feature" as const,
+              ...(index > 0 ? { slotLevel: spell.level + index } : {}),
+            }));
+          })() : []),
         ];
 
       for (const castingMode of modes) {
-        const id = spell.level === 0 ? baseId : `${baseId}:${castingMode.kind}`;
+        const id = spell.level === 0 ? baseId : `${baseId}:${castingMode.kind}${"slotLevel" in castingMode && castingMode.slotLevel !== undefined ? `:${castingMode.slotLevel}` : ""}`;
         const commandId = idGenerator.commandId();
         const castContext = {
           ...baseCastContext,
@@ -553,13 +574,16 @@ function buildSpellCapabilities(
         ];
         const targetContext: SpellTargetContext = {
           targetIds: selfHealing ? [character.id] : [],
-          ...(manualRacialCantripResolution ? { manualResolution: true } : {}),
+          ...(resolveAtTable ? { manualResolution: true } : {}),
         };
         const featureMode = castingMode.kind === "feature";
+        const featureCostAmount = featureMode
+          ? (featureSpellResource?.amount ?? 1) + Math.max(0, (("slotLevel" in castingMode ? castingMode.slotLevel : undefined) ?? spell.level) - spell.level) * (featureSpellResource?.amountPerSlotLevel ?? 0)
+          : 0;
         const featureRemaining = featureResourceState && featureResourceCapacity
           ? Math.max(0, featureResourceCapacity.capacity.value - featureResourceState.spent)
           : 0;
-        const featureReady = featureMode && Boolean(featureResourceState && featureResourceCapacity && featureRemaining > 0);
+        const featureReady = featureMode && Boolean(featureResourceState && featureResourceCapacity && featureRemaining >= featureCostAmount);
         const command: Command = {
           commandId,
           characterId: character.id,
@@ -574,7 +598,7 @@ function buildSpellCapabilities(
             choices: [],
             diceResultIds: effectRollPlans.map((planned) => planned.id),
             ...(featureMode && featureResourceId ? { resourceStateId: featureResourceId } : {}),
-            ...(slot ? { resourcePoolId: slot.poolId, slotLevel: slot.slotLevel } : {}),
+            ...(slot ? { resourcePoolId: slot.poolId, slotLevel: slot.slotLevel } : "slotLevel" in castingMode && castingMode.slotLevel !== undefined ? { slotLevel: castingMode.slotLevel } : {}),
           },
         };
         const castCommand = command as Extract<Command, { readonly kind: "cast-spell" }>;
@@ -592,7 +616,7 @@ function buildSpellCapabilities(
         }
         const modeDescription = castingMode.kind === "feature"
           ? featureReady
-            ? "Usa 1 conjuração gratuita da característica; não gasta espaço de magia."
+            ? `Gasta ${featureCostAmount} Chi da disciplina; não gasta espaço de magia.`
             : !featureResourceState
               ? "A fonte concede conjuração gratuita, mas seu estado de uso não foi restaurado; opção bloqueada sem gasto."
               : !featureResourceCapacity
@@ -610,6 +634,7 @@ function buildSpellCapabilities(
           modeDescription,
           selfHealing ? "A rolagem de cura e o modificador efetivo da fonte são resolvidos na ficha." : undefined,
           assistedDescription,
+          resolveAtTable && !manualRacialCantripResolution ? "Confirme a conjuração e resolva os alvos e efeitos na mesa." : undefined,
         ].filter(Boolean).join(" ");
         const available = !requiresTrackedMaterial && (castingMode.kind === "cantrip" || castingMode.kind === "slot" && slot !== undefined || featureReady);
         const capabilityStatus = available ? "available" : "blocked";
@@ -627,8 +652,8 @@ function buildSpellCapabilities(
             ? [{ label: "Custo", value: "Sem gasto" }]
             : castingMode.kind === "feature"
               ? [
-                { label: "Custo", value: "1 uso gratuito; sem espaço" },
-                { label: "Usos restantes", remaining: featureRemaining },
+                { label: "Custo", value: `${featureCostAmount} Chi; sem espaço` },
+                { label: "Chi restante", remaining: featureRemaining },
               ]
               : [{ label: "Custo", value: slot ? `Espaço ${slot.slotLevel}º nível` : `Espaço de nível ${spell.level}+` }],
           effectSummary: assistedRacialGrant
@@ -641,7 +666,7 @@ function buildSpellCapabilities(
           ...(spell.concentration && character.concentration ? { spellRequiresEndingConcentration: true as const } : {}),
           ...(assistedRacialGrant ? { assistedRacialGrant: true as const } : {}),
           ...(actionCostForSpell(spell) ? { actionCost: actionCostForSpell(spell) } : {}),
-          ...(!selfHealing && !spell.effects.some((effect) => effect.kind === "summon") && !manualRacialCantripResolution ? { spellTargeting: spell.targetType } : {}),
+          ...(!selfHealing && !spell.effects.some((effect) => effect.kind === "summon") && !resolveAtTable ? { spellTargeting: spell.targetType } : {}),
           spellRequiresMaterial: Boolean(spell.components.material && !featureSpellOverride?.ignoreMaterialComponents),
           spellMaterialRequiresTrackedItem: requiresTrackedMaterial,
           spellAllowsFocus: spellFocusAllowed,
@@ -677,7 +702,7 @@ function buildSpellCapabilities(
               const resolvedCommand = currentCommand?.kind === "cast-spell" ? currentCommand : castCommand;
               const resolvedTargetContext = spellTargetContext ?? resolvedCommand.payload.targetContext;
               const resolvedComponentContext = spellComponentContext ?? resolvedCommand.payload.componentContext;
-              const targetContext = manualRacialCantripResolution
+              const targetContext = resolveAtTable
                 && resolvedTargetContext.targetIds.length === 0
                 && resolvedTargetContext.pointCm === undefined
                 ? { ...resolvedTargetContext, manualResolution: true as const }
@@ -967,10 +992,13 @@ function buildResourceCapabilities(
       kind: "spend-resource",
       payload: { resourceStateId: resourceState.id, amount: spendRule.amount },
     };
+    const resolveSpend = (liveCharacter: Character) =>
+      spendResource(liveCharacter, { ...command.payload, capacity: capacity.capacity.value, sourceRef: definition.sourceRefs[0], ownerInstanceId: resourceState.ownerInstanceId });
     capabilities.push({
       id,
       commandId,
       kind: "resource",
+      preview: resolveSpend(character),
       label: definition.name,
       description: `Gasta ${spendRule.amount} uso(s) de ${definition.name}.`,
       sourceRefs: definition.sourceRefs,
@@ -983,7 +1011,7 @@ function buildResourceCapabilities(
         command,
         rollPlan: [],
         resolve: ({ character: liveCharacter }) =>
-          spendResource(liveCharacter, { ...command.payload, capacity: capacity.capacity.value, sourceRef: definition.sourceRefs[0], ownerInstanceId: resourceState.ownerInstanceId }),
+          resolveSpend(liveCharacter),
       },
     ]);
   }

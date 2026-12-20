@@ -415,11 +415,42 @@ describe("criatura do livro como base de um animal", () => {
     await bare.unmount();
   });
 
+  it("aba Ampliadas: só fichas completas, uma página por vez, e a ficha só abre ao escolher", async () => {
+    const index = (name: string, id: string) => ({ id, name, status: "ready" as const, creatureType: "beast" as const, size: "medium" as const, challengeRating: { numerator: 1, denominator: 2 }, armorClass: 12, hitPoints: 20, sourceId: "5e-database-2014" });
+    const page = [index("Raposa-do-gelo", "x.raposa"), index("Javali-gigante", "x.javali")];
+    const search = vi.fn(async (filters: { offset?: number }) => ok({ entries: filters.offset ? [index("Tigre-dentes-de-sabre", "x.tigre")] : page, total: 3, offset: filters.offset ?? 0, limit: 40, hasMore: !filters.offset, source: "cache" as const }));
+    const getById = vi.fn(async (id: string) => ok({ ...wolf, id: asEntityId(id), name: "Raposa-do-gelo", armorClass: 12 }));
+    const catalog = { search, getById, loadIndex: vi.fn(), getReferenceById: vi.fn(), clear: vi.fn(), status: vi.fn() } as never;
+    const mounted = await mount(<CreatureBoard creatures={[]} players={players} onCreate={vi.fn()} bookCreatures={[wolf]} expandedCatalog={catalog} />);
+    await click(byText(mounted.container, "button", "Nova criatura"));
+    const dialog = document.body.querySelector("[role='dialog']")!;
+    await click(byText(dialog, "button", "Criatura do livro"));
+    const picker = [...document.body.querySelectorAll("[role='dialog']")].find((item) => item.textContent?.includes("Escolher criatura-base"))!;
+    // Nada do catálogo ampliado é buscado antes de a aba ser aberta.
+    expect(search).not.toHaveBeenCalled();
+    await click(byText(picker, "button", "Ampliadas"));
+    await vi.waitFor(() => expect(picker.textContent).toContain("Raposa-do-gelo"));
+    // Mesmo critério do Compêndio: referências (sem ficha de combate) ficam de fora, e a lista vem em páginas.
+    expect(search).toHaveBeenCalledWith(expect.objectContaining({ source: "expanded", includeReferences: false, limit: 40, offset: 0, creatureType: "beast" }));
+    expect(picker.textContent).toContain("3 fichas completas");
+    expect(picker.textContent).not.toContain("Lobo");
+    await click(byText(picker, "button", "Mostrar mais"));
+    await vi.waitFor(() => expect(picker.textContent).toContain("Tigre-dentes-de-sabre"));
+    expect(search).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 2 }));
+    expect(getById).not.toHaveBeenCalled();
+    await click(byText(picker.querySelector("ul")!, "button", "Raposa-do-gelo"));
+    await vi.waitFor(() => expect(getById).toHaveBeenCalledWith("x.raposa"));
+    await vi.waitFor(() => expect(byText(picker, "button", "Usar como base").getAttribute("aria-disabled")).not.toBe("true"));
+    await click(byText(picker, "button", "Usar como base"));
+    expect(document.body.textContent).toContain("Copiado de Raposa-do-gelo.");
+    await mounted.unmount();
+  });
+
   it("busca no catálogo, mostra o bloco completo e copia como base do animal", async () => {
     const { dialog, onCreate, unmount } = await openForm();
     await click(byText(dialog, "button[aria-pressed]", "Animal"));
     await click(byText(dialog, "button", "Criatura do livro"));
-    const picker = [...document.body.querySelectorAll("[role='dialog']")].find((item) => item.textContent?.includes("Criaturas dos livros"))!;
+    const picker = [...document.body.querySelectorAll("[role='dialog']")].find((item) => item.textContent?.includes("Escolher criatura-base"))!;
     // Abre filtrando bestas: o dragão fica de fora até o tipo mudar.
     expect(picker.textContent).toContain("Lobo");
     expect(picker.textContent).not.toContain("Dragão-vermelho");
@@ -432,7 +463,7 @@ describe("criatura do livro como base de um animal", () => {
     expect(picker.textContent).toContain("Faro apurado");
     await click(byText(picker, "button", "Usar como base"));
 
-    expect(document.body.textContent).not.toContain("Criaturas dos livros");
+    expect(document.body.textContent).not.toContain("Escolher criatura-base");
     expect(document.body.textContent).toContain("Copiado de Lobo.");
     expect(dialog.querySelector<HTMLInputElement>("input[maxlength='80']")!.value).toBe("Lobo");
     expect(labelled(dialog, "Pontos de vida").value).toBe("11 (2d8+2)");
@@ -456,7 +487,7 @@ describe("criatura do livro como base de um animal", () => {
     await setValue(dialog.querySelector("input[maxlength='80']")!, "Fenrir", HTMLInputElement.prototype);
     await setValue(labelled(dialog, "Pontos de vida"), "999", HTMLInputElement.prototype);
     await click(byText(dialog, "button", "Criatura do livro"));
-    const picker = [...document.body.querySelectorAll("[role='dialog']")].find((item) => item.textContent?.includes("Criaturas dos livros"))!;
+    const picker = [...document.body.querySelectorAll("[role='dialog']")].find((item) => item.textContent?.includes("Escolher criatura-base"))!;
     await click(byText(picker.querySelector("ul")!, "button", "Lobo"));
     await click(byText(picker, "button", "Usar como base"));
     expect(dialog.querySelector<HTMLInputElement>("input[maxlength='80']")!.value).toBe("Fenrir");
@@ -478,7 +509,7 @@ describe("criatura do livro como base de um animal", () => {
     })();
     await click(byText(dialog, "button[aria-pressed]", "Animal"));
     await click(byText(dialog, "button", "Criatura do livro"));
-    const picker = [...document.body.querySelectorAll("[role='dialog']")].find((item) => item.textContent?.includes("Criaturas dos livros"))!;
+    const picker = [...document.body.querySelectorAll("[role='dialog']")].find((item) => item.textContent?.includes("Escolher criatura-base"))!;
     await click(byText(picker.querySelector("ul")!, "button", "LOBO ATROZ"));
     await click(byText(picker, "button", "Usar como base"));
     expect(dialog.querySelector<HTMLInputElement>("input[maxlength='80']")!.value).toBe("Lobo atroz");
@@ -494,11 +525,11 @@ describe("criatura do livro como base de um animal", () => {
     await click(byText(dialog, "button", "Adicionar bloco estatístico"));
     const before = labelled(dialog, "Nome no bloco").value;
     await click(byText(dialog, "button", "Criatura do livro"));
-    const picker = [...document.body.querySelectorAll("[role='dialog']")].find((item) => item.textContent?.includes("Criaturas dos livros"))!;
+    const picker = [...document.body.querySelectorAll("[role='dialog']")].find((item) => item.textContent?.includes("Escolher criatura-base"))!;
     await click(byText(picker.querySelector("ul")!, "button", "Urso-pardo"));
     expect(picker.textContent).toContain("substitui o bloco estatístico atual");
     await click(byText(picker, "button", "Cancelar"));
-    expect(document.body.textContent).not.toContain("Criaturas dos livros");
+    expect(document.body.textContent).not.toContain("Escolher criatura-base");
     expect(labelled(dialog, "Nome no bloco").value).toBe(before);
     await unmount();
   });

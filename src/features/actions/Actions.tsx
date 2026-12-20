@@ -465,7 +465,7 @@ function ReviewPanel({ capability, preview, state, onConfirm, onCancel, submitti
     </div>
     {details.explanations.length ? <div className={styles.explanations}><h3>Explicação</h3><ul className={styles.detailList}>{details.explanations.map((explanation, index) => <li key={`${explanation}-${index}`}>{explanation}</li>)}</ul></div> : null}
     {rollOnConfirmReady ? <InlineStatus tone="info">O dado autorizado será rolado ao confirmar. A ficha e o recurso só mudam se a regra for concluída com sucesso.</InlineStatus> : null}
-    {details.pending.length ? <InlineStatus tone="warning" assertive>{details.pending.join(" ")}</InlineStatus> : null}
+    {details.pending.some((reason) => !state.reasons.includes(reason)) ? <InlineStatus tone="warning" assertive>{details.pending.filter((reason) => !state.reasons.includes(reason)).join(" ")}</InlineStatus> : null}
     {state.reasons.length && state.status !== "available" ? <InlineStatus tone={state.status === "pending" ? "warning" : "error"} assertive>{state.reasons.join(" ")}</InlineStatus> : null}
     <div className={styles.provenance}><h3>Fonte</h3>{(capability.sourceRefs?.length || details.sources.length) ? <ul className={styles.detailList}>{[...(capability.sourceRefs ?? []), ...details.sources].filter((source): source is ActionSourceRef => Boolean(source)).map((source, index) => <li key={`${sourceLabel(source)}-${index}`}>{sourceLabel(source)}</li>)}</ul> : <p className={styles.muted}>Fonte não registrada.</p>}</div>
     <div className={styles.confirmRow}><Button size="lg" disabled={disabled} disabledReason={disabledReason} busy={submitting} onClick={onConfirm}>Confirmar execução</Button></div>

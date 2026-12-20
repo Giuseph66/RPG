@@ -374,6 +374,12 @@ export function CreatureBoard(props: CreatureBoardProps) {
   const counts = useMemo(() => countByKind(list, (creature) => creature.kind), [list]);
   const visible = list.filter((creature) => (filter === "all" || creature.kind === filter) && matchesQuery(query, creature.name, creature.race, creature.appearance));
   const open = list.find((creature) => creature.id === openId);
+  const { focusId, onFocusHandled } = props;
+  useEffect(() => {
+    if (!focusId || loading) return;
+    if (list.some((creature) => creature.id === focusId)) { setOpenId(focusId); setMode("view"); }
+    onFocusHandled?.();
+  }, [focusId, loading, list, onFocusHandled]);
   const guessesFor = (id: string) => guesses.filter((guess) => guess.creatureId === id);
 
   const remember = (creature: CreatureRecord) => setSaved((current) => ({ ...current, [creature.id]: creature }));
@@ -487,7 +493,7 @@ export function CreatureBoard(props: CreatureBoardProps) {
         {sideBySide ? null : <GuessList guesses={guessesFor(open.id)} players={players} hideWhenEmpty />}
       </div> : null}
     </AppModal>
-    {pickerOpen && formOpen ? <BookCreaturePicker creatures={bookCreatures} replacing={Boolean(draft.statBlock)} onClose={() => setPickerOpen(false)} onPick={applyBook} /> : null}
+    {pickerOpen && formOpen ? <BookCreaturePicker creatures={bookCreatures} expandedCatalog={props.expandedCatalog} replacing={Boolean(draft.statBlock)} onClose={() => setPickerOpen(false)} onPick={applyBook} /> : null}
   </section>
   {props.onReviewProposal ? <CreatureProposalBoard mode="master" proposals={props.proposals ?? []} loading={props.proposalLoading} error={props.proposalError} onReview={props.onReviewProposal} /> : null}
   </>;

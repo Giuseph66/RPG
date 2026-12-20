@@ -71,14 +71,18 @@ describe("SessionService", () => {
     const { id } = unwrap(await service.create({ campaignId, accountId: master, number: 1 }));
     // Sem nome próprio, o título padrão acompanha o número.
     expect(unwrap(await service.updateDetails(id, master, { number: 4 }))).toMatchObject({ number: 4, title: "Sessão 4" });
-    expect(unwrap(await service.updateDetails(id, master, { title: "  A ponte  ", notes: "Início" }, ""))).toMatchObject({ number: 4, title: "A ponte", notes: "Início" });
+    expect(unwrap(await service.updateDetails(id, master, { title: "  A ponte  ", notes: "Início" }, { notes: "" }))).toMatchObject({ number: 4, title: "A ponte", notes: "Início" });
     expect(unwrap(await service.updateDetails(id, master, { title: "" }))).toMatchObject({ title: "Sessão 4" });
     expect(await service.updateDetails(id, master, { number: 0 })).toMatchObject({ ok: false, error: { code: "validation-error" } });
-    expect(await service.updateDetails(id, master, { notes: "Texto velho" }, "")).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await service.updateDetails(id, master, { notes: "Texto velho" }, { notes: "" })).toMatchObject({ ok: false, error: { code: "conflict" } });
     expect(await service.updateDetails(id, player, { notes: "x" })).toMatchObject({ ok: false, error: { code: "membership-forbidden" } });
-    unwrap(await service.start(id, master)); unwrap(await service.end(id, master, "Início"));
-    // Corrigir depois de encerrar corrige também o resumo, que era cópia.
-    expect(unwrap(await service.updateDetails(id, master, { notes: "Início e fim" }, "Início"))).toMatchObject({ status: "ended", notes: "Início e fim", summary: "Início e fim" });
+    // O resumo dos jogadores é outro texto, com a mesma proteção contra sobrescrever o que outro aparelho gravou.
+    expect(unwrap(await service.updateDetails(id, master, { summary: "Atravessaram a ponte." }, { summary: "" }))).toMatchObject({ notes: "Início", summary: "Atravessaram a ponte." });
+    expect(await service.updateDetails(id, master, { summary: "Outro" }, { summary: "" })).toMatchObject({ ok: false, error: { code: "conflict" } });
+    unwrap(await service.start(id, master));
+    // Encerrar não copia as anotações do mestre para o texto que os jogadores leem.
+    expect(unwrap(await service.end(id, master))).toMatchObject({ status: "ended", notes: "Início", summary: "Atravessaram a ponte." });
+    expect(unwrap(await service.updateDetails(id, master, { notes: "Início e fim" }, { notes: "Início" }))).toMatchObject({ status: "ended", notes: "Início e fim", summary: "Atravessaram a ponte." });
   });
 
   it("guarda cada combate no histórico, e reabrir devolve a sessão com tudo", async () => {
@@ -98,6 +102,20 @@ describe("SessionService", () => {
     expect(unwrap(await service.end(id, master, "")).combats).toHaveLength(2);
     const reopened = unwrap(await service.reopen(id, master));
     expect(reopened).toMatchObject({ status: "active", endedAt: undefined, encounter: undefined });
+    // Reabrir um combate antigo: volta como combate atual, com a ordem como ficou, e sai do histórico.
+    const [first, second] = reopened.combats!;
+    expect(await service.reopenCombat(id, master, asUuid("99999999-9999-4999-8999-999999999999"))).toMatchObject({ ok: false, error: { code: "not-found" } });
+    const again = unwrap(await service.reopenCombat(id, master, first!.id));
+    expect(again).toMatchObject({ encounter: { round: 3, combatants: [{ entityId: characterId }] }, combats: [{ id: second!.id }] });
+    expect(again.encounter).not.toHaveProperty("endedAt");
+    // Só um combate por vez, e só com a sessão em andamento.
+    expect(await service.reopenCombat(id, master, second!.id)).toMatchObject({ ok: false, error: { code: "validation-error" } });
+    unwrap(await service.finishCombat(id, master));
+    expect(unwrap(await service.list(campaignId))[0]!.combats).toHaveLength(2);
+    unwrap(await service.end(id, master));
+    expect(await service.reopenCombat(id, master, first!.id)).toMatchObject({ ok: false, error: { code: "validation-error" } });
+    expect(await service.reopenCombat(id, player, first!.id)).toMatchObject({ ok: false, error: { code: "membership-forbidden" } });
+    unwrap(await service.reopen(id, master));
     expect(unwrap(await service.list(campaignId))[0]!.combats).toHaveLength(2);
   });
 

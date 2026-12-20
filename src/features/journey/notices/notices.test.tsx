@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { click, fireEvent, keyDown, mount } from "@components/ui/testUtils";
 
 import { formatDay, formatRevealedAt, noticeSummary, revealItem, shouldDismissSwipe, type RevealNoticeView } from "./format";
-import { NoticesScreen, RevealBell, RevealToasts } from "./index";
+import { AlertSettings, NoticesScreen, RevealBell, RevealToasts, DEFAULT_ALERT_PREFS, type AlertSettingsProps } from "./index";
 
 const notice = (id: string, title: string): RevealNoticeView => ({ creatureId: id, title, kind: "enemy", isNew: false, revealed: ["appearance"], updated: [], at: "2026-12-20T14:32:05.000Z" });
 const three = [notice("c", "Troll"), notice("b", "Bruxa"), notice("a", "Lobo")];
@@ -95,12 +95,67 @@ describe("tela de notificações", () => {
   it("agrupa por dia, marca as não vistas e reabre qualquer uma", async () => {
     const onOpen = vi.fn();
     const onMarkAllSeen = vi.fn();
-    const { container, unmount } = await mount(<NoticesScreen system={[{ id: "system:login", icon: "login", title: "Entre novamente na conta", summary: "x", at: three[0]!.at }]} history={items} unread={new Set([c])} onOpen={onOpen} onMarkAllSeen={onMarkAllSeen} onBack={vi.fn()} />);
+    const onBack = vi.fn();
+    const { container, unmount } = await mount(<NoticesScreen system={[{ id: "system:login", icon: "login", title: "Entre novamente na conta", summary: "x", at: three[0]!.at }]} history={items} unread={new Set([c])} onOpen={onOpen} onMarkAllSeen={onMarkAllSeen} onBack={onBack} />);
+    await click(container.querySelector('button[aria-label="Voltar para a Jornada"]')!);
+    expect(onBack).toHaveBeenCalledOnce();
     expect([...container.querySelectorAll("h2")].map((item) => item.textContent)).toEqual(["Precisa de atenção", formatDay(three[0]!.at)]);
     expect(container.querySelectorAll("[data-unread]")).toHaveLength(1);
     await click([...container.querySelectorAll("li button")].find((item) => item.textContent?.includes("Lobo"))!);
     expect(onOpen).toHaveBeenCalledWith(a);
     expect(formatDay("2026-12-19T15:00:00.000Z", new Date("2026-12-20T15:00:00.000Z"))).toBe("Ontem");
+    await unmount();
+  });
+});
+
+describe("ajustes de alerta", () => {
+  const settings = (patch: Partial<AlertSettingsProps> = {}): AlertSettingsProps => ({
+    prefs: DEFAULT_ALERT_PREFS, permission: "granted", canVibrate: true, open: true, onOpenChange: vi.fn(), onChange: vi.fn(),
+    onPreviewSound: vi.fn(), onPreviewVibration: vi.fn(), onRequestPermission: vi.fn(async () => "granted" as const), onTest: vi.fn(), onTestDelayed: vi.fn(), ...patch,
+  });
+  const choose = (select: HTMLSelectElement, value: string) => {
+    select.value = value;
+    return fireEvent(select, new Event("change", { bubbles: true }));
+  };
+
+  it("troca o som e a vibração tocando uma prévia, e testa o alerta", async () => {
+    const props = settings();
+    const { container, unmount } = await mount(<AlertSettings {...props} />);
+    const [sound, vibration] = [...container.querySelectorAll("select")] as HTMLSelectElement[];
+    await choose(sound!, "horn");
+    expect(props.onChange).toHaveBeenCalledWith({ sound: "horn" });
+    expect(props.onPreviewSound).toHaveBeenCalledWith("horn");
+    await choose(vibration!, "double");
+    expect(props.onPreviewVibration).toHaveBeenCalledWith("double");
+    await click([...container.querySelectorAll("button")].find((item) => item.textContent?.trim() === "Testar agora")!);
+    await click([...container.querySelectorAll("button")].find((item) => item.textContent?.startsWith("Testar em 5"))!);
+    expect(props.onTest).toHaveBeenCalledOnce();
+    expect(props.onTestDelayed).toHaveBeenCalledOnce();
+    await unmount();
+  });
+
+  it("pede a permissão ao ligar o aviso no celular e explica quando não dá", async () => {
+    const props = settings({ permission: "default" });
+    const { container, rerender, unmount } = await mount(<AlertSettings {...props} />);
+    await click(container.querySelector('[role="switch"]')!);
+    expect(props.onRequestPermission).toHaveBeenCalledOnce();
+    expect(props.onChange).toHaveBeenCalledWith({ system: true });
+    await rerender(<AlertSettings {...settings({ permission: "denied" })} />);
+    expect(container.textContent).toContain("Bloqueado neste navegador");
+    expect((container.querySelector('[role="switch"]') as HTMLButtonElement).disabled).toBe(true);
+    await rerender(<AlertSettings {...settings({ permission: "unsupported", canVibrate: false })} />);
+    expect(container.textContent).toContain("instale o app na tela de início");
+    expect(container.textContent).toContain("não vibra");
+    expect((container.querySelectorAll("select")[1] as HTMLSelectElement).disabled).toBe(true);
+    await unmount();
+  });
+
+  it("fica num ícone dentro da tela de notificações e abre sem cobrir a tela", async () => {
+    const onOpenChange = vi.fn();
+    const { container, unmount } = await mount(<NoticesScreen system={[]} history={items} unread={new Set()} onOpen={vi.fn()} onMarkAllSeen={vi.fn()} onBack={vi.fn()} alerts={settings({ open: false, onOpenChange })} />);
+    await click(container.querySelector('button[aria-label="Personalizar alertas"]')!);
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
     await unmount();
   });
 });

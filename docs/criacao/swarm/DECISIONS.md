@@ -146,3 +146,14 @@ SESSÃO — iniciativa: entra na luta sem iniciativa (`waiting`) e o mestre digi
 SESSÃO — o histórico não guarda nomes: jogadores leem o documento da sessão, e o nome da criatura pode ser segredo.
 
 SESSÃO — a página `/session/:id` usa o papel na campanha da própria página, não na ativa.
+
+# Sessões: combates, resumo e privacidade — 20/12/2026
+
+SESSÃO — dois textos: **Anotações do mestre** (`notes`) e **Resumo para os jogadores** (`summary`). A tela do jogador mostra só o resumo. Encerrar a sessão não copia mais as anotações para o resumo; resumo igual às anotações (cópia de versões antigas) conta como vazio para o jogador. Cada texto tem a proteção contra sobrescrever o que outro aparelho gravou.
+
+SESSÃO — combates: `reopenCombat` devolve um combate do histórico como combate atual (só com a sessão em andamento e sem outro combate em curso). Encerrar combate e reabrir sessão pedem confirmação. Iniciar combate já traz quem está na presença; "Novo combate com estas criaturas" repete as criaturas de um combate passado.
+
+SESSÃO — o jogador só vê criaturas que o mestre revelou a ele (avistamentos com nome revelado). Participantes desconhecidos somem da ordem e do histórico dele, e a contagem também. Vale só para a interface: o documento da sessão continua legível por todos os membros no Firestore (ver RISKS).
+
+JORNADA — a aba **Criaturas** saiu (mestre e jogador); `/creatures` e `/journey/creatures` levam ao Elenco. O catálogo ampliado entrou no seletor de criatura-base do Elenco, aba **Ampliadas**, com o mesmo critério do Compêndio: só fichas completas (`includeReferences: false`), 40 por página; as referências sem ficha de combate ficam de fora.
+

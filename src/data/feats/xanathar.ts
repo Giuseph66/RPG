@@ -1,20 +1,31 @@
 import { asEntityId, asRulesetId } from "@domain/contracts/ids";
 import { ref } from "@data/classes/common";
 import type { FeatDefinition } from "@domain/contracts/definitions/feat";
-import type { RuleModifier, SourceRef } from "@domain/contracts/primitives";
+import type { Ability, ChoiceDefinition, DamageType, RuleModifier, SourceRef } from "@domain/contracts/primitives";
 
 const sourceId = asRulesetId("xanathar-guide-to-everything");
 const source = (page: number, pdfPage: number, name: string): SourceRef => ({ sourceId, chapter: "Capítulo 4 — Personalização", printedPage: page, pdfPage, section: name });
 const racePrereq = (ids: readonly string[], allowSmall = false) => ({ kind: "race-or-subrace" as const, ids: ids.map(asEntityId), ...(allowSmall ? { allowSmall: true as const } : {}) });
 const note = (id: string, sourceRef: SourceRef, description: string): RuleModifier => ({ id, sourceRef, target: { kind: "custom", description }, operator: "annotate", value: { kind: "flag" }, predicate: { kind: "always" } });
 
+const fixedModifier = (id: string, sourceRef: SourceRef, target: RuleModifier["target"], operator: RuleModifier["operator"], value: RuleModifier["value"]): RuleModifier => ({ id, sourceRef, target, operator, value, predicate: { kind: "always" } });
+const abilityPlusOne = (featId: string, ability: Ability, sourceRef: SourceRef): RuleModifier => fixedModifier(`${featId}.ability-score`, sourceRef, { kind: "ability-score", ability }, "add", { kind: "number", amount: 1 });
+const resistance = (featId: string, damageType: DamageType, sourceRef: SourceRef): RuleModifier => fixedModifier(`${featId}.resistance.${damageType}`, sourceRef, { kind: "damage-roll" }, "grant-resistance", { kind: "damage-type", damageType });
+const featChoice = (id: string, kind: ChoiceDefinition["kind"], optionSet: ChoiceDefinition["optionSet"], sourceRef: SourceRef): ChoiceDefinition => ({ id, kind, count: { min: 1, max: 1 }, optionSet, prerequisites: [], unique: true, sourceRefs: [sourceRef] });
+
 /** Talentos raciais Xanathar; seleção disponível no catálogo e efeitos mantidos assistidos até revisão OCR. */
 export const xanatharFeats: readonly FeatDefinition[] = [
   {
     id: asEntityId("talento-agachamento-agil"), name: "Agachamento ágil", tags: ["xanathar", "racial-feat"], sourceRefs: [source(73, 72, "Agachamento ágil")],
     prerequisites: [racePrereq(["dwarf"], true)],
-    grants: [note("talento-agachamento-agil.summary", source(73, 72, "Agachamento ágil"), "Aumenta o deslocamento de caminhada, concede Acrobacia ou Atletismo e vantagem para escapar de agarrões.")],
-    choices: [{ id: "talento-agachamento-agil.ability", kind: "ability-score-increase", count: { min: 1, max: 1 }, optionSet: { kind: "explicit", options: [ref("str"), ref("dex")] }, prerequisites: [], unique: true, sourceRefs: [source(73, 72, "Agachamento ágil")] }], repeatable: false, optionalRule: true,
+    grants: [
+      fixedModifier("talento-agachamento-agil.speed", source(73, 72, "Agachamento ágil"), { kind: "speed", speedKind: "walk" }, "add", { kind: "number", amount: 150 }),
+      note("talento-agachamento-agil.summary", source(73, 72, "Agachamento ágil"), "+1,5 m de deslocamento de caminhada, proficiência em Acrobacia ou Atletismo e vantagem em Atletismo/Acrobacia para escapar de agarrões (vantagem assistida)."),
+    ],
+    choices: [
+      { id: "talento-agachamento-agil.ability", kind: "ability-score-increase", count: { min: 1, max: 1 }, optionSet: { kind: "explicit", options: [ref("str"), ref("dex")] }, prerequisites: [], unique: true, sourceRefs: [source(73, 72, "Agachamento ágil")] },
+      featChoice("talento-agachamento-agil.skill", "skill-proficiency", { kind: "explicit", options: [ref("acrobatics"), ref("athletics")] }, source(73, 72, "Agachamento ágil")),
+    ], repeatable: false, optionalRule: true,
   },
   {
     id: asEntityId("talento-alta-magia-drow"), name: "Alta magia drow", tags: ["xanathar", "racial-feat"], sourceRefs: [source(74, 73, "Alta magia drow")],
@@ -37,7 +48,12 @@ export const xanatharFeats: readonly FeatDefinition[] = [
   {
     id: asEntityId("talento-constituicao-infernal"), name: "Constituição infernal", tags: ["xanathar", "racial-feat"], sourceRefs: [source(74, 73, "Constituição infernal")],
     prerequisites: [racePrereq(["tiefling"], false)],
-    grants: [note("talento-constituicao-infernal.summary", source(74, 73, "Constituição infernal"), "Concede resistência a frio e veneno e vantagem contra envenenamento.")],
+    grants: [
+      abilityPlusOne("talento-constituicao-infernal", "con", source(74, 73, "Constituição infernal")),
+      resistance("talento-constituicao-infernal", "cold", source(74, 73, "Constituição infernal")),
+      resistance("talento-constituicao-infernal", "poison", source(74, 73, "Constituição infernal")),
+      note("talento-constituicao-infernal.summary", source(74, 73, "Constituição infernal"), "Constituição +1 (máx. 20), resistência a frio e veneno e vantagem em testes de resistência contra envenenamento (vantagem assistida)."),
+    ],
     choices: [], repeatable: false, optionalRule: true,
   },
   {
@@ -55,7 +71,7 @@ export const xanatharFeats: readonly FeatDefinition[] = [
   {
     id: asEntityId("talento-fortitude-ana"), name: "Fortitude anã", tags: ["xanathar", "racial-feat"], sourceRefs: [source(74, 73, "Fortitude anã")],
     prerequisites: [racePrereq(["dwarf"], false)],
-    grants: [note("talento-fortitude-ana.summary", source(74, 73, "Fortitude anã"), "Ao Esquivar em combate, permite gastar Dado de Vida para recuperar pontos de vida.")],
+    grants: [note("talento-fortitude-ana.summary", source(74, 73, "Fortitude anã"), "Constituição +1 (máx. 20, via escolha única). Ao usar Esquivar em combate, gasta um Dado de Vida: rola, soma o modificador de Constituição e recupera esse total em PV (mínimo 1).")],
     choices: [{ id: "talento-fortitude-ana.ability", kind: "ability-score-increase", count: { min: 1, max: 1 }, optionSet: { kind: "explicit", options: [ref("con")] }, prerequisites: [], unique: true, sourceRefs: [source(74, 73, "Fortitude anã")] }], repeatable: false, optionalRule: true,
   },
   {
@@ -68,7 +84,7 @@ export const xanatharFeats: readonly FeatDefinition[] = [
     id: asEntityId("talento-magia-do-elfo-da-floresta"), name: "Magia do elfo da floresta", tags: ["xanathar", "racial-feat"], sourceRefs: [source(75, 74, "Magia do elfo da floresta")],
     prerequisites: [racePrereq(["wood-elf"], false)],
     grants: [note("talento-magia-do-elfo-da-floresta.summary", source(75, 74, "Magia do elfo da floresta"), "Concede um truque de druida, Passos Longos e Passos sem Pegadas; as duas magias podem ser usadas uma vez por descanso longo com Sabedoria.")],
-    choices: [], repeatable: false, optionalRule: true,
+    choices: [featChoice("talento-magia-do-elfo-da-floresta.cantrip", "cantrip", { kind: "selector", selector: { kind: "any-entity-of-type", entityType: "spell", filterTag: "druid-cantrip" } }, source(75, 74, "Magia do elfo da floresta"))], repeatable: false, optionalRule: true,
   },
   {
     id: asEntityId("talento-precisao-elfica"), name: "Precisão élfica", tags: ["xanathar", "racial-feat"], sourceRefs: [source(75, 74, "Precisão élfica")],
@@ -80,7 +96,12 @@ export const xanatharFeats: readonly FeatDefinition[] = [
     id: asEntityId("talento-prodigio"), name: "Prodígio", tags: ["xanathar", "racial-feat"], sourceRefs: [source(75, 74, "Prodígio")],
     prerequisites: [racePrereq(["half-elf", "half-orc", "human"], false)],
     grants: [note("talento-prodigio.summary", source(75, 74, "Prodígio"), "Concede uma perícia, uma ferramenta e um idioma; também dobra proficiência em uma perícia elegível já proficiente.")],
-    choices: [], repeatable: false, optionalRule: true,
+    choices: [
+      featChoice("talento-prodigio.skill", "skill-proficiency", { kind: "selector", selector: { kind: "any-skill" } }, source(75, 74, "Prodígio")),
+      featChoice("talento-prodigio.tool", "tool-proficiency", { kind: "selector", selector: { kind: "any-tool-proficiency" } }, source(75, 74, "Prodígio")),
+      featChoice("talento-prodigio.language", "language", { kind: "selector", selector: { kind: "any-language" } }, source(75, 74, "Prodígio")),
+      featChoice("talento-prodigio.expertise", "expertise", { kind: "selector", selector: { kind: "any-skill" } }, source(75, 74, "Prodígio")),
+    ], repeatable: false, optionalRule: true,
   },
   {
     id: asEntityId("talento-segunda-chance"), name: "Segunda chance", tags: ["xanathar", "racial-feat"], sourceRefs: [source(75, 74, "Segunda chance")],

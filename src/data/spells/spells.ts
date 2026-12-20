@@ -126,12 +126,57 @@ export const spells: readonly SpellDefinition[] = [
   },
 ] as const;
 
+/** Alcance, duração e alvo conferidos no capítulo 11. Efeitos sobre o cenário
+ * ou outras criaturas são resolvidos na mesa, sem alterar os PV do conjurador. */
+const disciplineSpells: Readonly<Record<string, readonly [
+  range: number | "self" | "touch", minutes: number, target: "self" | "point" | "creature", effect: string,
+]>> = {
+  "ilusao-menor": [900, 1, "point", "Crie um som ou a imagem de um objeto de até 1,5 m de lado. Interação física revela a imagem."],
+  escuridao: [1800, 10, "point", "Escuridão mágica em uma esfera de 4,5 m de raio, inclusive contra visão no escuro."],
+  "visao-no-escuro": ["touch", 480, "creature", "A criatura tocada ganha visão no escuro com alcance de 18 m."],
+  "passos-sem-pegadas": ["self", 60, "self", "Criaturas escolhidas a até 9 m recebem +10 em Furtividade e não deixam rastros comuns."],
+  silencio: [3600, 10, "point", "Uma esfera de 6 m de raio impede sons e componentes verbais. Criaturas inteiramente dentro ficam surdas e imunes a dano trovejante."],
+  "maos-flamejantes": ["self", 0, "self", "Cone de 4,5 m. Destreza reduz 3d6 de fogo à metade."],
+  "onda-trovejante": ["self", 0, "self", "Cubo de 4,5 m. Constituição reduz 2d8 trovejante à metade e evita o empurrão de 3 m."],
+  "lufada-de-vento": ["self", 1, "self", "Linha de 18 m por 3 m. Força evita o empurrão de 4,5 m no início do turno."],
+  despedacar: [1800, 0, "point", "Esfera de 3 m de raio. Constituição reduz 3d8 trovejante à metade."],
+  "imobilizar-pessoa": [1800, 1, "creature", "Humanoide visível faz resistência de Sabedoria contra paralisia e repete ao final de cada turno."],
+  "forma-gasosa": ["touch", 60, "creature", "A criatura voluntária vira névoa, voa 3 m e pode atravessar frestas."],
+  voo: ["touch", 10, "creature", "Uma criatura voluntária ganha deslocamento de voo de 18 m."],
+  "pele-de-pedra": ["touch", 60, "creature", "Resistência a dano contundente, cortante e perfurante de ataques não mágicos."],
+  "muralha-de-fogo": [3600, 1, "point", "Escolha a face quente da muralha. Ao surgir, Destreza reduz 5d8 de fogo à metade."],
+  "muralha-de-pedra": [3600, 10, "point", "Modele dez painéis de pedra. A muralha se torna permanente ao completar a concentração."],
+  "cone-de-frio": ["self", 0, "self", "Cone de 18 m. Constituição reduz 8d8 de frio à metade."],
+};
+
+function structureDisciplineSpell(spell: SpellDefinition): SpellDefinition {
+  const rule = disciplineSpells[spell.id];
+  if (!rule) return spell;
+  const [range, minutes, type, description] = rule;
+  const endTriggers = spell.concentration ? [{ kind: "concentration-ends" as const }] : [];
+  return {
+    ...spell,
+    range: typeof range === "number" ? { kind: "distance", distanceCm: asCentimeters(range), origin: "point-chosen-in-range" } : { kind: range },
+    duration: minutes === 0 ? instant : minutes >= 60
+      ? { kind: "hours", amount: minutes / 60, unit: "hour", endTriggers }
+      : { kind: "minutes", amount: minutes, unit: "minute", endTriggers },
+    components: spell.id === "pele-de-pedra" && spell.components.material
+      ? { ...spell.components, material: { ...spell.components.material, costCp: asCopperPieces(10000) } }
+      : spell.components,
+    targetType: { type, ...(type === "point" ? {} : { count: 1 }), restrictions: [description], visibilityRequired: spell.id === "imobilizar-pessoa" },
+    effects: [{ kind: "narrative", description }],
+    automationStatus: "assisted",
+    pendingDecisionIds: [],
+  };
+}
+
 const structuredNames = new Set(spells.map((spell) => spell.name.toLocaleLowerCase("pt-BR")));
 
 /** Catálogo do livro completa as listas de classe; registros estruturados têm precedência pelo nome. */
 const assistedBookSpells = EXTRACTED_PHB_SPELLS
   .filter((entry) => !structuredNames.has(entry.name.toLocaleLowerCase("pt-BR")))
-  .map(assistedFromBook);
+  .map(assistedFromBook)
+  .map(structureDisciplineSpell);
 
 /** Truques ganham `<classe>-cantrip` para escolhas fora da classe, ex.: truque de mago do Alto Elfo. */
 function withClassCantripTags(spell: SpellDefinition): SpellDefinition {

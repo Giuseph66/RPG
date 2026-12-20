@@ -58,7 +58,7 @@ describe("AppShell", () => {
     await mounted.unmount();
   });
 
-  it("keeps Criaturas inside Jornada instead of the primary sidebar", async () => {
+  it("keeps Criaturas out of the primary sidebar", async () => {
     const mounted = await mount(<AppShell route={matchRoute("/journey/creatures")} navigate={vi.fn()} isCampaignMaster />);
     const navigation = mounted.container.querySelector('[aria-label="Destinos principais"]')!;
     expect([...navigation.querySelectorAll("button")].some((button) => button.textContent?.includes("Criaturas"))).toBe(false);

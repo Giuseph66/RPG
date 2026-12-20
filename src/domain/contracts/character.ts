@@ -224,7 +224,14 @@ export interface CastingSourceState {
   /** Lista de classe que valida os feitiços de uma fonte racial/feature, sem trocar seu dono. */
   readonly spellListClassId?: EntityId;
   /** Feitiços individuais concedidos por features e seu pool de uso próprio (ex.: 1/LR). */
-  readonly featureSpellResources?: readonly { readonly spellRef: DefinitionRef; readonly resourceId: Uuid }[];
+  readonly featureSpellResources?: readonly {
+    readonly spellRef: DefinitionRef;
+    readonly resourceId: Uuid;
+    /** Custo base da concessão; fontes antigas continuam custando 1 uso. */
+    readonly amount?: number;
+    /** Custo adicional por nível acima do nível base escolhido em CastRequest.slotLevel. */
+    readonly amountPerSlotLevel?: number;
+  }[];
   /** Ajustes por magia de uma concessão feature; não alteram a SpellDefinition global. */
   readonly featureSpellOverrides?: readonly { readonly spellRef: DefinitionRef; readonly ignoreMaterialComponents?: boolean; readonly concentrationAlternativeMinutes?: number }[];
 }
