@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Registro de magia Xanathar",
+  "type": "object",
+  "required": [
+    "id",
+    "nome",
+    "nivel",
+    "escola",
+    "tempo_conjuracao",
+    "alcance",
+    "componentes",
+    "duracao",
+    "ritual",
+    "concentracao",
+    "classes",
+    "descricao",
+    "fonte",
+    "status_revisao"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^magia-"
+    },
+    "nome": {
+      "type": "string",
+      "minLength": 1
+    },
+    "nivel": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9
+    },
+    "escola": {
+      "enum": [
+        "abjuração",
+        "adivinhação",
+        "conjuração",
+        "encantamento",
+        "evocação",
+        "ilusão",
+        "necromancia",
+        "transmutação"
+      ]
+    },
+    "tempo_conjuracao": {
+      "type": "string"
+    },
+    "alcance": {
+      "type": "string"
+    },
+    "componentes": {
+      "type": "string"
+    },
+    "duracao": {
+      "type": "string"
+    },
+    "ritual": {
+      "type": "boolean"
+    },
+    "concentracao": {
+      "type": "boolean"
+    },
+    "classes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "descricao": {
+      "type": "string",
+      "minLength": 1
+    },
+    "fonte": {
+      "type": "object",
+      "required": [
+        "paginas_livro",
+        "paginas_pdf"
+      ],
+      "properties": {
+        "paginas_livro": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 192
+          }
+        },
+        "paginas_pdf": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 191
+          }
+        }
+      }
+    },
+    "status_revisao": {
+      "type": "string"
+    }
+  }
+}

@@ -2,8 +2,9 @@ import type { Character } from "@domain/contracts/character";
 import type { Ability, ChoiceDefinition, ChoiceSelection } from "@domain/contracts/primitives";
 import type { RulePack } from "@domain/contracts/definitions/rulepack";
 import type { EntityId } from "@domain/contracts/ids";
+import { isSmallRace, raceIdsFor } from "@domain/character/race-prerequisite";
 import { castingSourcesOf, chosenOptionIds, featureIdsOwned, projectClasses } from "./context";
-import { knownSpellIds, parseEvolutionChoiceId, spellConstraintFor, spellProblem } from "./spell-rules";
+import { bonusKnownSpellIds, projectedBonusSpellIds, knownSpellIds, parseEvolutionChoiceId, spellConstraintFor, spellProblem } from "./spell-rules";
 import { prerequisiteMet, type PrerequisiteContext } from "./validate";
 
 export interface EvolutionViewContext {
@@ -105,6 +106,8 @@ export function prerequisiteContextFor(view: EvolutionViewContext): Prerequisite
     ownedFeatures: new Set([...featureIdsOwned({ choices: character.choices, classes }, pack), ...requested]),
     knownSpells: known,
     casts: castingSourcesOf(classes).length > 0,
+    raceIds: raceIdsFor(character),
+    smallRace: isSmallRace(character, pack),
     ...(view.abilityScores ? { abilityScores: view.abilityScores } : {}),
   };
 }
@@ -129,6 +132,7 @@ export function explicitOptionsFor(choice: ChoiceDefinition, view: EvolutionView
 }
 
 function prerequisiteLabel(prerequisite: Parameters<typeof prerequisiteMet>[0], pack: RulePack): string {
+  if (prerequisite.kind === "race-or-subrace") return `Exige ${[...prerequisite.ids.map((id) => pack.races.get(id)?.name ?? pack.subraces.get(id)?.name ?? String(id)), ...(prerequisite.allowSmall ? ["raça pequena"] : [])].join(" ou ")}.`;
   if (prerequisite.kind === "min-class-level") return `Exige ${pack.classes.get(prerequisite.classRef.entityId)?.name ?? "a classe"} nível ${prerequisite.level}.`;
   if (prerequisite.kind === "has-feature") return `Exige ${pack.features.get(prerequisite.featureRef.entityId)?.name ?? "uma característica"}.`;
   if (prerequisite.kind === "knows-spell") return `Exige conhecer ${pack.spells.get(prerequisite.spellRef.entityId)?.name ?? "a magia"}.`;
@@ -167,12 +171,13 @@ export function spellOptionsForChoice(choice: ChoiceDefinition, view: EvolutionV
   const sources = castingSourcesOf(classes);
   const constraint = spellConstraintFor(parsed, sources, pack);
   if (!constraint) return [];
-  const known = new Set<string>();
+  const known = new Set(projectedBonusSpellIds(character, pack, classes));
   for (const source of character.castingSources) for (const id of knownSpellIds(character, String(source.grantingRef.entityId))) known.add(id);
   const selectedHere = new Set(view.selections.filter((selection) => selection.choiceId !== choice.id).flatMap((selection) => selection.selectedIds.map((ref) => String(ref.entityId))));
   if (mode === "forget") {
     const own = knownSpellIds(character, parsed.key);
-    return [...pack.spells.values()].filter((spell) => own.has(String(spell.id)) && spell.level > 0).map((spell) => ({ id: String(spell.id), name: spell.name, level: spell.level, school: spell.school })).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "pt-BR"));
+    const bonus = bonusKnownSpellIds(pack, classes, parsed.key);
+    return [...pack.spells.values()].filter((spell) => own.has(String(spell.id)) && !bonus.has(String(spell.id)) && spell.level > 0).map((spell) => ({ id: String(spell.id), name: spell.name, level: spell.level, school: spell.school })).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "pt-BR"));
   }
   const fromSpellbook = parsed.kind === "spell-mastery" || parsed.kind === "signature-spells";
   const own = knownSpellIds(character, "wizard");

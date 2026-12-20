@@ -86,7 +86,7 @@ export interface CollaborationPanelProps {
   readonly onDeleteCharacter?: (character: CollaborationCharacter) => Promise<Result<void, AppError>>;
   readonly onUnlinkCharacter?: (characterId: Uuid, campaignId: Uuid, expectedRevision: Revision) => Promise<Result<Revision, AppError>>;
   readonly conditionOptions?: readonly { readonly ref: DefinitionRef; readonly name: string }[];
-  readonly onUpdateCharacter?: (characterId: Uuid, expectedRevision: Revision, values: { readonly hp: number; readonly tempHp: number; readonly conditionIds: readonly string[]; readonly adjustments: readonly CampaignCharacterAdjustment[] }) => Promise<Result<CollaborationCharacterState, AppError>>;
+  readonly onUpdateCharacter?: (characterId: Uuid, expectedRevision: Revision, values: { readonly hp: number; readonly tempHp: number; readonly conditionIds: readonly string[]; readonly adjustments: readonly CampaignCharacterAdjustment[]; /** Estado quando a janela abriu: se a ficha mudou desde então, só o que foi editado é aplicado. */ readonly opened?: { readonly hp: number; readonly tempHp: number; readonly conditionIds: readonly string[]; readonly adjustments: readonly CampaignCharacterAdjustment[] } }) => Promise<Result<CollaborationCharacterState, AppError>>;
 }
 
 export interface CollaborationActor {

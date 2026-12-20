@@ -45,7 +45,7 @@ describe("AppShell", () => {
     expect(destinations).toHaveLength(5);
     expect(Array.from(destinations ?? []).map((item) => item.lastElementChild?.textContent)).toEqual(["Ficha", "Ações", "Jornada", "Regras", "Conta"]);
     expect(navigation.querySelector("div")?.contains(diceButton)).toBe(false);
-    expect(mounted.container.textContent).toContain("Mesa de campanha");
+    expect(mounted.container.textContent).toContain("Mesa RPG");
     expect(mounted.container.textContent).toContain("Nenhum personagem");
     expect(mounted.container.querySelector('[aria-label="Abrir ajustes"]')).toBeTruthy();
     expect(mounted.container.textContent).toContain("Criar personagem");

@@ -151,6 +151,7 @@ export interface DefinitionBase {
 
 export type Prerequisite =
   | { readonly kind: "min-ability-score"; readonly ability: Ability; readonly score: number }
+  | { readonly kind: "race-or-subrace"; readonly ids: readonly EntityId[]; readonly allowSmall?: true }
   | { readonly kind: "min-total-level"; readonly level: number }
   | { readonly kind: "min-class-level"; readonly classRef: DefinitionRef; readonly level: number }
   | { readonly kind: "has-proficiency"; readonly proficiencyRef: DefinitionRef }

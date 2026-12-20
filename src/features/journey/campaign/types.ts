@@ -101,6 +101,8 @@ export interface JourneyCampaignProps extends CampaignPanelProps {
   readonly itemsPanel?: ReactNode;
   /** Sugestões de item aguardando o mestre, mostradas no nome da aba. */
   readonly itemsPending?: number;
+  /** Criaturas com novidade do mestre que o jogador ainda não abriu. */
+  readonly creaturesPending?: number;
   /** Mestre vê tudo; jogador vê a própria jornada. Ausente = mestre local. */
   readonly role?: "master" | "player";
   readonly playerJourneys?: readonly PlayerJourneySummary[];

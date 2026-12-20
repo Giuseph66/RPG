@@ -1,8 +1,8 @@
 import { type AccountId, isUuid, type Uuid } from "@domain/contracts/ids";
 import { appError, err, ok, type AppError, type Result } from "@domain/contracts/errors";
 import { asRevision, type Revision } from "@domain/contracts/versioning";
-import { SESSION_SCHEMA_VERSION, type CampaignSession, type EncounterState, type SessionAttendance } from "@domain/session";
-import { type SyncOutboxService, toJsonSnapshot } from "@application/sync";
+import { defaultSessionTitle, SESSION_SCHEMA_VERSION, type CampaignSession, type EncounterState, type SessionAttendance, type SessionCombat } from "@domain/session";
+import { changedFieldsOf, type SyncOutboxService, toJsonSnapshot } from "@application/sync";
 import { type Clock } from "@application/ports/clock";
 import { type IdGenerator } from "@application/ports/id-generator";
 import { type SessionRepository } from "@application/ports/session-repository";
@@ -38,12 +38,40 @@ export interface CreateSessionInput {
   readonly attendance?: readonly SessionAttendance[];
 }
 
+/** Campos que o mestre edita direto na tela; só os presentes são alterados. */
+export interface SessionDetailsPatch {
+  readonly number?: number;
+  /** Vazio volta ao nome padrão ("Sessão N"). */
+  readonly title?: string;
+  /** Anotações do mestre: não aparecem na tela dos jogadores. */
+  readonly notes?: string;
+  /** Resumo que os jogadores leem. É a única parte escrita da sessão que a tela deles mostra. */
+  readonly summary?: string;
+}
+
+/** Texto de onde cada edição partiu, para o serviço recusar sobrescrever o que outro aparelho gravou. */
+export interface SessionTextBase {
+  readonly notes?: string;
+  readonly summary?: string;
+}
+
 export interface SessionService {
+  /**
+   * Salvamento automático da tela de sessões. `base` é o texto de onde a edição partiu: se o gravado já é outro
+   * (outro aparelho), devolve conflito em vez de sobrescrever.
+   */
+  updateDetails(id: Uuid, accountId: AccountId, patch: SessionDetailsPatch, base?: SessionTextBase): Promise<Result<CampaignSession, AppError>>;
   create(input: CreateSessionInput): Promise<Result<CampaignSession, AppError>>;
   start(id: Uuid, accountId: AccountId, expectedRevision?: Revision): Promise<Result<CampaignSession, AppError>>;
   end(id: Uuid, accountId: AccountId, summary?: string, expectedRevision?: Revision): Promise<Result<CampaignSession, AppError>>;
   updateNotes(id: Uuid, accountId: AccountId, notes: string, expectedRevision?: Revision): Promise<Result<CampaignSession, AppError>>;
   setAttendance(id: Uuid, accountId: AccountId, attendance: readonly SessionAttendance[], expectedRevision?: Revision): Promise<Result<CampaignSession, AppError>>;
+  /** Volta uma sessão encerrada para "em andamento", com anotações e combates como estavam. */
+  reopen(id: Uuid, accountId: AccountId): Promise<Result<CampaignSession, AppError>>;
+  /** Encerra o combate atual e o guarda no histórico da sessão (vazio, só o descarta). */
+  finishCombat(id: Uuid, accountId: AccountId): Promise<Result<CampaignSession, AppError>>;
+  /** Tira um combate do histórico e o devolve como combate atual, com iniciativas e ordem como ficaram. */
+  reopenCombat(id: Uuid, accountId: AccountId, combatId: Uuid): Promise<Result<CampaignSession, AppError>>;
   setEncounter(id: Uuid, accountId: AccountId, encounter: EncounterState | undefined, expectedRevision?: Revision): Promise<Result<CampaignSession, AppError>>;
   get(id: Uuid): Promise<Result<CampaignSession, AppError>>;
   list(campaignId: Uuid): Promise<Result<readonly CampaignSession[], AppError>>;
@@ -88,7 +116,7 @@ function validateEncounter(encounter: EncounterState | undefined): Result<Encoun
     const key = item.entityType + ":" + item.entityId;
     if (keys.has(key)) return err(appError.validation("encounter", "O mesmo participante não pode entrar duas vezes no encontro."));
     keys.add(key);
-    combatants.push({ entityType: item.entityType, entityId: item.entityId, initiative: item.initiative });
+    combatants.push({ entityType: item.entityType, entityId: item.entityId, initiative: item.waiting ? 0 : item.initiative, ...(item.waiting ? { waiting: true as const } : {}) });
   }
   if (encounter.activeCombatantKey && !keys.has(encounter.activeCombatantKey)) {
     return err(appError.validation("encounter", "O turno atual precisa pertencer a um participante do encontro."));
@@ -117,6 +145,7 @@ export function createSessionService(options: SessionServiceOptions): SessionSer
     session: CampaignSession,
     expectedRevision: Revision,
     context?: TransactionContext,
+    previous?: CampaignSession,
   ): Promise<Result<CampaignSession, AppError>> {
     const saved = await repository.save(session, expectedRevision, context);
     if (!saved.ok) return saved;
@@ -131,6 +160,7 @@ export function createSessionService(options: SessionServiceOptions): SessionSer
         mutation: "upsert",
         baseRevision: expectedRevision,
         payload,
+        ...(previous ? { changedFields: changedFieldsOf(previous, session), ...(previous.notes === session.notes && previous.summary === session.summary ? {} : { textBase: { ...(previous.notes === session.notes ? {} : { notes: previous.notes }), ...(previous.summary === session.summary ? {} : { summary: previous.summary }) } }) } : {}),
         createdAt: clock.now(),
       }, context);
       if (!queued.ok) return err(queued.error);
@@ -156,6 +186,13 @@ export function createSessionService(options: SessionServiceOptions): SessionSer
     return unitOfWork ? unitOfWork.run((context) => fn(context)) : fn();
   }
 
+  function archiveCombat(session: CampaignSession): Partial<CampaignSession> {
+    const { encounter } = session;
+    if (!encounter?.combatants.length) return { encounter: undefined };
+    const combat: SessionCombat = { id: idGenerator.uuid(), round: encounter.round, combatants: encounter.combatants, ...(encounter.startedAt ? { startedAt: encounter.startedAt } : {}), endedAt: clock.now() };
+    return { encounter: undefined, combats: [...(session.combats ?? []), combat] };
+  }
+
   async function mutate(
     id: Uuid,
     accountId: AccountId,
@@ -169,7 +206,7 @@ export function createSessionService(options: SessionServiceOptions): SessionSer
     if (!allowed.ok) return allowed;
     const next = patch(current.value);
     if (!next.ok) return next;
-    return run((context) => persist(next.value, current.value.revision, context));
+    return run((context) => persist(next.value, current.value.revision, context, current.value));
   }
 
   return {
@@ -186,7 +223,7 @@ export function createSessionService(options: SessionServiceOptions): SessionSer
       const session: CampaignSession = {
         id: idGenerator.uuid(), campaignId: input.campaignId, schemaVersion: SESSION_SCHEMA_VERSION,
         revision: asRevision(0), number: input.number,
-        title: input.title?.trim() || `Sessão ${input.number}`,
+        title: input.title?.trim() || defaultSessionTitle(input.number),
         notes: input.notes ?? "", summary: "", status: "planned", attendance: attendance.value,
         createdAt: now, updatedAt: now,
       };
@@ -197,10 +234,36 @@ export function createSessionService(options: SessionServiceOptions): SessionSer
       if (current.status === "active") return ok(current);
       return ok(withUpdatedAt(current, { status: "active", startedAt: clock.now() }, clock));
     }, expectedRevision),
-    end: (id, accountId, summary = "", expectedRevision) => mutate(id, accountId, (current) => {
+    end: (id, accountId, summary, expectedRevision) => mutate(id, accountId, (current) => {
       if (current.status !== "active") return err(appError.validation("status", "Somente sessão ativa pode ser encerrada."));
-      return ok(withUpdatedAt(current, { status: "ended", endedAt: clock.now(), summary }, clock));
+      return ok(withUpdatedAt(current, { status: "ended", endedAt: clock.now(), summary: summary ?? current.summary, ...archiveCombat(current) }, clock));
     }, expectedRevision),
+    reopen: (id, accountId) => mutate(id, accountId, (current) => {
+      if (current.status !== "ended") return err(appError.validation("status", "Só dá para reabrir uma sessão encerrada."));
+      return ok(withUpdatedAt(current, { status: "active", endedAt: undefined, ...archiveCombat(current) }, clock));
+    }),
+    reopenCombat: (id, accountId, combatId) => mutate(id, accountId, (current) => {
+      if (current.status !== "active") return err(appError.validation("status", "Só dá para reabrir um combate numa sessão em andamento."));
+      if (current.encounter?.combatants.length) return err(appError.validation("encounter", "Encerre o combate atual antes de reabrir outro."));
+      const combat = current.combats?.find((entry) => entry.id === combatId);
+      if (!combat) return err(appError.notFound("combat", combatId));
+      const { endedAt: _endedAt, id: _id, ...rest } = combat;
+      return ok(withUpdatedAt(current, { encounter: rest, combats: current.combats!.filter((entry) => entry.id !== combatId) }, clock));
+    }),
+    finishCombat: (id, accountId) => mutate(id, accountId, (current) => ok(withUpdatedAt(current, archiveCombat(current), clock))),
+    updateDetails: (id, accountId, patch, base) => mutate(id, accountId, (current) => {
+      if (patch.number !== undefined && (!Number.isInteger(patch.number) || patch.number < 1)) {
+        return err(appError.validation("number", "Número da sessão deve ser inteiro positivo."));
+      }
+      for (const field of ["notes", "summary"] as const) {
+        const known = base?.[field];
+        if (patch[field] !== undefined && known !== undefined && current[field] !== known && current[field] !== patch[field]) return err(appError.conflict(current.revision, current.revision));
+      }
+      const number = patch.number ?? current.number;
+      // Sessão sem nome próprio acompanha o número novo.
+      const title = (patch.title ?? (current.title === defaultSessionTitle(current.number) ? "" : current.title)).trim() || defaultSessionTitle(number);
+      return ok(withUpdatedAt(current, { number, title, notes: patch.notes ?? current.notes, summary: patch.summary ?? current.summary }, clock));
+    }),
     updateNotes: (id, accountId, notes, expectedRevision) => mutate(id, accountId, (current) => ok(withUpdatedAt(current, { notes }, clock)), expectedRevision),
     setAttendance: (id, accountId, attendance, expectedRevision) => mutate(id, accountId, (current) => {
       const valid = validateAttendance(attendance);
@@ -208,7 +271,9 @@ export function createSessionService(options: SessionServiceOptions): SessionSer
     }, expectedRevision),
     setEncounter: (id, accountId, encounter, expectedRevision) => mutate(id, accountId, (current) => {
       const valid = validateEncounter(encounter);
-      return valid.ok ? ok(withUpdatedAt(current, { encounter: valid.value }, clock)) : valid;
+      if (!valid.ok) return valid;
+      const running = valid.value && { ...valid.value, startedAt: current.encounter?.startedAt ?? clock.now() };
+      return ok(withUpdatedAt(current, { encounter: running }, clock));
     }, expectedRevision),
     get: (id) => repository.get(id),
     list: (campaignId) => repository.list(campaignId),

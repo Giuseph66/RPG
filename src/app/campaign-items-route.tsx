@@ -123,7 +123,7 @@ export interface CharacterCustomItems {
  * Itens avulsos para a ficha aberta: o catálogo da campanha dela, as sugestões deste jogador e o
  * cadastro (sugestão ao mestre ou criação direta, quando quem abre é o mestre da campanha).
  */
-export function useCharacterCustomItems(registry: FeatureRegistry, character: Character | undefined, viewerId: AccountId | undefined, isCampaignMaster: boolean, activeCampaignId: Uuid | undefined): CharacterCustomItems {
+export function useCharacterCustomItems(registry: FeatureRegistry, character: Character | undefined, viewerId: AccountId | undefined, isCampaignMaster: boolean, activeCampaignId: Uuid | undefined, syncHydration?: object): CharacterCustomItems {
   const service = registry.journey.items;
   const campaignId = character?.campaignId;
   const [items, setItems] = useState<readonly CampaignItem[]>([]);
@@ -143,7 +143,8 @@ export function useCharacterCustomItems(registry: FeatureRegistry, character: Ch
     });
     return () => { active = false; };
     // `character` entra nas dependências: a ficha é republicada quando o sync traz itens novos da mesa.
-  }, [service, campaignId, viewerId, character, version]);
+    // `syncHydration` traz a decisão do mestre sobre uma sugestão, que não mexe na ficha.
+  }, [service, campaignId, viewerId, character, syncHydration, version]);
 
   if (!service) return { catalogExtras: [], summaryById: new Map(), pendingItems: [] };
   const catalogExtras = items.filter((item) => !item.disabled).map((item): InventoryCatalogOption => ({

@@ -279,6 +279,26 @@ describe("integração local + outbox", () => {
     expect(harness.contexts[0]).toBe(harness.contexts[1]);
   });
 
+  it("junta a edição do jogador com a do mestre que o sync gravou no meio do caminho", async () => {
+    const harness = makeHarness();
+    const service = createCharacterApplicationService({
+      repository: harness.repository,
+      debounceMs: 10_000,
+      commandDependencies: { clock, idGenerator, unitOfWork: harness.unitOfWork, syncOutbox: harness.outbox },
+    });
+    await service.select(minimalCharacter.id);
+    service.update((character) => ({ ...character, name: "Nome novo do jogador" }));
+    // O mestre tira PV: o sync grava por baixo, direto no repositório.
+    const before = harness.getStored();
+    await harness.repository.save({ ...before, hp: { current: 1, temp: 0 } }, before.revision);
+    const saved = await service.save();
+
+    expect(saved.ok).toBe(true);
+    expect(harness.getStored()).toMatchObject({ name: "Nome novo do jogador", hp: { current: 1, temp: 0 } });
+    expect(service.store.getSnapshot()).toMatchObject({ status: "clean", value: { name: "Nome novo do jogador", hp: { current: 1, temp: 0 } } });
+    expect(harness.operations.at(-1)).toMatchObject({ changedFields: ["name"], baseRevision: 1 });
+  });
+
   it("aborta o commit local quando o outbox falha", async () => {
     const harness = makeHarness();
     harness.fail();

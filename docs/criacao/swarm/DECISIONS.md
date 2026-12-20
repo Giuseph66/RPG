@@ -120,3 +120,29 @@ ITEM — desativar (17/12/2026): não existe exclusão de item aprovado (decisã
 
 CONTA — campanhas visíveis (17/12/2026): o aparelho guarda campanhas de outras contas e de mesas abandonadas. `visibleCampaigns` é a regra única para Conta, Jornada, Participantes e a campanha ativa: vínculo ativo da conta, ou campanha local nunca compartilhada. Sem conta conectada, mostra o que há no aparelho. Numa leitura completa (`ownMembershipsComplete`), vínculo de jogador que a nuvem não tem mais vira `revoked` com revisão 0.
 
+
+# Tempo real sem piscar — 20/12/2026
+
+SYNC — causa da piscada: não havia recarga de página. Cada sync descartava o papel da conta até relê-lo (jogador virava mestre por um instante, mestre perdia acesso), a ficha voltava a `hydrating`, e mapa e diário recomeçavam do zero. React desmontava a tela e os modais.
+
+SYNC — regra de interface: dado já carregado continua na tela enquanto é relido. `Carregando` só na primeira leitura; releitura do sync nunca troca seleção, rascunho ou modal aberto. `src/app/live-refresh.test.tsx` protege isso.
+
+SYNC — colisão mestre × jogador na ficha: mescla por campo (`changedFields`), ver ADR-0007. No painel do mestre, `rebaseSheetEdit` aplica só o que ele mudou desde que abriu a janela.
+
+SYNC — robustez: listener que falha reconecta (2 s a 60 s); envio que falha por rede tem nova tentativa agendada; mudança remota recebida durante uma gravação local é reaplicada após o envio; leitura sem novidade não gera `lastHydration` novo; cópia pessoal já coberta pela mesa não pede leitura completa.
+
+# Sessões do mestre — 20/12/2026
+
+SESSÃO — edição direta, sem botão de salvar (pedido do usuário): número, nome, anotações e presença gravam sozinhos (`updateDetails`, pausa de 0,8 s, no máximo 5 s digitando sem parar; também ao sair do campo, trocar de tela ou fechar o app). O número só grava ao sair do campo. Uma gravação por vez.
+
+SESSÃO — anotação mudada em outro aparelho durante a digitação: a tela pergunta qual vale; nada é sobrescrito em silêncio.
+
+SESSÃO — lista por número, do maior para o menor. Começar ou encerrar não muda a sessão de lugar (encerrada, ela pulava para o fim e parecia ter sumido). Encerrada pode ser reaberta (`reopen`).
+
+SESSÃO — vários combates: `encounter` é o de agora; ao encerrar, vai para `combats`. Combate novo começa com quem está na presença da sessão; "Começar outro com estas criaturas" repete as criaturas de um combate passado. Encerrar a sessão no meio da luta também guarda a luta.
+
+SESSÃO — iniciativa: entra na luta sem iniciativa (`waiting`) e o mestre digita na linha. Ordem pela iniciativa; entre empatados vale a ordem da lista, que o mestre arrasta (ou move com as setas) só dentro do empate.
+
+SESSÃO — o histórico não guarda nomes: jogadores leem o documento da sessão, e o nome da criatura pode ser segredo.
+
+SESSÃO — a página `/session/:id` usa o papel na campanha da própria página, não na ativa.

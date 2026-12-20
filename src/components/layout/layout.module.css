@@ -35,6 +35,7 @@
 .navItemActive::before { position: absolute; inset: .55rem auto .55rem 0; width: 2px; border-radius: var(--radius-pill); background: var(--color-secondary); content: ""; }
 .navGlyph { display: grid; place-items: center; width: 1.3rem; color: color-mix(in srgb, var(--color-primary) 76%, var(--color-text-muted)); text-align: center; font-size: 1.05rem; opacity: .92; transition: color var(--motion-feedback) var(--motion-easing), filter var(--motion-feedback) var(--motion-easing), transform var(--motion-feedback) var(--motion-easing); }
 .navGlyph svg { width: 1.2rem; height: 1.2rem; }
+.navItem[data-badge]::after { display: grid; place-items: center; box-sizing: border-box; min-width: 1.15rem; height: 1.15rem; margin-left: auto; padding: 0 .25rem; color: var(--color-on-xp); background: var(--color-xp); border-radius: var(--radius-pill); content: attr(data-badge); font-size: .7rem; font-weight: 800; line-height: 1; }
 .navItemActive .navGlyph { color: var(--color-danger); opacity: 1; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-danger) 58%, transparent)) drop-shadow(0 0 14px color-mix(in srgb, var(--color-danger) 38%, transparent)); }
 .navDice { display: flex; width: 100%; margin-top: var(--spacing-xs); }
 .navDiceMark { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; flex: 0 0 auto; overflow: hidden; border-radius: 50%; }
@@ -58,6 +59,8 @@
 .overlayHost { position: fixed; inset: 0; z-index: var(--z-overlay); pointer-events: none; }
 .overlayHost > * { pointer-events: auto; }
 @media (max-width: 767px) {
+  /* No celular as configurações ficam na aba Conta. */
+  .headerActions .desktopOnly { display: none; }
   .appShell { --app-bar-height: 4.5rem; }
   .headerInner { padding: max(var(--spacing-xs), env(safe-area-inset-top)) var(--spacing-md) var(--spacing-xs); }
   .shellBody { display: block; box-sizing: border-box; min-height: calc(100vh - var(--app-bar-height)); padding-bottom: calc(var(--size-nav-height) + var(--spacing-xl) + env(safe-area-inset-bottom)); }
@@ -75,6 +78,7 @@
   .navigationRule, .navUtility span:last-child { display: none; }
   .navLabel { display: none; }
   .navShortLabel { display: inline; }
+  .navItem[data-badge]::after { position: absolute; top: .3rem; left: calc(50% + .45rem); z-index: 2; margin: 0; }
   .navUtility { display: none; }
   .navDice { position: absolute; z-index: 1; bottom: calc(env(safe-area-inset-bottom) + 2.75rem); left: 50%; width: 4.25rem; min-width: 4.25rem; min-height: 4.25rem; margin: 0; padding: 0; transform: translateX(-50%); color: var(--color-secondary); background: none; border: 0; border-radius: 50%; box-shadow: 0 4px 10px rgba(0, 0, 0, .45); }
   .navDice:hover { color: var(--color-text); }
@@ -114,6 +118,9 @@
   .main { padding: var(--spacing-xl) var(--spacing-md); }
 }
 @media (max-width: 420px) {
+  .headerInner { gap: var(--spacing-xs); }
+  .identityButton { gap: var(--spacing-sm); }
+  .roleBadge { flex-shrink: 0; padding: 0 .45rem; }
   .identityContext { max-width: 18ch; }
 }
 @media (min-width: 768px) and (max-width: 1023px) {

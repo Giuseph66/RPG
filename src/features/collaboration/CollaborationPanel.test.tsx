@@ -228,7 +228,7 @@ describe("CollaborationPanel", () => {
     await fireEvent(hp, new Event("input", { bubbles: true }));
     const save = [...mounted.container.querySelectorAll("button")].find((item) => item.textContent?.includes("Salvar estado"))!;
     await fireEvent(save, new MouseEvent("click", { bubbles: true }));
-    expect(onUpdateCharacter).toHaveBeenCalledWith(character.id, character.revision, { hp: 6, tempHp: 0, conditionIds: [], adjustments: [] });
+    expect(onUpdateCharacter).toHaveBeenCalledWith(character.id, character.revision, expect.objectContaining({ hp: 6, tempHp: 0, conditionIds: [], adjustments: [], opened: { hp: 8, tempHp: 0, conditionIds: [], adjustments: [] } }));
     expect(mounted.container.textContent).toContain("6 / 12");
     await mounted.unmount();
   });
@@ -277,7 +277,7 @@ describe("CollaborationPanel", () => {
     const save = [...document.body.querySelectorAll('[role="dialog"] button')].find((item) => item.textContent?.includes("Salvar estado"))!;
     await fireEvent(save, new MouseEvent("click", { bubbles: true }));
 
-    expect(onUpdateCharacter).toHaveBeenCalledWith(transformed.id, transformed.revision, { hp: 8, tempHp: 0, conditionIds: [unconsciousId], adjustments: [] });
+    expect(onUpdateCharacter).toHaveBeenCalledWith(transformed.id, transformed.revision, expect.objectContaining({ hp: 8, tempHp: 0, conditionIds: [unconsciousId], adjustments: [] }));
     expect(transformedCard.textContent).toContain("17 / 17");
     expect(transformedCard.textContent).toContain("Inconsciente");
     expect([...mounted.container.querySelectorAll("li")].find((item) => item.textContent?.includes("Aliado"))?.textContent).toContain("9 / 10");

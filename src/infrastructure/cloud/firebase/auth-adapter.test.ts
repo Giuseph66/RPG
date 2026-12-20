@@ -13,11 +13,23 @@ vi.mock("firebase/auth", () => ({
   signInWithEmailAndPassword: (...args: unknown[]) => signInWithEmailAndPassword(...args),
   signOut: (...args: unknown[]) => signOut(...args),
   onAuthStateChanged: (...args: unknown[]) => onAuthStateChanged(...args),
+  initializeAuth: vi.fn(),
+  updateCurrentUser: vi.fn(),
+  browserLocalPersistence: {},
 }));
 
+import type { AuthSession } from "@application/ports/auth-port";
 import { FirebaseAuthAdapter } from "./auth-adapter";
 
 const fakeApp = {} as never;
+const fakeKeeper = (saved: AuthSession | null) => {
+  const listeners = new Set<() => void>();
+  return {
+    remember: vi.fn(), forget: vi.fn(), recover: vi.fn(), savedSession: vi.fn((): AuthSession | null => saved),
+    subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    notify: () => { for (const listener of listeners) listener(); },
+  };
+};
 
 describe("FirebaseAuthAdapter", () => {
   beforeEach(() => {
@@ -126,7 +138,7 @@ describe("FirebaseAuthAdapter", () => {
       capturedCallback = callback;
       return unsubscribe;
     });
-    const adapter = new FirebaseAuthAdapter(fakeApp);
+    const adapter = new FirebaseAuthAdapter(fakeApp, fakeKeeper(null));
     const listener = vi.fn();
 
     const stop = adapter.observeSession(listener);
@@ -137,5 +149,45 @@ describe("FirebaseAuthAdapter", () => {
     expect(listener).toHaveBeenNthCalledWith(1, { uid: "u4", email: null });
     expect(listener).toHaveBeenNthCalledWith(2, null);
     expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it("sessão que ninguém encerrou continua valendo enquanto é recuperada", () => {
+    let emit: ((user: unknown) => void) | undefined;
+    onAuthStateChanged.mockImplementation((_auth: unknown, callback: (user: unknown) => void) => { emit = callback; return vi.fn(); });
+    const keeper = fakeKeeper({ uid: "u1", email: "a@b.com", access: "recovering" });
+    const adapter = new FirebaseAuthAdapter(fakeApp, keeper);
+    expect(adapter.currentSession()).toMatchObject({ uid: "u1", access: "recovering" });
+    const listener = vi.fn();
+    adapter.observeSession(listener);
+    emit!(null);
+    expect(keeper.recover).toHaveBeenCalledOnce();
+    expect(listener).toHaveBeenLastCalledWith({ uid: "u1", email: "a@b.com", access: "recovering" });
+    keeper.savedSession.mockReturnValue({ uid: "u1", email: "a@b.com", access: "rejected" });
+    keeper.notify();
+    expect(listener).toHaveBeenLastCalledWith(expect.objectContaining({ access: "rejected" }));
+    expect(listener).not.toHaveBeenCalledWith(null);
+  });
+
+  it("sair sem a conta confirmada avisa quem observa", async () => {
+    onAuthStateChanged.mockImplementation(() => vi.fn());
+    const keeper = fakeKeeper({ uid: "u1", email: null, access: "rejected" });
+    keeper.forget.mockImplementation(() => { keeper.savedSession.mockReturnValue(null); });
+    const adapter = new FirebaseAuthAdapter(fakeApp, keeper);
+    const listener = vi.fn();
+    adapter.observeSession(listener);
+    await adapter.signOut();
+    expect(listener).toHaveBeenLastCalledWith(null);
+  });
+
+  it("sair de propósito esquece a sessão antes de encerrar; se falhar, guarda de novo", async () => {
+    const keeper = fakeKeeper(null);
+    const adapter = new FirebaseAuthAdapter(fakeApp, keeper);
+    signOut.mockImplementationOnce(async () => { expect(keeper.forget).toHaveBeenCalledOnce(); });
+    await adapter.signOut();
+    expect(keeper.remember).not.toHaveBeenCalled();
+    mockAuth.currentUser = { uid: "u5", email: null };
+    signOut.mockRejectedValueOnce(new Error("falhou"));
+    await adapter.signOut();
+    expect(keeper.remember).toHaveBeenCalledWith(mockAuth.currentUser);
   });
 });

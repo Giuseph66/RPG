@@ -46,6 +46,12 @@ export interface AppShellProps {
   readonly onImportCharacter?: () => void;
   readonly onRetryBoot?: () => void;
   readonly settingsStore?: SettingsStore;
+  /** Sinal de novidade por destino da navegação; zero não mostra nada. */
+  readonly navBadges?: Partial<Record<import("@app/routes").PrimaryRouteId, number>>;
+  /** Sino de avisos do jogador, ao lado dos atalhos do cabeçalho. */
+  readonly noticesBell?: ReactNode;
+  /** Pilha de avisos que flutua abaixo do cabeçalho. */
+  readonly noticesStack?: ReactNode;
   /** Optional sync read-model supplied by runtime composition. */
   readonly syncState?: AccountSyncState;
 }

@@ -127,6 +127,10 @@ export interface SyncOperation {
   readonly baseRevision: Revision;
   readonly scope?: SyncScope;
   readonly payload?: JsonValue;
+  /** Campos que esta gravação mudou. Com eles, uma colisão remota é mesclada em vez de virar conflito. */
+  readonly changedFields?: readonly string[];
+  /** Texto livre de antes desta edição, por campo. Se a nuvem já tem outro texto, os dois são guardados. */
+  readonly textBase?: Readonly<Record<string, string>>;
   readonly status: SyncOperationStatus;
   readonly attempts: number;
   readonly createdAt: IsoTimestamp;
@@ -200,6 +204,8 @@ export function isSyncOperation(value: unknown): value is SyncOperation {
   if (operation.mutation === "delete" && operation.payload !== undefined) return false;
   if (operation.mutation === "upsert" && operation.payload === undefined) return false;
   if (operation.payload !== undefined && !isJsonValue(operation.payload)) return false;
+  if (operation.changedFields !== undefined && (!Array.isArray(operation.changedFields) || operation.changedFields.some((field) => typeof field !== "string"))) return false;
+  if (operation.textBase !== undefined && (typeof operation.textBase !== "object" || operation.textBase === null || Object.values(operation.textBase).some((text) => typeof text !== "string"))) return false;
   if (operation.lastAttemptAt !== undefined && typeof operation.lastAttemptAt !== "string") return false;
   if (operation.nextRetryAt !== undefined && typeof operation.nextRetryAt !== "string") return false;
   if (operation.lastError !== undefined && typeof operation.lastError !== "string") return false;

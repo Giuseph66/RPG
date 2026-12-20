@@ -1,0 +1,69 @@
+{
+  "validacao_estrutural": "aprovada",
+  "paginas_pdf": 191,
+  "categorias": 30,
+  "contagens": {
+    "magias": 95,
+    "subclasses": 31,
+    "classes": 12,
+    "talentos": 15,
+    "invocacoes": 14,
+    "itens_magicos": 48,
+    "nomes_com_intervalo": 2748,
+    "caracteristicas_indexadas": 162,
+    "formas_selvagens_por_ambiente": 183
+  },
+  "campos_magias_ausentes": [],
+  "magias_sem_classe": [],
+  "associacoes_classe_incertainas": [],
+  "titulos_nao_localizados": [],
+  "nomes_intervalos_invertidos": [
+    "nome-88",
+    "nome-89"
+  ],
+  "avisos": [
+    "OCR não revisado integralmente; erros residuais e ordenação de colunas possíveis.",
+    "Subclasses incluem índice de características por nível; descrições completas permanecem no arquivo da classe por página.",
+    "Categorias podem compartilhar páginas; paginas.json preserva layout de todas as páginas.",
+    "Tabelas de encontros são preservadas como texto de layout, não linhas de banco; Forma Selvagem teve extração tabular preliminar.",
+    "Associações de classe obtidas por correspondência aproximada de OCR, revisar antes de uso.",
+    "Conteúdo destinado à integração privada; verificar direitos antes de redistribuir.",
+    "Não aplicar regras automaticamente sem revisão semântica. Nomes e números podem apresentar OCR residual; duas lacunas d100 já estavam presentes no PDF."
+  ],
+  "correcoes_aplicadas": [
+    "95 títulos de magias normalizados",
+    "Títulos de subclasses, itens, invocações e talentos normalizados",
+    "Normalização de metadados comuns de conjuração e correção de campos específicos",
+    "Erros evidentes de OCR em dados de Forma Selvagem"
+  ],
+  "forma_selvagem_por_ambiente": {
+    "Ártico": 7,
+    "Costa": 12,
+    "Deserto": 21,
+    "Floresta": 37,
+    "Planície": 35,
+    "Colina": 26,
+    "Montanha": 10,
+    "Pântano": 14,
+    "Subterrâneo": 11,
+    "Subaquático": 10
+  },
+  "lacunas_d100_nomes": [
+    {
+      "grupo": "Arábico, Feminino",
+      "intervalo": [
+        99,
+        100
+      ],
+      "motivo": "ausente na página impressa 181, conferido visualmente"
+    },
+    {
+      "grupo": "Mesoamericano, Masculino",
+      "intervalo": [
+        99,
+        100
+      ],
+      "motivo": "ausente na página impressa 188, conferido visualmente"
+    }
+  ]
+}

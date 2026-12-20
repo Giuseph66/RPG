@@ -22,7 +22,7 @@ function PlayerJourneys({ journeys = [], onOpen }: { readonly journeys?: Journey
   </section>;
 }
 
-export function JourneyCampaign({ campaign, quests, onRecordIntent, mapPanel, journalPanel, sessionsPanel, participantsPanel, creaturesPanel, creaturesCatalogPanel, itemsPanel, itemsPending = 0, role, playerJourneys, onOpenPlayerJourney, requestedTabId, onTabChange, availableCharacters: _characters, onCreateSheet: _create, onOpenSheet: _open, raceOptions: _races, classOptions: _classes, onGenerateSheet: _generate, npcs: _npcs, ...panelProps }: JourneyCampaignProps) {
+export function JourneyCampaign({ campaign, quests, onRecordIntent, mapPanel, journalPanel, sessionsPanel, participantsPanel, creaturesPanel, creaturesCatalogPanel, itemsPanel, itemsPending = 0, creaturesPending = 0, role, playerJourneys, onOpenPlayerJourney, requestedTabId, onTabChange, availableCharacters: _characters, onCreateSheet: _create, onOpenSheet: _open, raceOptions: _races, classOptions: _classes, onGenerateSheet: _generate, npcs: _npcs, ...panelProps }: JourneyCampaignProps) {
   const player = role === "player";
   const hasCreatureCatalog = Boolean(creaturesCatalogPanel);
   // Itens e catálogo de criaturas só existem para quem recebe o painel (o mestre); jogador nunca abre por URL.
@@ -44,7 +44,7 @@ export function JourneyCampaign({ campaign, quests, onRecordIntent, mapPanel, jo
     { id: "overview", label: "Visão geral", panel: overview },
     { id: "map", label: "Mapa", panel: mapPanel ?? <p className={styles.muted}>O mapa da campanha ainda não está disponível.</p> },
     { id: "journal", label: player ? "Meu diário" : "Diário", panel: journalPanel ?? <p className={styles.muted}>O diário da campanha ainda não está disponível.</p> },
-    { id: "npcs", label: "Elenco", panel: creaturesPanel ?? <p className={styles.muted}>Selecione uma campanha para ver o elenco.</p> },
+    { id: "npcs", label: creaturesPending > 0 ? `Elenco (${creaturesPending})` : "Elenco", panel: creaturesPanel ?? <p className={styles.muted}>Selecione uma campanha para ver o elenco.</p> },
     ...(hasCreatureCatalog ? [{ id: "creatures", label: "Criaturas", panel: creaturesCatalogPanel }] : []),
     ...(hasItems ? [{ id: "items", label: itemsPending > 0 ? `Itens (${itemsPending})` : "Itens", panel: itemsPanel }] : []),
     ...(player ? [] : [

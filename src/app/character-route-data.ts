@@ -18,6 +18,7 @@ import { TASHA_ADDITIONAL_WIZARD_SPELL_IDS, TASHA_WIZARD_OPTIONAL_PACK_ID, TASHA
 import { TASHA_WIZARD_PUBLISHED_SPELLS } from "@data/classes/tasha-wizard-spells";
 import type { SpellDefinition } from "@domain/contracts/definitions/spell";
 import { composeCharacterRuleContent } from "@domain/character/creation/optional-rules";
+import { XANATHAR_SOURCE_ID } from "@data/rulepacks/manifest";
 import { EXTRACTED_PHB_SPELLS } from "@data/spells/spells-book-catalog";
 import { OPTION_GROUPS } from "@data/evolution/options";
 import { SUBCLASS_CASTING } from "@domain/character/evolution/spell-tables";
@@ -71,12 +72,15 @@ function schoolKey(schoolPtBr: string): string {
  * disponível. Usa o catálogo completo extraído do capítulo 11; o rule pack, quando cobre
  * a magia, fornece o mesmo id (as refs continuam resolvíveis pelo Rules Engine).
  */
-export function spellOptionsFor(character: Character, pack: RulePack | undefined): readonly SheetSpellOption[] {
-  if (!pack) return [];
+export function spellOptionsFor(character: Character, basePack: RulePack | undefined): readonly SheetSpellOption[] {
+  if (!basePack) return [];
+  const composed = composeCharacterRuleContent(basePack, character);
+  const pack = composed.ok ? composed.value : basePack;
+  const bonusKnown = new Map<string, Set<string>>();
   const possessed = character.castingSources.flatMap((source) => [
-    ...source.knownSpellRefs,
-    ...source.preparedSpellRefs,
-    ...source.spellbookRefs,
+    ...(source.knownSpellRefs ?? []),
+    ...(source.preparedSpellRefs ?? []),
+    ...(source.spellbookRefs ?? []),
   ]);
   const preparedSelections = character.preparedSelections ?? [];
   const possessedIds = new Set([
@@ -91,7 +95,11 @@ export function spellOptionsFor(character: Character, pack: RulePack | undefined
   character.classes.forEach((entry) => {
     const subclass = entry.subclassId ? pack.subclasses.get(entry.subclassId) : undefined;
     const listOwner = SUBCLASS_CASTING[String(entry.subclassId)]?.spellListClassId ?? String(entry.classId);
-    for (const grant of (subclass?.spellGrants ?? []).filter((candidate) => !candidate.alwaysPrepared && candidate.level <= entry.level)) addExpanded(String(grant.spellRef.entityId), listOwner);
+    for (const grant of (subclass?.spellGrants ?? []).filter((candidate) => !candidate.alwaysPrepared && candidate.level <= entry.level)) {
+      const id = String(grant.spellRef.entityId);
+      addExpanded(id, listOwner);
+      if (grant.knownWithoutCount) bonusKnown.set(id, new Set([...(bonusKnown.get(id) ?? []), String(entry.classId)]));
+    }
   });
   // Cavaleiro Místico e Trapaceiro Arcano usam a lista de Mago, embora sua
   // concessão seja identificada pela subclasse em grantingRef.
@@ -101,8 +109,9 @@ export function spellOptionsFor(character: Character, pack: RulePack | undefined
   // Opt-in vale por `selectedSupplementIds` (mesmo sem registro de opção automática) ou por seleção de opção do pack.
   const tashaWizard = hasWizardSource && ((character.selectedSupplementIds ?? []).some((id) => String(id) === TASHA_WIZARD_OPTIONAL_PACK_ID) || (character.optionalRuleSelections ?? []).some((selection) => String(selection.supplementId) === TASHA_WIZARD_OPTIONAL_PACK_ID));
   const tashaIds = new Set<string>(tashaWizard ? TASHA_ADDITIONAL_WIZARD_SPELL_IDS : []);
+  const additionalRangerSpellIds = new Set(character.optionalRuleSelections?.filter((selection) => String(selection.optionId) === "ranger.optional-additional-spells").flatMap((selection) => (selection.selectedSpellRefs ?? []).map((ref) => String(ref.entityId))) ?? []);
   const base = EXTRACTED_PHB_SPELLS
-    .filter((spell) => (spell.classes.some((classId) => classIds.has(classId)) || tashaIds.has(spell.id) || expanded.has(spell.id) || expanded.has(String(pack.spells.get(spell.id as never)?.id ?? "")) || possessedIds.has(spell.id)) && (spell.level <= maxSlot || possessedIds.has(spell.id)))
+    .filter((spell) => (spell.classes.some((classId) => classIds.has(classId)) || (classIds.has("ranger") && additionalRangerSpellIds.has(spell.id)) || tashaIds.has(spell.id) || expanded.has(spell.id) || expanded.has(String(pack.spells.get(spell.id as never)?.id ?? "")) || possessedIds.has(spell.id)) && (spell.level <= maxSlot || possessedIds.has(spell.id)))
     .map((spell) => {
       const structured = pack.spells.get(spell.id as never);
       const id = String(structured?.id ?? spell.id);
@@ -110,6 +119,7 @@ export function spellOptionsFor(character: Character, pack: RulePack | undefined
       const expandedOwners = new Set([...(expanded.get(spell.id) ?? []), ...(expanded.get(id) ?? [])]);
       for (const owner of expandedOwners) if (!classes.includes(owner)) classes.push(owner);
       if (tashaIds.has(spell.id) && !classes.includes("wizard")) classes.push("wizard");
+      if (additionalRangerSpellIds.has(id) && !classes.includes("ranger")) classes.push("ranger");
       return {
         ref: { rulesetId: pack.manifest.id, entityId: (structured?.id ?? spell.id) as never },
         name: structured?.name ?? spell.name,
@@ -144,9 +154,30 @@ export function spellOptionsFor(character: Character, pack: RulePack | undefined
       }
     }
   }
+  if (classIds.has("ranger")) {
+    for (const id of additionalRangerSpellIds) {
+      const definition = pack.spells.get(id as never);
+      if (!definition || definition.level > maxSlot || extractedById.has(id) || possessedIds.has(id)) continue;
+      published.push({ ref: { rulesetId: pack.manifest.id, entityId: definition.id }, name: definition.name, level: definition.level, school: definition.school, ritual: definition.ritual, concentration: definition.concentration, classes: definition.classes.map(String) });
+    }
+  }
   const unique = new Map<string, SheetSpellOption>();
   for (const option of [...base, ...legacy, ...published]) unique.set(String(option.ref.entityId), option);
-  return [...unique.values()].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "pt-BR"));
+  for (const definition of pack.spells.values()) {
+    const id = String(definition.id);
+    if (unique.has(id) || !definition.sourceRefs.some((source) => source.sourceId === XANATHAR_SOURCE_ID)) continue;
+    const classes = [...new Set([...definition.classes.map(String), ...(expanded.get(id) ?? [])])];
+    if (!possessedIds.has(id) && (definition.level > maxSlot || !classes.some((classId) => classIds.has(classId)))) continue;
+    unique.set(id, {
+      ref: { rulesetId: pack.manifest.id, entityId: definition.id },
+      name: definition.name, level: definition.level, school: definition.school,
+      ritual: definition.ritual, concentration: definition.concentration, classes,
+    });
+  }
+  return [...unique.values()].map((option) => {
+    const owners = bonusKnown.get(String(option.ref.entityId));
+    return owners ? { ...option, bonusKnownClassIds: [...owners] } : option;
+  }).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "pt-BR"));
 }
 
 /** Junta as linhas quebradas do PDF; parágrafo novo só após frase encerrada em linha curta. */
@@ -172,28 +203,31 @@ const SCHOOL_LABEL_PT: Readonly<Record<string, string>> = {
   evocation: "Evocação", illusion: "Ilusão", necromancy: "Necromancia", transmutation: "Transmutação",
 };
 
-/** SpellInfo das magias publicadas pelo Tasha (sem texto no TXT do PHB): campos estruturados + resumo narrativo + página. */
+/** SpellInfo dos complementos: campos estruturados, resumo narrativo e referência da fonte. */
 function publishedSpellInfo(definition: SpellDefinition): SpellInfo {
   const range = definition.range.kind === "distance"
     ? definition.range.distanceCm === undefined ? "Distância não informada" : `${(definition.range.distanceCm / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} m`
-    : "Pessoal";
+    : definition.range.kind === "touch" ? "Toque" : definition.range.kind === "special" ? "Especial" : "Pessoal";
   const unit = (amount: number, one: string, many: string) => `${amount} ${amount === 1 ? one : many}`;
   const duration = definition.duration;
   const time = duration.kind === "instantaneous" ? "Instantânea"
     : duration.kind === "rounds" ? duration.amount === undefined ? "Duração não informada" : unit(duration.amount, "rodada", "rodadas")
     : duration.kind === "minutes" ? duration.amount === undefined ? "Duração não informada" : unit(duration.amount, "minuto", "minutos")
-    : String(duration.kind);
+    : duration.kind === "hours" ? duration.amount === undefined ? "Duração não informada" : unit(duration.amount, "hora", "horas")
+    : duration.kind === "until-dispelled" ? "Até ser dissipada" : "Especial";
   const timed = duration.kind === "instantaneous" ? time : definition.concentration ? `Concentração, até ${time}` : time;
   const parts = [definition.components.verbal ? "V" : "", definition.components.somatic ? "S" : "", definition.components.material ? `M (${definition.components.material.descriptionSummary})` : ""].filter(Boolean);
-  const narrative = definition.effects.flatMap((effect) => effect.kind === "narrative" ? [effect.description] : []);
+  const narrative = definition.effects.flatMap((effect) => "description" in effect ? [effect.description] : []);
   const higher = definition.higherLevels.kind === "custom" ? definition.higherLevels.description : undefined;
   const page = definition.sourceRefs[0]?.printedPage;
+  const source = definition.sourceRefs[0]?.sourceId === XANATHAR_SOURCE_ID ? "Guia de Xanathar" : "Tasha — Caldeirão de Tudo";
+  const castingTime = definition.castingTime;
   return {
     name: definition.name, level: definition.level, school: SCHOOL_LABEL_PT[definition.school] ?? definition.school,
-    castingTime: definition.castingTime.kind === "action" ? "1 ação" : String(definition.castingTime.kind),
+    castingTime: castingTime.kind === "action" ? "1 ação" : castingTime.kind === "bonus-action" ? "1 ação bônus" : castingTime.kind === "reaction" ? "1 reação" : castingTime.kind === "minutes" ? unit(castingTime.amount ?? 1, "minuto", "minutos") : unit(castingTime.amount ?? 1, "hora", "horas"),
     range, components: parts.join(", "), duration: timed, ritual: definition.ritual, description: narrative,
     ...(higher ? { higherLevels: higher } : {}),
-    source: `Tasha — Caldeirão de Tudo${page ? `, p. ${page}` : ""}`,
+    source: `${source}${page ? `, p. ${page}` : ""}`,
   };
 }
 
@@ -222,9 +256,10 @@ export function spellInfoFor(pack: RulePack | undefined): SpellInfoLookup {
         source: `Livro do Jogador, p. ${book.source.printedPage}`,
       };
     }
-    // Fallback só para as sete magias Tasha; independe do pack passado (visibilidade é gate opt-in de spellOptionsFor).
+    // As magias dos complementos possuem resumo estruturado e referência próprios.
     if (!info) {
-      const published = TASHA_WIZARD_PUBLISHED_SPELLS.find((entry) => String(entry.id) === spellId);
+      const definition = pack?.spells.get(spellId as never);
+      const published = definition?.sourceRefs.some((source) => source.sourceId === XANATHAR_SOURCE_ID) ? definition : TASHA_WIZARD_PUBLISHED_SPELLS.find((entry) => String(entry.id) === spellId);
       if (published) info = publishedSpellInfo(published);
     }
     cache.set(spellId, info);
@@ -396,7 +431,12 @@ export function featureInfoFor(pack: RulePack | undefined, blocks: readonly Feat
         ? feature.name.split(" / ").map((name) => `${featureId.split("-feature-level-")[0]}.${slug(name)}`)
         : [`${CLASS_SLUG[featureId.split(".")[0]] ?? featureId.split(".")[0]}.${slug(feature.name)}`];
     const found = keys.map((key) => byId.get(key)).filter((block): block is FeatureTextBlock => Boolean(block));
-    if (found.length === 0) return undefined;
+    if (found.length === 0) {
+      const source = feature.sourceRefs.find((entry) => entry.sourceId === XANATHAR_SOURCE_ID);
+      if (!source) return undefined;
+      const paragraphs = feature.effects.flatMap((effect) => effect.kind === "narrative" ? [effect.description] : []);
+      return { name: feature.name, paragraphs, source: `Guia de Xanathar, p. ${source.printedPage}` };
+    }
     const paragraphs = found.flatMap((block) => reflow(block.text.split("\n").slice(1).join("\n")));
     const page = found[0].printedPages[0];
     const info: FeatureInfo = { name: feature.name, paragraphs: paragraphs.filter((paragraph) => !/^\d+$/.test(paragraph)), ...(page ? { source: `Livro do Jogador, p. ${page}` } : {}) };
@@ -504,7 +544,15 @@ export function subclassInfoFor(pack: RulePack | undefined, sections: readonly C
         return [{ level: Number(level), name: titleCase(block.name), paragraphs }];
       }).sort((a, b) => a.level - b.level);
       const intro = section ? introAfterHeading(section.text, subclass.name) : [];
-      if (intro.length > 0 || features.length > 0) info = { name: subclass.name, intro, features };
+      if (subclass.sourceRefs.some((source) => source.sourceId === XANATHAR_SOURCE_ID)) {
+        const granted = subclass.featureGrants.flatMap((grant) => {
+          const feature = pack.features.get(grant.featureRef.entityId);
+          if (!feature) return [];
+          const paragraphs = feature.effects.flatMap((effect) => effect.kind === "narrative" ? [effect.description] : []);
+          return [{ level: grant.level, name: feature.name, paragraphs }];
+        });
+        info = { name: subclass.name, intro, features: granted };
+      } else if (intro.length > 0 || features.length > 0) info = { name: subclass.name, intro, features };
     }
     cache.set(subclassId, info);
     return info;

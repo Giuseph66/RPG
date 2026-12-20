@@ -36,6 +36,11 @@ function isSessionRecord(value: unknown): value is CampaignSession {
     }
     if (encounter.activeCombatantKey !== undefined && (typeof encounter.activeCombatantKey !== "string" || !keys.has(encounter.activeCombatantKey))) return false;
   }
+  if (record.combats !== undefined && (!Array.isArray(record.combats) || !record.combats.every((item) => {
+    if (typeof item !== "object" || item === null) return false;
+    const combat = item as Record<string, unknown>;
+    return typeof combat.id === "string" && Number.isInteger(combat.round) && Array.isArray(combat.combatants) && typeof combat.endedAt === "string";
+  }))) return false;
   if (typeof record.createdAt !== "string" || typeof record.updatedAt !== "string") return false;
   if (record.startedAt !== undefined && typeof record.startedAt !== "string") return false;
   if (record.endedAt !== undefined && typeof record.endedAt !== "string") return false;

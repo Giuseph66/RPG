@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act } from "react";
 import { fireEvent, mount } from "@components/ui/testUtils";
 import { asAccountId, asUuid } from "@domain/contracts/ids";
-import { ok } from "@domain/contracts/errors";
+import { appError, err, ok } from "@domain/contracts/errors";
+import { asRevision } from "@domain/contracts/versioning";
 import type { SessionService } from "@application/session";
 import { SessionPanel } from "./SessionPanel";
 
@@ -48,22 +50,7 @@ describe("SessionPanel", () => {
     setter?.call(inputs[0], "5"); inputs[0].dispatchEvent(new Event("input", { bubbles: true }));
     await fireEvent([...mounted.container.querySelectorAll("button")].find((item) => item.textContent?.includes("Criar sessão"))!, new MouseEvent("click", { bubbles: true }));
     expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ campaignId, accountId, number: 5 }));
-    expect(mounted.container.textContent).toContain("identidade local neste dispositivo");
-    await mounted.unmount();
-  });
-
-  it("mostra presença, preserva estado salvo e envia alterações", async () => {
-    const service = fakeSession();
-    const item = plannedSession();
-    const setAttendance = vi.fn(async () => ok(item));
-    Object.assign(service, { list: vi.fn(async () => ok([item] as const)), setAttendance });
-    const mounted = await mount(<SessionPanel session={service} authSession={authSession} campaignId={campaignId} canManage characters={[{ id: item.attendance[0].characterId, name: "Artemis", playerId: accountId }]} />);
-    expect(mounted.container.textContent).toContain("Presença");
-    const checkbox = mounted.container.querySelector<HTMLInputElement>(`input[type="checkbox"]`)!;
-    expect(checkbox.checked).toBe(true);
-    checkbox.click();
-    await fireEvent([...mounted.container.querySelectorAll("button")].find((button) => button.textContent?.includes("Salvar presença"))!, new MouseEvent("click", { bubbles: true }));
-    expect(setAttendance).toHaveBeenCalledWith(item.id, accountId, [{ characterId: item.attendance[0].characterId, playerId: accountId, present: false }]);
+    expect(mounted.container.textContent).toContain("Salvo só neste aparelho");
     await mounted.unmount();
   });
 
@@ -72,9 +59,9 @@ describe("SessionPanel", () => {
     const onRefreshSync = vi.fn(async () => undefined);
     const mounted = await mount(<SessionPanel session={service} authSession={authSession} campaignId={campaignId} syncState="error" syncMessage="A sessão continua neste aparelho." onRefreshSync={onRefreshSync} />);
 
-    expect(mounted.container.textContent).toContain("Erro de sincronização");
+    expect(mounted.container.textContent).toContain("ainda não chegou à mesa");
     expect(mounted.container.textContent).toContain("A sessão continua neste aparelho.");
-    const retry = [...mounted.container.querySelectorAll("button")].find((button) => button.textContent?.includes("Tentar sincronizar"));
+    const retry = [...mounted.container.querySelectorAll("button")].find((button) => button.textContent?.includes("Tentar enviar de novo"));
     expect(retry).toBeDefined();
     await fireEvent(retry!, new MouseEvent("click", { bubbles: true }));
     expect(onRefreshSync).toHaveBeenCalledOnce();
@@ -89,7 +76,7 @@ describe("SessionPanel", () => {
       .mockResolvedValueOnce(ok([item] as const));
     Object.assign(service, { list });
     const mounted = await mount(<SessionPanel session={service} authSession={authSession} campaignId={campaignId} syncHydration={{ revision: 1 }} />);
-    expect(mounted.container.textContent).toContain("Nenhuma sessão registrada ainda.");
+    expect(mounted.container.textContent).toContain("Nenhuma sessão ainda");
 
     await mounted.rerender(<SessionPanel session={service} authSession={authSession} campaignId={campaignId} syncHydration={{ revision: 2 }} />);
     expect(list).toHaveBeenCalledTimes(2);
@@ -106,16 +93,273 @@ describe("SessionPanel", () => {
     expect(mounted.container.textContent).toContain("Sessão 1 · Sessão teste");
     expect(mounted.container.textContent).toContain("Resumo compartilhado");
     expect(mounted.container.textContent).not.toContain("Nova sessão");
-    expect(mounted.container.textContent).not.toContain("Encerrar");
+    expect(mounted.container.textContent).not.toContain("Encerrar sessão");
     expect(mounted.container.textContent).not.toContain("Salvar notas");
-    expect(mounted.container.textContent).toContain("Ordem do encontro");
+    expect(mounted.container.textContent).toContain("Combate 1");
     expect(mounted.container.textContent).toContain("PV 7/10");
     expect(mounted.container.textContent).toContain("Em turno");
     expect(mounted.container.textContent).toContain("Rodada 2");
     expect(mounted.container.textContent).not.toContain("Próximo turno");
-    expect(mounted.container.textContent).not.toContain("Nova rodada");
+    expect(mounted.container.textContent).not.toContain("combate novo");
+    expect(mounted.container.textContent).not.toContain("Encerrar combate");
     expect(mounted.container.querySelector("select")).toBeNull();
-    expect(mounted.container.querySelector("textarea")?.readOnly).toBe(true);
+    expect(mounted.container.querySelector("textarea")).toBeNull();
+    expect(mounted.container.querySelector("input")).toBeNull();
     await mounted.unmount();
+  });
+
+  type Item = ReturnType<typeof plannedSession> & { notes: string; title: string; status: "planned" | "active" | "ended" };
+  /** Serviço com memória: grava, sobe a revisão e devolve conflito como o real. */
+  function liveSession(...initial: Item[]) {
+    const items = new Map(initial.map((item) => [String(item.id), item]));
+    const order: string[] = [];
+    const change = (name: string, id: unknown, patch: object) => { order.push(name); const next = { ...items.get(String(id))!, ...patch, revision: items.get(String(id))!.revision + 1 } as Item; items.set(String(id), next); return ok(next); };
+    const service = fakeSession();
+    const updateDetails = vi.fn(async (id: unknown, _account: unknown, patch: { notes?: string; title?: string; number?: number }, baseNotes?: string) => {
+      const current = items.get(String(id))!;
+      if (patch.notes !== undefined && baseNotes !== undefined && current.notes !== baseNotes) return err(appError.conflict(asRevision(current.revision), asRevision(current.revision)));
+      return change("salvar", id, patch);
+    });
+    Object.assign(service, {
+      list: vi.fn(async () => ok([...items.values()])), get: vi.fn(async (id: unknown) => ok(items.get(String(id))!)), updateDetails,
+      setAttendance: vi.fn(async (id: unknown, _account: unknown, attendance: unknown) => change("presença", id, { attendance })),
+      end: vi.fn(async (id: unknown, _account: unknown, summary: string) => change("encerrar", id, { status: "ended", summary })),
+      reopen: vi.fn(async (id: unknown) => change("reabrir", id, { status: "active" })),
+      setEncounter: vi.fn(async (id: unknown, _account: unknown, encounter: unknown) => change("combate", id, { encounter })),
+      finishCombat: vi.fn(async (id: unknown) => { const { encounter, combats = [] } = items.get(String(id)) as unknown as { encounter: object; combats?: object[] }; return change("fim do combate", id, { encounter: undefined, combats: [...combats, { ...encounter, id: `c${combats.length}`, endedAt: "2026-01-01T00:00:00Z" }] }); }),
+    });
+    return { service, items, order, updateDetails, remote: (id: unknown, patch: object) => { change("remoto", id, patch); } };
+  }
+  const field = (container: HTMLElement, label: string) => {
+    const owner = [...container.querySelectorAll("label")].find((item) => item.textContent?.startsWith(label))!;
+    return container.ownerDocument.getElementById(owner.htmlFor) as HTMLInputElement | HTMLTextAreaElement;
+  };
+  async function type(element: HTMLInputElement | HTMLTextAreaElement, text: string) {
+    const prototype = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(prototype, "value")!.set!.call(element, text);
+    await fireEvent(element, new Event("input", { bubbles: true }));
+  }
+  const leave = (element: HTMLElement) => fireEvent(element, new FocusEvent("focusout", { bubbles: true }));
+  const press = (container: HTMLElement, label: string) => fireEvent([...container.querySelectorAll("button")].find((button) => button.textContent?.includes(label))!, new MouseEvent("click", { bubbles: true }));
+  const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  const panel = (service: SessionService, extra: object = {}) => <SessionPanel session={service} authSession={authSession} campaignId={campaignId} canManage {...extra} />;
+
+  describe("edição com salvamento automático", () => {
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it("grava as anotações sozinho depois da pausa, uma vez só, e avisa que salvou", async () => {
+      const item = plannedSession() as Item;
+      const { service, updateDetails } = liveSession(item);
+      const mounted = await mount(panel(service));
+      expect([...mounted.container.querySelectorAll("button")].some((button) => button.textContent?.startsWith("Salvar"))).toBe(false);
+      const notes = field(mounted.container, "Anotações");
+      await type(notes, "A ponte"); await wait(300); await type(notes, "A ponte caiu");
+      expect(updateDetails).not.toHaveBeenCalled();
+      expect(mounted.container.textContent).toContain("Salvando…");
+      await wait(1_000);
+      expect(updateDetails).toHaveBeenCalledTimes(1);
+      expect(updateDetails).toHaveBeenCalledWith(item.id, accountId, { notes: "A ponte caiu" }, "");
+      expect(mounted.container.textContent).toContain("Salvo");
+      await mounted.unmount();
+    });
+
+    it("quem digita sem parar também é salvo, sem perder letra nem cair em falso conflito", async () => {
+      const { service, items } = liveSession(plannedSession() as Item);
+      const mounted = await mount(panel(service));
+      const notes = field(mounted.container, "Anotações");
+      let text = "";
+      for (let index = 0; index < 24; index += 1) { text += "ab "; await type(notes, text); await wait(400); }
+      expect([...items.values()][0]!.notes.length).toBeGreaterThan(0);
+      expect(notes.value).toBe(text);
+      expect(mounted.container.textContent).not.toContain("outro aparelho");
+      await wait(1_000);
+      expect([...items.values()][0]!.notes).toBe(text);
+      await mounted.unmount();
+    });
+
+    it("edita número e nome; espaço no fim do nome não some enquanto a pessoa escreve", async () => {
+      const item = plannedSession() as Item;
+      const { service, items } = liveSession(item);
+      const mounted = await mount(panel(service));
+      const title = field(mounted.container, "Nome da sessão");
+      await type(title, "A ponte "); await wait(1_000);
+      expect(title.value).toBe("A ponte ");
+      await type(title, "A ponte do troll"); await leave(title); await wait(0);
+      const number = field(mounted.container, "Número");
+      await type(number, "0"); await leave(number); await wait(0);
+      expect(mounted.container.textContent).toContain("Use 1 ou mais");
+      expect(items.get(String(item.id))!.number).toBe(1);
+      await type(number, "12"); await leave(number); await wait(0);
+      expect(items.get(String(item.id))).toMatchObject({ number: 12, title: "A ponte do troll" });
+      expect(mounted.container.textContent).toContain("Sessão 12 · A ponte do troll");
+      await mounted.unmount();
+    });
+
+    it("sair da tela ou recolher a sessão não perde o que foi digitado", async () => {
+      const item = plannedSession() as Item;
+      const { service, items } = liveSession(item);
+      const mounted = await mount(panel(service));
+      await type(field(mounted.container, "Anotações"), "Antes de trocar de aba");
+      await mounted.unmount();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(items.get(String(item.id))!.notes).toBe("Antes de trocar de aba");
+    });
+
+    it("anotação mudada em outro aparelho: não sobrescreve nada até a pessoa escolher", async () => {
+      const item = plannedSession() as Item;
+      for (const [choice, expected] of [["Ficar com o meu", "Meu texto"], ["Usar o do outro aparelho", "Texto do tablet"]] as const) {
+        const { service, items, remote } = liveSession(item);
+        const mounted = await mount(panel(service));
+        await type(field(mounted.container, "Anotações"), "Meu texto");
+        remote(item.id, { notes: "Texto do tablet" });
+        await wait(1_000);
+        expect(items.get(String(item.id))!.notes).toBe("Texto do tablet");
+        expect(field(mounted.container, "Anotações").value).toBe("Meu texto");
+        await press(mounted.container, choice); await wait(0);
+        expect(field(mounted.container, "Anotações").value).toBe(expected);
+        expect(items.get(String(item.id))!.notes).toBe(expected);
+        await mounted.unmount();
+      }
+    });
+
+    it("sem edição aberta, o texto novo vindo do sync aparece sozinho", async () => {
+      const item = plannedSession() as Item;
+      const { service, remote } = liveSession(item);
+      const mounted = await mount(panel(service, { syncHydration: {} }));
+      await type(field(mounted.container, "Anotações"), "Primeira"); await wait(1_000);
+      remote(item.id, { notes: "Corrigida no tablet" });
+      await mounted.rerender(panel(service, { syncHydration: {} }));
+      expect(field(mounted.container, "Anotações").value).toBe("Corrigida no tablet");
+      await mounted.unmount();
+    });
+
+    it("presença salva no toque, e quem já saiu da mesa continua no registro", async () => {
+      const gone = { characterId: asUuid("00000000-0000-4000-8000-000000000009"), playerId: accountId, present: true };
+      const base = plannedSession();
+      const item = { ...base, attendance: [...base.attendance, gone] } as Item;
+      const { service, items } = liveSession(item);
+      const mounted = await mount(panel(service, { characters: [{ id: base.attendance[0]!.characterId, name: "Artemis", playerId: accountId }] }));
+      const checkbox = mounted.container.querySelector<HTMLInputElement>(`input[type="checkbox"]`)!;
+      expect(checkbox.checked).toBe(true);
+      await act(async () => { checkbox.click(); }); await wait(0);
+      expect(items.get(String(item.id))!.attendance).toEqual([gone, { characterId: base.attendance[0]!.characterId, playerId: accountId, present: false }]);
+      await mounted.unmount();
+    });
+
+    it("Encerrar grava primeiro o texto que acabou de ser digitado", async () => {
+      const item = { ...plannedSession(), status: "active" } as Item;
+      const { service, items, order } = liveSession(item);
+      const mounted = await mount(panel(service));
+      await type(field(mounted.container, "Anotações"), "Fim da noite");
+      await press(mounted.container, "Encerrar sessão"); await wait(0);
+      expect(order).toEqual(["salvar", "encerrar"]);
+      expect(items.get(String(item.id))).toMatchObject({ status: "ended", notes: "Fim da noite", summary: "Fim da noite" });
+      await mounted.unmount();
+    });
+
+    it("falha ao gravar mantém o texto e oferece tentar de novo", async () => {
+      const item = plannedSession() as Item;
+      const { service, items, updateDetails } = liveSession(item);
+      updateDetails.mockResolvedValueOnce(err(appError.storageUnavailable("Sem espaço no aparelho.")) as never);
+      const mounted = await mount(panel(service));
+      await type(field(mounted.container, "Anotações"), "Não pode sumir"); await wait(1_000);
+      expect(mounted.container.textContent).toContain("Sem espaço no aparelho.");
+      expect(field(mounted.container, "Anotações").value).toBe("Não pode sumir");
+      await press(mounted.container, "Tentar de novo"); await wait(0);
+      expect(items.get(String(item.id))!.notes).toBe("Não pode sumir");
+      await mounted.unmount();
+    });
+
+    it("empate na iniciativa: reordena só dentro do empate, e a vez segue a ordem escolhida", async () => {
+      const npc = (suffix: string, name: string) => ({ id: asUuid(`00000000-0000-4000-8000-0000000000${suffix}`), kind: "enemy" as const, name, description: "", linkedEntityIds: [], createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" });
+      const npcs = [npc("b1", "Ana"), npc("b2", "Bia"), npc("b3", "Caio"), npc("b4", "Davi"), npc("b5", "Edu")];
+      const score = (index: number, initiative: number) => ({ entityType: "npc" as const, entityId: npcs[index]!.id, initiative });
+      // Lançados fora de ordem: 16, 20, 27, 20, 20.
+      const item = { ...plannedSession(), status: "active", encounter: { round: 1, activeCombatantKey: `npc:${npcs[2]!.id}`, combatants: [score(4, 16), score(0, 20), score(2, 27), score(1, 20), score(3, 20)] } } as unknown as Item;
+      const { service } = liveSession(item);
+      const mounted = await mount(panel(service, { npcs }));
+      const names = () => [...mounted.container.querySelectorAll("ol strong")].map((entry) => entry.textContent);
+      const handles = () => [...mounted.container.querySelectorAll<HTMLButtonElement>("[data-handle]")];
+      expect(names()).toEqual(["Caio", "Ana", "Bia", "Davi", "Edu"]);
+      expect(handles()).toHaveLength(3);
+      const key = async (index: number, name: string) => { await fireEvent(handles()[index]!, new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })); await wait(0); };
+      await key(2, "ArrowUp"); await key(1, "ArrowUp");
+      expect(names()).toEqual(["Caio", "Davi", "Ana", "Bia", "Edu"]);
+      expect(document.activeElement).toBe(handles()[0]);
+      await key(0, "ArrowUp");
+      expect(names()).toEqual(["Caio", "Davi", "Ana", "Bia", "Edu"]);
+      await press(mounted.container, "Próximo turno"); await wait(0);
+      expect(mounted.container.querySelector("ol li[data-active] strong")?.textContent).toBe("Davi");
+      await mounted.unmount();
+    });
+
+    it("encerrar deixa a sessão no lugar e dá para reabrir", async () => {
+      const active = { ...plannedSession(), number: 4, title: "Agora", status: "active" } as Item;
+      const other = { ...plannedSession(), id: asUuid("00000000-0000-4000-8000-0000000000a2"), number: 3, title: "Antes" } as Item;
+      const { service, items } = liveSession(active, other);
+      const mounted = await mount(panel(service));
+      const order = () => [...mounted.container.querySelectorAll("button[aria-expanded]")].map((button) => [button.textContent?.includes("Agora"), button.getAttribute("aria-expanded")]);
+      const before = order();
+      await press(mounted.container, "Encerrar sessão"); await wait(0);
+      expect(items.get(String(active.id))!.status).toBe("ended");
+      expect(order()).toEqual(before);
+      await press(mounted.container, "Reabrir sessão"); await wait(0);
+      expect(items.get(String(active.id))!.status).toBe("active");
+      expect(mounted.container.textContent).toContain("Iniciar combate");
+      await mounted.unmount();
+    });
+
+    it("vários combates: presentes entram sozinhos, iniciativa na linha, histórico e repetição com as mesmas criaturas", async () => {
+      const hero = (suffix: string, name: string) => ({ id: asUuid(`00000000-0000-4000-8000-0000000000${suffix}`), name, playerId: accountId, initiative: 2 });
+      const characters = [hero("c1", "Artemis"), hero("c2", "Boris"), hero("c3", "Ausente")];
+      const wolf = { id: asUuid("00000000-0000-4000-8000-0000000000b1"), kind: "animal" as const, name: "Lobo", description: "", linkedEntityIds: [], createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" };
+      const item = { ...plannedSession(), status: "active", attendance: characters.map(({ id, playerId, name }) => ({ characterId: id, playerId, present: name !== "Ausente" })) } as Item;
+      const { service, items } = liveSession(item);
+      const mounted = await mount(panel(service, { characters, npcs: [wolf] }));
+      const names = () => [...mounted.container.querySelectorAll("ol li[style], ol li strong")].map((entry) => entry.textContent);
+      const score = (name: string) => mounted.container.querySelector<HTMLInputElement>(`input[aria-label="Iniciativa de ${name}"]`)!;
+      const stored = () => items.get(String(item.id)) as unknown as { encounter?: { round: number; activeCombatantKey?: string; combatants: { entityId: string; initiative: number; waiting?: true }[] }; combats?: { combatants: unknown[] }[] };
+
+      await press(mounted.container, "Iniciar combate"); await wait(0);
+      expect(names()).toEqual(["Artemis", "Boris"]);
+      expect(mounted.container.textContent).toContain("Faltam 2 iniciativas");
+      expect(mounted.container.textContent).toContain("bônus +2");
+      const select = mounted.container.querySelector("select")!;
+      expect([...select.options].map((option) => option.text)).toEqual(["Personagem ou criatura", "Ausente · Personagem", "Lobo · Animal"]);
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, `npc:${wolf.id}`);
+      await fireEvent(select, new Event("change", { bubbles: true })); await press(mounted.container, "Adicionar"); await wait(0);
+
+      // Duas iniciativas seguidas, sem esperar a gravação da primeira.
+      await type(score("Boris"), "20"); await leave(score("Boris")); await type(score("Lobo"), "14"); await leave(score("Lobo")); await wait(0);
+      expect(names()).toEqual(["Boris", "Lobo", "Artemis"]);
+      expect(stored().encounter!.combatants.map((entry) => [entry.initiative, entry.waiting])).toEqual(expect.arrayContaining([[20, undefined], [14, undefined], [0, true]]));
+      // Quem ainda não disse a iniciativa não entra na vez.
+      await press(mounted.container, "Começar turnos"); await press(mounted.container, "Próximo turno"); await press(mounted.container, "Próximo turno"); await wait(0);
+      expect(stored().encounter).toMatchObject({ round: 2, activeCombatantKey: `character:${characters[1]!.id}` });
+
+      await press(mounted.container, "Encerrar combate"); await wait(0);
+      expect(stored().encounter).toBeUndefined();
+      expect(stored().combats).toHaveLength(1);
+      expect(mounted.container.textContent).toContain("2 rodadas · contra Lobo");
+      await press(mounted.container, "Começar outro com estas criaturas"); await wait(0);
+      expect(mounted.container.textContent).toContain("Combate 2");
+      expect(stored().encounter!.combatants).toHaveLength(3);
+      expect(stored().encounter!.combatants.every((entry) => entry.waiting)).toBe(true);
+      expect(stored().combats).toHaveLength(1);
+      await mounted.unmount();
+    });
+
+    it("já abre a sessão em andamento e mostra uma por vez", async () => {
+      const planned = { ...plannedSession(), number: 3, title: "Próxima" } as Item;
+      const active = { ...plannedSession(), id: asUuid("00000000-0000-4000-8000-0000000000a2"), number: 2, title: "Agora", status: "active" } as Item;
+      const { service } = liveSession(planned, active);
+      const mounted = await mount(panel(service));
+      const toggles = () => [...mounted.container.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")];
+      expect(toggles().map((button) => [button.textContent?.includes("Agora"), button.getAttribute("aria-expanded")])).toEqual([[false, "false"], [true, "true"]]);
+      await fireEvent(toggles()[0]!, new MouseEvent("click", { bubbles: true }));
+      expect(toggles().map((button) => button.getAttribute("aria-expanded"))).toEqual(["true", "false"]);
+      await mounted.unmount();
+    });
   });
 });

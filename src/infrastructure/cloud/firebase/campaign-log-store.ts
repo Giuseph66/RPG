@@ -42,9 +42,24 @@ export function createFirestoreCampaignLog(firestore: Firestore): CampaignLogPor
     },
     watch(campaignId, onEntries, onError) {
       const recent = query(collection(firestore, "campaigns", campaignId, "log"), orderBy("createdAt", "desc"), limit(CAMPAIGN_LOG_WINDOW));
-      return onSnapshot(recent, (snapshot) => {
-        onEntries(snapshot.docs.flatMap((item) => toEntry(item.data(), campaignId) ?? []));
-      }, (cause) => onError?.(cause));
+      // O Firestore encerra o listener quando ele falha; reabrir mantém o histórico vivo sem recarregar o app.
+      let ended = false;
+      let attempt = 0;
+      let retry: ReturnType<typeof setTimeout> | undefined;
+      let stop: (() => void) | undefined;
+      const start = () => {
+        stop = onSnapshot(recent, (snapshot) => {
+          attempt = 0;
+          onEntries(snapshot.docs.flatMap((item) => toEntry(item.data(), campaignId) ?? []));
+        }, (cause) => {
+          if (ended) return;
+          if (attempt === 0) onError?.(cause);
+          retry = setTimeout(start, Math.min(2_000 * 2 ** attempt, 60_000));
+          attempt += 1;
+        });
+      };
+      start();
+      return () => { ended = true; if (retry !== undefined) clearTimeout(retry); stop?.(); };
     },
   };
 }

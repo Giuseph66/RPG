@@ -31,6 +31,7 @@ import { createDiceOverlayController, type DiceOverlayController } from "@featur
 import { catalogItemsFromCreatureStatBlocks, createCompendiumService } from "@application/compendium";
 import { loadPhbPtBrLocal2017 } from "@data/rulepacks/phb-ptbr-local-2017";
 import { createLazyCompendiumLoader } from "./lazy-compendium";
+import { xanatharCompendiumItemsFor } from "./xanathar-compendium";
 import { registerPwa, type PwaPlatform, type RegisteredPwa } from "@infrastructure/pwa";
 import { deriveCharacter } from "@domain/rules";
 import { deriveActionCapabilities, type DeriveActionCapabilitiesResult } from "@application/character/action-capabilities";
@@ -65,7 +66,7 @@ import { createCharacterDraft } from "@domain/character/creation";
 import { createCreatureApplicationRuntime, createWildShapeApplicationService, type CreatureApplicationRuntime } from "@application/character/wild-shape-service";
 import type { CreationWizardService } from "@features/character/creation";
 import type { JournalDraftState } from "@domain/campaign/journal";
-import type { AuthPort } from "@application/ports/auth-port";
+import type { AuthPort, AuthSession } from "@application/ports/auth-port";
 import type { AccountAvailability, AccountSyncState } from "@features/account";
 import type { AssetTransferPort } from "@application/ports/asset-transfer";
 import type { PortraitRemoteStore } from "@application/ports/portrait-store";
@@ -476,12 +477,12 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
   const assetTransfer = options.assetTransfer ?? (firebaseApp && cloud && auth
     ? cloud.createFirestoreMapAssetTransferAdapter({
         firestore: cloud.getFirestoreClient(firebaseApp).firestore,
-        isAuthenticated: () => auth.currentSession() !== null,
+        isAuthenticated: () => isConfirmed(auth.currentSession()),
         // Referências antigas continuam legíveis sem inicializar Storage para
         // as novas escritas Firestore; o adapter legado só nasce nesse fallback.
         legacy: () => cloud.createFirebaseAssetStorageAdapter({
           app: firebaseApp,
-          isAuthenticated: () => auth.currentSession() !== null,
+          isAuthenticated: () => isConfirmed(auth.currentSession()),
         }),
       })
     : undefined);
@@ -730,7 +731,10 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
     const loadCompendiumCatalog = createLazyCompendiumLoader(compendiumService, () => {
       // Criaturas publicadas viram a categoria “Criaturas” de Regras; blocos da campanha ficam fora.
       const published = wildShape.listCatalog({});
-      return published.ok ? catalogItemsFromCreatureStatBlocks(published.value, { id: activePack.manifest.id, version: activePack.manifest.version }) : [];
+      return [
+        ...(published.ok ? catalogItemsFromCreatureStatBlocks(published.value, { id: activePack.manifest.id, version: activePack.manifest.version }) : []),
+        ...xanatharCompendiumItemsFor(activePack),
+      ];
     });
 
     // `executionsHolder` liga a lista reativa de capacidades (recalculada a cada snapshot de
@@ -1008,7 +1012,7 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
         if (current?.portraitAssetId) void portraits.publishExisting(current.portraitAssetId, current.campaignId, current.ownerUid);
       });
       unsubscribePortraitAuth = auth.observeSession((session) => {
-        if (!session) return;
+        if (!isConfirmed(session)) return;
         void characterRepository.list().then(async (listed) => {
           if (!listed.ok) return;
           for (const summary of listed.value) {
@@ -1057,6 +1061,11 @@ export function hasPendingApplicationWork(services: ApplicationServices, journal
   // `error` também mantém texto não persistido no dispatcher; só clean/saved
   // significam que o draft foi descartado ou gravado com sucesso.
   return journalState !== undefined && journalState.status !== "clean" && journalState.status !== "saved";
+}
+
+/** Conta confirmada pelo servidor; a salva no aparelho ainda não pode falar com a nuvem. */
+function isConfirmed(session: AuthSession | null): boolean {
+  return session !== null && !session.access;
 }
 
 function accountSyncState(snapshot: SyncRuntimeSnapshot): AccountSyncState {

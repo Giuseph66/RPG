@@ -6,7 +6,7 @@ import { type Revision } from "@domain/contracts/versioning";
 import { type CharacterRepository } from "@application/ports/character-repository";
 import { type TransactionContext, type UnitOfWork } from "@application/ports/unit-of-work";
 import { type IdGenerator } from "@application/ports/id-generator";
-import { toJsonSnapshot, type SyncOutboxService } from "@application/sync";
+import { changedFieldsOf, toJsonSnapshot, type SyncOutboxService } from "@application/sync";
 import { asCommandId } from "@domain/contracts/ids";
 import { exitReasonFromState, resolveExitWildShape } from "@domain/rules/wild-shape";
 
@@ -61,6 +61,9 @@ function withCharacterSync(repository: CharacterRepository, options: CharacterSy
     // Numa mesa, a cópia pessoal do dono continua sendo atualizada a cada gravação: é ela que garante que
     // desvincular, revogar o acesso ou apagar a campanha nunca levem a ficha do jogador junto.
     const owner = resolveOwner();
+    // Só vale quando a edição partiu exatamente da versão gravada; entrar ou sair de campanha nunca é mesclado.
+    const changed = previous?.ok && previous.value.revision === expectedRevision ? changedFieldsOf(previous.value, character) : undefined;
+    const mergeable = changed && !changed.includes("campaignId") ? { changedFields: changed } : {};
     const mirrorOwner = character.campaignId !== undefined && owner !== undefined && isOwnCharacter(character, owner) ? owner : undefined;
     const notify = (saved: Result<Revision, AppError>) => {
       if (saved.ok && options.onCommitted && !context) options.onCommitted(previous?.ok ? previous.value : undefined, { ...character, revision: saved.value });
@@ -90,6 +93,7 @@ function withCharacterSync(repository: CharacterRepository, options: CharacterSy
         mutation: "upsert",
         baseRevision: expectedRevision,
         payload: toJsonSnapshot({ ...character, revision: saved.value, updatedAt: createdAt }),
+        ...mergeable,
         createdAt,
       }, transaction);
       if (!queued.ok) return err(queued.error);
@@ -102,6 +106,7 @@ function withCharacterSync(repository: CharacterRepository, options: CharacterSy
         baseRevision: expectedRevision,
         scope: { ownerUid: mirrorOwner },
         payload: toJsonSnapshot(asPrivateCopy({ ...character, revision: saved.value, updatedAt: createdAt }, mirrorOwner)),
+        ...mergeable,
         createdAt,
       }, transaction);
       return mirrored.ok ? saved : err(mirrored.error);

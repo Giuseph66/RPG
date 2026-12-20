@@ -40,3 +40,9 @@ SUP — risco de fidelidade ao complemento: revisão de Tasha p.51–56 detectou
 - Jogador com app antigo não tem cópia pessoal: a regra impede o mestre de apagar a ficha dele. Na tela do mestre ela some e volta na próxima sincronização, até o jogador abrir o app atualizado.
 - Ajustes do mestre (PV, condições) ficam na cópia da mesa; a pessoal é atualizada quando o dono grava ou abre o app.
 
+
+# Riscos — mescla de ficha em tempo real (20/12/2026)
+
+- A mescla é por campo inteiro: se mestre e jogador mudam o PV (ou o inventário) no mesmo instante, vale a última gravação, não a soma das duas.
+- Forma Selvagem iniciada ou encerrada de um lado enquanto o outro altera a transformação continua como conflito visível.
+- Conflitos gravados por versões antigas não têm `changedFields`; recebem baixa quando uma gravação posterior da mesma ficha já foi confirmada.

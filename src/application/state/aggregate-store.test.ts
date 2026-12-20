@@ -113,4 +113,20 @@ describe("AggregateStore", () => {
     expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();
   });
+
+  it("relê em segundo plano o que já está carregado, sem voltar a \"hydrating\"", async () => {
+    const fake = repositoryFor([aggregate("a")]);
+    const store = new AggregateStore(fake.repository);
+    const load = store.select("a");
+    expect(store.getSnapshot().status).toBe("hydrating");
+    fake.resolveGet("a", ok(aggregate("a", "antes")));
+    await load;
+    const statuses: string[] = [];
+    store.subscribe(() => statuses.push(store.getSnapshot().status));
+    const refresh = store.hydrate("a");
+    fake.resolveGet("a", ok({ ...aggregate("a", "mestre mudou"), revision: asRevision(1) }));
+    await refresh;
+    expect(store.getSnapshot().value?.label).toBe("mestre mudou");
+    expect(statuses).not.toContain("hydrating");
+  });
 });

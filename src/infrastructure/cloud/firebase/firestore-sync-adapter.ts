@@ -8,6 +8,7 @@
  * documentos próprios do Firestore, com os bytes codificados em base64.
  */
 
+import { applyChangedFields, mergeText } from "@application/sync/changed-fields";
 import {
   type AssetTransferPort,
 } from "@application/ports/asset-transfer";
@@ -88,7 +89,12 @@ interface FirestoreListenSnapshot {
   readonly ref?: { readonly path?: string };
   /** Dados vindos só do cache local ainda não confirmam o que sumiu no servidor. */
   readonly metadata?: { readonly fromCache?: boolean };
+  /** Documentos que mudaram desde o snapshot anterior (só em consultas); vazio = só metadados. */
+  docChanges?(): readonly unknown[];
 }
+
+const LISTENER_RETRY_BASE_MS = 2_000;
+const LISTENER_RETRY_MAX_MS = 60_000;
 
 const defaultDeps: FirestoreSyncDeps = {
   doc: (firestore, path) => doc(firestore, path),
@@ -334,6 +340,26 @@ function assetMetadata(payload: FirestoreData, ownerUid: string, assetId: string
       ? payload.schemaVersion
       : 1,
   };
+}
+
+/**
+ * Dois aparelhos gravaram a mesma ficha (mestre e jogador) ou a mesma sessão (celular e computador do mestre) quase
+ * juntos. Sabendo quais campos esta operação mudou, ela é
+ * reaplicada sobre a versão da nuvem com uma revisão acima das duas; o listener leva o resultado aos aparelhos.
+ * Entrar ou sair da Forma Selvagem muda o significado dos PV, então nesse caso o conflito continua exposto.
+ */
+function mergedOperation(operation: SyncOperation, data: FirestoreData | undefined): SyncOperation | undefined {
+  const payload = operation.payload;
+  if ((operation.aggregateType !== "character" && operation.aggregateType !== "session") || operation.mutation !== "upsert" || !operation.changedFields || !data || !isRecord(payload)) return undefined;
+  if (stringField(payload, "campaignId") !== stringField(data, "campaignId")) return undefined;
+  if (operation.changedFields.includes("transformation") && (payload.transformation === undefined) !== (data.transformation === undefined)) return undefined;
+  const localRevision = typeof payload.revision === "number" ? payload.revision : operation.baseRevision + 1;
+  const merged = applyChangedFields(data, payload, operation.changedFields);
+  for (const [field, base] of Object.entries(operation.textBase ?? {})) {
+    const remote = data[field], local = payload[field];
+    if (typeof remote === "string" && typeof local === "string") merged[field] = mergeText(remote, base, local);
+  }
+  return { ...operation, payload: { ...merged, revision: Math.max(remoteRevision(data), localRevision) + 1 } as unknown as JsonValue };
 }
 
 function firestoreDocument(operation: SyncOperation, ownerUid: string, existing?: FirestoreData): FirestoreData {
@@ -777,7 +803,13 @@ export class FirebaseFirestoreSyncAdapter implements RemoteSyncAdapter {
         // é um conflito de verdade; a ficha local é a continuação dela.
         const stalePrivateCharacter = operation.aggregateType === "character" &&
           path.value.startsWith("users/") && data?.ownerUid === this.ownerUid && actual < operation.baseRevision;
-        if (!creatingRemoteDocument && !stalePrivateCharacter && actual !== operation.baseRevision) return remoteConflict(operation, data);
+        if (!creatingRemoteDocument && !stalePrivateCharacter && actual !== operation.baseRevision) {
+          const merged = mergedOperation(operation, data);
+          if (!merged) return remoteConflict(operation, data);
+          const document = firestoreDocument(merged, this.ownerUid, data);
+          transaction.set(reference, document);
+          return { kind: "acked", remoteRevision: remoteRevision(document) } satisfies RemoteSyncApplyResult;
+        }
 
         if (operation.mutation === "delete") {
           if (snapshot.exists()) transaction.delete(reference);
@@ -968,7 +1000,26 @@ export class FirebaseFirestoreSyncAdapter implements RemoteSyncAdapter {
    */
   subscribe(listener: (update?: RemoteSyncPullResult) => void): () => void {
     if (!this.isAvailable()) return () => undefined;
-    const errors = () => undefined;
+    // O Firestore encerra um listener que falha (regra que ainda não propagou, sessão renovando) e não o
+    // reabre. Sem reconectar, o tempo real daquela coleção morreria calado até fechar o app.
+    const listen = (target: unknown, next: (snapshot?: FirestoreListenSnapshot) => void, options?: { readonly includeMetadataChanges?: boolean }): (() => void) => {
+      let ended = false;
+      let attempt = 0;
+      let retry: ReturnType<typeof setTimeout> | undefined;
+      let stop: (() => void) | undefined;
+      const start = () => {
+        stop = this.deps.onSnapshot(target, (snapshot) => { attempt = 0; next(snapshot); }, (cause) => {
+          if (ended || closed) return;
+          if (attempt === 0) console.warn("[sync] Tempo real interrompido; reconectando", { code: errorCode(cause) });
+          const delay = Math.min(LISTENER_RETRY_BASE_MS * 2 ** attempt, LISTENER_RETRY_MAX_MS);
+          attempt += 1;
+          if (retry !== undefined) clearTimeout(retry);
+          retry = setTimeout(() => { retry = undefined; if (!ended && !closed) start(); }, delay);
+        }, options);
+      };
+      start();
+      return () => { ended = true; if (retry !== undefined) clearTimeout(retry); stop?.(); };
+    };
     const sources = new Map<string, { readonly records: readonly RemoteSyncPullRecord[]; readonly confirmed: boolean }>();
     const campaigns = new Map<string, { readonly master: boolean; readonly keys: readonly string[]; readonly types: readonly (readonly [string, CampaignAggregate])[]; readonly stop: () => void }>();
     let memberships: RemoteSyncPullRecord[] = [];
@@ -993,12 +1044,14 @@ export class FirebaseFirestoreSyncAdapter implements RemoteSyncAdapter {
     };
 
     const watch = (key: string, target: unknown, toRecords: (snapshot: FirestoreListenSnapshot) => RemoteSyncPullRecord[]) =>
-      this.deps.onSnapshot(target, (snapshot) => {
+      listen(target, (snapshot) => {
         if (!snapshot) return;
         const confirmed = snapshot.metadata?.fromCache !== true || sources.get(key)?.confirmed === true;
+        // Só metadado mudou e nada novo foi confirmado: não há o que hidratar.
+        if (sources.get(key)?.confirmed === confirmed && snapshot.docChanges?.().length === 0) return;
         sources.set(key, { records: toRecords(snapshot), confirmed });
         emit();
-      }, errors, { includeMetadataChanges: true });
+      }, { includeMetadataChanges: true });
 
     const watchCampaign = (campaignId: string, master: boolean) => {
       const campaignRecord = (snapshot: FirestoreListenSnapshot) => {
@@ -1028,17 +1081,37 @@ export class FirebaseFirestoreSyncAdapter implements RemoteSyncAdapter {
     let firstCharacters = true;
     // Vários eventos seguidos (ex.: excluir várias fichas) pedem uma única leitura completa.
     let fullPullTimer: ReturnType<typeof setTimeout> | undefined;
-    const requestFullPull = () => {
-      if (closed || fullPullTimer !== undefined) return;
-      fullPullTimer = setTimeout(() => { fullPullTimer = undefined; if (!closed) listener(); }, 1200);
+    let fullPullRequired = false;
+    // Cópias pessoais (`users/…/characters`) que mudaram. A ficha que está numa mesa já chega pelo listener da
+    // mesa; reler todas as coleções a cada edição do próprio jogador só gastaria rede e cota.
+    const changedCopies = new Map<string, number>();
+    let knownCopies = new Map<string, number>();
+    const coveredByCampaign = () => [...changedCopies].every(([id, copyRevision]) => [...sources.values()].some((source) =>
+      source.records.some((record) => record.aggregateType === "character" && record.aggregateId === id && record.scope?.campaignId !== undefined && record.revision >= copyRevision)));
+    const requestFullPull = (required: boolean) => {
+      if (closed) return;
+      fullPullRequired ||= required;
+      if (fullPullTimer !== undefined) return;
+      fullPullTimer = setTimeout(() => {
+        fullPullTimer = undefined;
+        const needed = fullPullRequired || !coveredByCampaign();
+        fullPullRequired = false;
+        changedCopies.clear();
+        if (!closed && needed) listener();
+      }, 1200);
     };
     const unsubs = [
-      this.deps.onSnapshot(this.deps.collection(this.firestore!, `users/${this.ownerUid}/characters`), () => {
+      listen(this.deps.collection(this.firestore!, `users/${this.ownerUid}/characters`), (snapshot) => {
+        const copies = new Map((snapshot?.docs ?? []).map((item) => [documentId(item.ref.path) ?? item.ref.path, remoteRevision(isRecord(item.data()) ? item.data() as FirestoreData : undefined)] as const));
+        const removed = [...knownCopies.keys()].some((id) => !copies.has(id));
+        const changed = [...copies].filter(([id, copyRevision]) => knownCopies.get(id) !== copyRevision);
+        knownCopies = copies;
         // O primeiro snapshot repete o pull inicial que o runtime já agendou.
         if (firstCharacters) { firstCharacters = false; return; }
-        requestFullPull();
-      }, errors),
-      this.deps.onSnapshot(
+        for (const [id, copyRevision] of changed) changedCopies.set(id, copyRevision);
+        if (removed || changed.length > 0 || !snapshot?.docs) requestFullPull(removed || !snapshot?.docs);
+      }),
+      listen(
         this.deps.query(
           this.deps.collectionGroup(this.firestore!, "members"),
           this.deps.where("accountId", "==", this.ownerUid),
@@ -1056,9 +1129,8 @@ export class FirebaseFirestoreSyncAdapter implements RemoteSyncAdapter {
           memberships = next;
           syncCampaigns(active);
           if (firstMembers) firstMembers = false;
-          else requestFullPull();
+          else requestFullPull(true);
         },
-        errors,
       ),
     ];
     return () => {

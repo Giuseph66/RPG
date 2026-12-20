@@ -4,8 +4,8 @@ import type { EntityType, PackVersion, RulesetId, RulesetRef } from "@domain/con
 import type { Ability, SourceRef } from "@domain/contracts/primitives";
 import type { CreatureStatBlock, CreatureType } from "@domain/creatures";
 
-export type CompendiumCategoryId = EntityType | "rules" | "combat" | "attributes" | "skills" | "weapons" | "armor" | "rest" | "movement" | "adventure" | "conditions" | "races" | "classes" | "backgrounds" | "spells" | "magia" | "magias" | "truques" | "cantrips" | "regras" | "creature" | "language";
-export type StaticCompendiumCategory = "attributes" | "skills" | "rules" | "combat" | "rest" | "movement" | "adventure" | "creature" | "language" | "spell" | "condition" | "race" | "subrace" | "class" | "subclass" | "feature" | "resource" | "progression" | "background" | "equipment" | "feat";
+export type CompendiumCategoryId = EntityType | "rules" | "combat" | "attributes" | "skills" | "weapons" | "armor" | "rest" | "movement" | "adventure" | "dm-tools" | "conditions" | "races" | "classes" | "backgrounds" | "spells" | "magia" | "magias" | "truques" | "cantrips" | "regras" | "creature" | "language";
+export type StaticCompendiumCategory = "attributes" | "skills" | "rules" | "combat" | "rest" | "movement" | "adventure" | "dm-tools" | "creature" | "language" | "spell" | "condition" | "race" | "subrace" | "class" | "subclass" | "feature" | "resource" | "progression" | "background" | "equipment" | "feat";
 
 export type CompendiumCategoryStatus = "available" | "pending";
 
@@ -22,6 +22,7 @@ export const COMPENDIUM_CATEGORIES: readonly CompendiumCategory[] = [
   { id: "weapons", label: "Armas", status: "available", targetId: "equipment" },
   { id: "attributes", label: "Atributos", status: "pending" },
   { id: "adventure", label: "Aventura", status: "pending" },
+  { id: "dm-tools", label: "Ferramentas do Mestre", status: "available" },
   { id: "feature", label: "Características", status: "available" },
   { id: "class", label: "Classes", status: "available" },
   { id: "combat", label: "Combate", status: "pending" },

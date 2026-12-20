@@ -23,6 +23,7 @@ import { type ResourceDefinition } from "@domain/contracts/definitions/resource"
 import { type SpellDefinition } from "@domain/contracts/definitions/spell";
 
 export const PHB_PTBR_LOCAL_2017_ID: RulesetId = asRulesetId("phb-ptbr-local-2017");
+export const XANATHAR_SOURCE_ID: RulesetId = asRulesetId("xanathar-guide-to-everything");
 
 /**
  * Catálogos imutáveis do pack, como arrays (forma de entrada; `RulePack` os indexa em `Map`).
@@ -49,14 +50,14 @@ const PHB_ENTITY_COUNTS: Readonly<Record<EntityType, number>> = {
   race: 9,
   subrace: 9,
   class: 12,
-  subclass: 41,
+  subclass: 72,
   background: 13,
-  feat: 42,
-  feature: 1067,
-  resource: 15,
+  feat: 57,
+  feature: 1863,
+  resource: 22,
   condition: 15,
-  equipment: 220,
-  spell: 361,
+  equipment: 268,
+  spell: 456,
   progression: 1,
   "character-template": 12,
 };
@@ -102,25 +103,27 @@ const CONTENT_POLICY: ContentPolicy = "embedded";
  */
 export const PHB_PTBR_LOCAL_2017_MANIFEST: RulePackManifest = {
   id: PHB_PTBR_LOCAL_2017_ID,
-  name: "Livro do Jogador — compilação local pt-BR 2017",
+  name: "Livro do Jogador e Guia de Xanathar — compilação local pt-BR",
   edition: "5e, compilação fornecida, base 2014 com divergências registradas",
   version: asPackVersion("1.0.0"),
   language: "pt-BR",
-  sourceRefs: [PHB_PTBR_LOCAL_2017_SOURCE_REF],
+  sourceRefs: [PHB_PTBR_LOCAL_2017_SOURCE_REF, {
+    sourceId: XANATHAR_SOURCE_ID, chapter: "Sumário", printedPage: 4, pdfPage: 3, section: "Guia de Xanathar para Todas as Coisas",
+  }],
   contentPolicy: CONTENT_POLICY,
   entityCounts: PHB_ENTITY_COUNTS,
   checksums: {
     race: "ac43b3c6",
     subrace: "5c9dc84a",
-    class: "e1db874d",
-    subclass: "fdab0a2a",
+    class: "17529b56",
+    subclass: "1225f7be",
     background: "80d1be8a",
-    feat: "728c508b",
-    feature: "b3977942",
-    resource: "0dd89161",
+    feat: "7ab7a6d2",
+    feature: "bc859a87",
+    resource: "00a685be",
     condition: "f3d0e02c",
-    equipment: "b7536b8a",
-    spell: "37fd9608",
+    equipment: "93de2615",
+    spell: "955cf0db",
     progression: "10a8a812",
     "character-template": "8ec0050d",
   },

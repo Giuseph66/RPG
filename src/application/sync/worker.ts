@@ -31,6 +31,8 @@ export interface SyncWorkerReport {
   readonly unavailable: boolean;
   /** Última falha tratada pela fila, pronta para apresentação sem expor o SDK remoto. */
   readonly lastErrorMessage?: string;
+  /** Momento da próxima tentativa de uma falha passageira (rede); ausente quando não há o que repetir. */
+  readonly nextRetryAt?: string;
 }
 
 const emptyReport = (unavailable = false): SyncWorkerReport => ({
@@ -54,6 +56,11 @@ function retryAt(clock: Clock, attempts: number, baseMs: number) {
 
 function mergeReport(report: SyncWorkerReport, patch: Partial<SyncWorkerReport>): SyncWorkerReport {
   return { ...report, ...patch };
+}
+
+function earliest(left: string | undefined, right: string | undefined): { readonly nextRetryAt?: string } {
+  const next = left === undefined || (right !== undefined && right < left) ? right : left;
+  return next === undefined ? {} : { nextRetryAt: next };
 }
 
 function operationOwnerUid(operation: SyncOperation): unknown {
@@ -141,6 +148,7 @@ export class SyncWorker {
           : latestUnresolved.lastError ?? "Há operações anteriores que ainda não foram confirmadas pelo Firebase." }
         : {}),
     });
+    for (const operation of unresolvedFailures) report = mergeReport(report, earliest(report.nextRetryAt, operation.nextRetryAt));
     const retryBaseMs = this.options.retryBaseMs ?? 1_000;
     for (const operations of grouped.values()) {
       for (const operation of operations) {
@@ -165,14 +173,10 @@ export class SyncWorker {
             message: applied.error.message,
             retryable: applied.error.retryable,
           });
-          const failure = await outbox.markFailed(syncing.value.operationId, {
-            message: applied.error.message,
-            nextRetryAt: applied.error.retryable
-              ? retryAt(clock, syncing.value.attempts, retryBaseMs)
-              : undefined,
-          });
+          const nextRetryAt = applied.error.retryable ? retryAt(clock, syncing.value.attempts, retryBaseMs) : undefined;
+          const failure = await outbox.markFailed(syncing.value.operationId, { message: applied.error.message, nextRetryAt });
           if (!failure.ok) return err(failure.error);
-          report = mergeReport(report, { failed: report.failed + 1, lastErrorMessage: applied.error.message });
+          report = mergeReport(report, { failed: report.failed + 1, lastErrorMessage: applied.error.message, ...earliest(report.nextRetryAt, nextRetryAt) });
           // Operações posteriores do mesmo agregado dependem desta revisão.
           break;
         }

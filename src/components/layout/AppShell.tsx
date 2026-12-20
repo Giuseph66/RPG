@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { InlineStatus } from "@components/ui";
+import { InlineStatus, ScreenSkeleton } from "@components/ui";
 import { primaryRouteFor } from "@app/routes";
 import { DiceOverlay } from "@features/dice";
 import { ShellChromeContext } from "./chrome-context";
@@ -35,6 +35,9 @@ export function AppShell({
   onImportCharacter,
   onRetryBoot,
   settingsStore,
+  navBadges,
+  noticesBell,
+  noticesStack,
 }: AppShellProps) {
   const mainRef = useRef<HTMLElement>(null);
   const hasMountedRef = useRef(false);
@@ -73,12 +76,13 @@ export function AppShell({
     <ShellChromeContext.Provider value={chrome}>
     <div className={styles.appShell} data-immersive={collapsed || undefined}>
       <a className="skip-link" href="#main-content">Pular para o conteúdo</a>
-      <Header session={character} campaign={campaign} campaignRole={campaignRole} connection={connection} route={route} navigate={navigate} onSelectCharacter={onSelectCharacter} />
+      <Header session={character} campaign={campaign} campaignRole={campaignRole} connection={connection} route={route} navigate={navigate} onSelectCharacter={onSelectCharacter} notices={noticesBell} />
+      {noticesStack}
       <div className={styles.shellBody}>
-        <PrimaryNavigation route={route} navigate={navigate} isCampaignMaster={isCampaignMaster} onOpenDice={() => openDice(navigationDiceSource())} />
+        <PrimaryNavigation route={route} navigate={navigate} isCampaignMaster={isCampaignMaster} badges={navBadges} onOpenDice={() => openDice(navigationDiceSource())} />
         <main ref={mainRef} id="main-content" className={[styles.main, isPrimary ? "" : styles.utilityMain].filter(Boolean).join(" ")} tabIndex={-1}>
           {bootState === "booting" ? (
-            <section className={styles.stateContent} aria-labelledby="boot-title"><p className={styles.eyebrow}>ABRINDO A MESA</p><h1 id="boot-title" tabIndex={-1} className={styles.pageTitle}>Abrindo dados locais</h1><InlineStatus tone="info">Preparando preferências, personagem e campanha.</InlineStatus></section>
+            <div className={styles.stateContent}><ScreenSkeleton label="Abrindo dados locais" /></div>
           ) : bootState === "error" ? (
             <section className={styles.stateContent} aria-labelledby="error-title"><p className={styles.eyebrow}>RECUPERAÇÃO</p><h1 id="error-title" tabIndex={-1} className={styles.pageTitle}>A mesa não abriu</h1><InlineStatus tone="error">{bootErrorMessage ?? "Não foi possível hidratar os dados locais."}</InlineStatus><button type="button" className={styles.retryButton} onClick={onRetryBoot}>Tentar novamente</button><p className={styles.mutedCopy}>Você pode continuar nas Regras e abrir dados avulsos enquanto a recuperação é resolvida.</p></section>
           ) : (

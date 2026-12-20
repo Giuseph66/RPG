@@ -146,4 +146,47 @@ describe("MapWorkspace", () => {
     expect(container.textContent).toContain("Nenhum local marcado ainda.");
     await unmount();
   });
+
+  it("mantém a janela aberta e a imagem na tela quando o sync relê os mapas", async () => {
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:mapa");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    const map = (name: string) => ({ id: "map", name, assetId: "asset", pins: [], revision: 0 }) as never;
+    let release: ((value: unknown) => void) | undefined;
+    const listMaps = vi.fn()
+      .mockResolvedValueOnce({ ok: true, value: [map("Costa")] })
+      .mockImplementationOnce(() => new Promise((resolve) => { release = resolve; })) as unknown as MapWorkspaceProps["listMaps"];
+    const loadImage = vi.fn().mockResolvedValue({ ok: true, value: { id: "asset", mediaType: "image/png", bytes: new Uint8Array([1]), width: 10, height: 10 } }) as unknown as NonNullable<MapWorkspaceProps["loadImage"]>;
+    const publication = { canPublish: true, publish: vi.fn(), share: vi.fn() } as unknown as NonNullable<MapWorkspaceProps["publication"]>;
+    const view = (refreshKey: object) => <MapWorkspace campaignId={campaignId} canManage listMaps={listMaps} loadImage={loadImage} publication={publication} refreshKey={refreshKey} />;
+    const { container, rerender, unmount } = await mount(view({}));
+    await act(async () => { await Promise.resolve(); });
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Só o mestre")!);
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog).toBeTruthy();
+    await rerender(view({}));
+    expect(listMaps).toHaveBeenCalledTimes(2);
+    expect(container.textContent).not.toContain("Consultando o atlas");
+    expect(document.querySelector('[role="dialog"]')).toBe(dialog);
+    await act(async () => { release!({ ok: true, value: [map("Costa Nova")] }); });
+    expect(container.textContent).toContain("Costa Nova");
+    expect(document.querySelector('[role="dialog"]')).toBe(dialog);
+    expect(loadImage).toHaveBeenCalledTimes(1);
+    await unmount();
+  });
+
+  it("permite tentar de novo a imagem que ainda não chegou", async () => {
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:mapa");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    const listMaps = vi.fn().mockResolvedValue({ ok: true, value: [{ id: "map", name: "Costa", assetId: "asset", pins: [], revision: 0 }] }) as unknown as MapWorkspaceProps["listMaps"];
+    const loadImage = vi.fn()
+      .mockResolvedValueOnce({ ok: false, error: { code: "not-found", message: "x" } })
+      .mockResolvedValue({ ok: true, value: { id: "asset", mediaType: "image/png", bytes: new Uint8Array([1]), width: 10, height: 10 } }) as unknown as NonNullable<MapWorkspaceProps["loadImage"]>;
+    const { container, unmount } = await mount(<MapWorkspace campaignId={campaignId} listMaps={listMaps} loadImage={loadImage} />);
+    await act(async () => { await Promise.resolve(); });
+    expect(container.textContent).toContain("ainda não chegou");
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent === "Tentar de novo")!);
+    expect(loadImage).toHaveBeenCalledTimes(2);
+    expect(container.textContent).not.toContain("ainda não chegou");
+    await unmount();
+  });
 });

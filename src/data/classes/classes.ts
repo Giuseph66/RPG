@@ -1,10 +1,11 @@
 import { type ClassDefinition, type ClassLevelProgressionEntry, type ResourceProgressionChange, type SpellcastingDescriptor } from "@domain/contracts/definitions/class";
 import { type ResourceCapacityRule } from "@domain/contracts/definitions/resource";
 import { type ChoiceDefinition } from "@domain/contracts/primitives";
-import { asEntityId } from "@domain/contracts/ids";
+import { asEntityId, type EntityId } from "@domain/contracts/ids";
 import { CANTRIPS_KNOWN, SPELLS_KNOWN } from "@domain/character/evolution/spell-tables";
 import { CLASS_LEVEL_CHOICES } from "@data/evolution/choices";
 import { choice, featureRef, ref, source } from "./common";
+import { xanatharSubclasses } from "./xanathar";
 
 type ClassSpec = {
   id: string;
@@ -215,7 +216,16 @@ const specs: ClassSpec[] = [
   { id: "ranger", name: "Patrulheiro", page: 115, pdfPage: 114, hitDie: 10, primaryAbilities: ["dex", "wis"], saves: ["str", "dex"], skillCount: 3, skillOptions: "any", subclassLevel: 3, subclasses: ["beast-conclave", "hunter-conclave", "deep-stalker-conclave"], asi: [4, 8, 12, 16, 19], multiclassPrerequisites: [{ ability: "dex", score: 13 }, { ability: "wis", score: 13 }], proficiencies: ["proficiency.light-armor", "proficiency.medium-armor", "proficiency.shield", "proficiency.simple-weapons", "proficiency.martial-weapons"], multiclassProficiencies: ["proficiency.light-armor", "proficiency.medium-armor", "proficiency.shield", "proficiency.simple-weapons", "proficiency.martial-weapons"], slotProfile: "half", spellcasting: halfSpellcasting("wis", "known", SPELLS_KNOWN.ranger), levels: { 1: ["favored-enemy", "natural-explorer"], 2: ["fighting-style", "spellcasting"], 3: ["primeval-awareness", "ranger-conclave"], 5: ["extra-attack"], 6: ["favored-enemy-greater"], 8: ["land-stride"], 10: ["hide-in-plain-sight"], 14: ["vanish"], 18: ["feral-senses"], 20: ["foe-slayer"] } },
 ];
 
-export const classes: readonly ClassDefinition[] = specs.map(makeClass);
+const xanatharSubclassIdsByClass = new Map<string, EntityId[]>();
+for (const subclass of xanatharSubclasses) {
+  const ids = xanatharSubclassIdsByClass.get(subclass.classId) ?? [];
+  ids.push(subclass.id);
+  xanatharSubclassIdsByClass.set(subclass.classId, ids);
+}
+export const classes: readonly ClassDefinition[] = specs.map((spec) => {
+  const definition = makeClass(spec);
+  return { ...definition, subclassIds: [...definition.subclassIds, ...(xanatharSubclassIdsByClass.get(definition.id) ?? [])] };
+});
 export const CLASS_DEFINITIONS = classes;
 export const classesById: ReadonlyMap<string, ClassDefinition> = new Map(classes.map((entry) => [entry.id, entry]));
 

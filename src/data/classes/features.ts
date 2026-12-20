@@ -7,6 +7,8 @@ import { CLASS_FEATURE_NAMES, SUBCLASS_FEATURE_NAMES } from "./feature-names";
 import { OPTION_GROUPS, optionFeatureId } from "@data/evolution/options";
 import { SUBCLASS_FEATURE_CHOICES } from "@data/evolution/choices";
 import { type Prerequisite } from "@domain/contracts/primitives";
+import { xanatharFeatures, xanatharResources } from "@data/classes/xanathar";
+import { xanatharInvocationFeatures } from "@data/invocations";
 
 const classFeatureNames = classes.flatMap((entry) => entry.progression.flatMap((level) => level.featureRefs.map((item) => item.entityId)));
 const subclassIds = classes.flatMap((entry) => entry.subclassIds);
@@ -110,7 +112,9 @@ function optionSource(group: (typeof OPTION_GROUPS)[number]): ReturnType<typeof 
 }
 
 /** Opções que o jogador escolhe ao evoluir (estilos de luta, metamagia, invocações…) viram características do pack. */
-const optionFeatures: readonly FeatureDefinition[] = OPTION_GROUPS.flatMap((group) => group.options.map((option) => ({
+const optionFeatures: readonly FeatureDefinition[] = OPTION_GROUPS.flatMap((group) => group.options.filter((option) =>
+  !xanatharInvocationFeatures.some((feature) => feature.id === optionFeatureId(group.id, option.id)),
+).map((option) => ({
   id: asEntityId(optionFeatureId(group.id, option.id)),
   name: option.name,
   tags: ["player-handbook", "evolution-option", group.id],
@@ -124,7 +128,10 @@ const optionFeatures: readonly FeatureDefinition[] = OPTION_GROUPS.flatMap((grou
   pendingDecisionIds: [],
 })));
 
-export const features: readonly FeatureDefinition[] = [...classAndSubclassFeatures, ...optionFeatures];
+export const features: readonly FeatureDefinition[] = [...classAndSubclassFeatures, ...optionFeatures, ...xanatharFeatures, ...xanatharInvocationFeatures.map((feature) => {
+  const option = OPTION_GROUPS.find((group) => group.id === "invocation")?.options.find((item) => optionFeatureId("invocation", item.id) === feature.id);
+  return { ...feature, eligibility: [...optionEligibility("warlock", option?.prerequisites), ...feature.eligibility] };
+})];
 export const classFeatures = features;
 
 const RESOURCE_SPECS: readonly [string, string, "charges" | "uses" | "points" | "dice", ResourceDefinition["capacityRule"], ResourceDefinition["recoveryTriggers"], number, number][] = [
@@ -145,7 +152,7 @@ const RESOURCE_SPECS: readonly [string, string, "charges" | "uses" | "points" | 
   ["rogue.stroke-of-luck", "Golpe de Sorte", "uses", { kind: "fixed", amount: 1 }, [{ kind: "short-rest" }, { kind: "long-rest" }], 89, 88],
 ];
 
-export const resources: readonly ResourceDefinition[] = RESOURCE_SPECS.map(([resourceId, name, unit, capacityRule, recoveryTriggers, printedPage, pdfPage]) => ({
+export const resources: readonly ResourceDefinition[] = [...RESOURCE_SPECS.map(([resourceId, name, unit, capacityRule, recoveryTriggers, printedPage, pdfPage]): ResourceDefinition => ({
   id: asEntityId(resourceId),
   name,
   tags: ["player-handbook", "class-resource"],
@@ -156,6 +163,6 @@ export const resources: readonly ResourceDefinition[] = RESOURCE_SPECS.map(([res
   spendRules: [{ kind: "per-use", amount: 1 }],
   recoveryTriggers,
   recoveryAmountRule: { kind: "full" },
-}));
+})), ...xanatharResources];
 
 export const classResources = resources;

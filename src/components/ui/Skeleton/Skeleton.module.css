@@ -1,0 +1,49 @@
+/* Esqueleto de carregamento: usa só tokens do tema escuro; o brilho é discreto, sem cara de vidro. */
+.root {
+  --skeleton-base: color-mix(in srgb, var(--color-surface-elevated) 85%, var(--color-border-soft));
+  --skeleton-highlight: color-mix(in srgb, var(--color-secondary) 9%, var(--color-surface-elevated));
+  display: grid;
+  gap: var(--spacing-md);
+  width: 100%;
+  max-width: 48rem;
+  animation: skeleton-fade-in .2s ease .15s both;
+}
+
+.title,
+.subtitle,
+.hero,
+.card {
+  background: linear-gradient(90deg, var(--skeleton-base) 0%, var(--skeleton-highlight) 50%, var(--skeleton-base) 100%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.title { width: min(22rem, 60%); height: 2.25rem; border-radius: var(--radius-control); }
+.subtitle { width: min(16rem, 40%); height: .9rem; border-radius: var(--radius-control); }
+.hero { height: 8rem; border-radius: var(--radius-surface); }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+  gap: var(--spacing-md);
+}
+
+.card { height: 7rem; border-radius: var(--radius-surface); }
+
+@keyframes skeleton-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+@keyframes skeleton-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root { animation: none; }
+  .title,
+  .subtitle,
+  .hero,
+  .card { animation: none; }
+}

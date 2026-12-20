@@ -1,0 +1,226 @@
+[
+  {
+    "id": "invocacao-aperto-de-hadar",
+    "nome": "Aperto de Hadar",
+    "fonte": {
+      "paginas_livro": [
+        20
+      ],
+      "paginas_pdf": [
+        19
+      ]
+    },
+    "texto": "Pré-requisito: truque rajada mística Uma vez em cada um dos seus turnos, quando atingir uma criatura com sua rajada mística, você pode deslocar essa criatura em uma linha reta 3 metros em sua direção.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "APERTO DE HADAR",
+    "pre_requisito": "truque rajada mística"
+  },
+  {
+    "id": "invocacao-arma-de-pacto-aprimorada",
+    "nome": "Arma de pacto aprimorada",
+    "fonte": {
+      "paginas_livro": [
+        20
+      ],
+      "paginas_pdf": [
+        19
+      ]
+    },
+    "texto": "Pré-requisito: característica Pacto da Lâmina Você pode usar qualquer arma que conjure com sua caraterística Pacto da Lãmina como um foco de magia para suas magias de bruxo. Além disso, a arma ganha um bônus de + 1 em seus testes de ataque e dano, a menos que seja uma arma mágica que já tenha um bônus para esses testes. Além disso, a arma que conjure pode ser um arco curto, arco longo, besta leve ou besta pesada.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "ARMA DE PACTO APRrMORADA",
+    "pre_requisito": "característica Pacto da Lâmina"
+  },
+  {
+    "id": "invocacao-aspecto-da-lua",
+    "nome": "Aspecto da Lua",
+    "fonte": {
+      "paginas_livro": [
+        20
+      ],
+      "paginas_pdf": [
+        19
+      ]
+    },
+    "texto": "Pré-requisito: característica Pacto do Tomo Você não precisa mais dormir e não pode ser forçado a dormir de qualquer maneira. Para obter os benefícios de um descanso longo, pode passar todas às 8 horas fazendo atividades leves, como ler o seu Livro das Sombras e manter a vigília.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "ASPECTO DA LUA",
+    "pre_requisito": "característica Pacto do Tomo"
+  },
+  {
+    "id": "invocacao-dadiva-das-profundezas",
+    "nome": "Dádiva das profundezas",
+    "fonte": {
+      "paginas_livro": [
+        20
+      ],
+      "paginas_pdf": [
+        19
+      ]
+    },
+    "texto": "Pré-requisito: 5° nível. Você pode respirar debaixo d'água e ganha um deslocamento de natação igual ao seu deslocamento de caminhada. Também pode conjurar a magia respirar na água uma vez sem gastar um espaço de magia. Recupera a capacidade de fazê-lo quando terminar um descanso longo.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "DÁDIVA DAS PROFUNDEZAS",
+    "pre_requisito": "5° nível"
+  },
+  {
+    "id": "invocacao-destruicao-mistica",
+    "nome": "Destruição mística",
+    "fonte": {
+      "paginas_livro": [
+        21
+      ],
+      "paginas_pdf": [
+        20
+      ]
+    },
+    "texto": "Pré-requisito: 5° nível, característica Pacto da Lâmina Uma vez por turno, quando você atinge uma criatura com sua arma de pacto, você pode gastar um espaço de magia de bruxo causar dano de energia adicional de 1d8 ao alvo, além de mais 1d8 por nível de espaço de magia, e você pode derrubar se o oponente for Enorme ou menor.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "DESTRUIÇÃO MÍSTICA",
+    "pre_requisito": "5° nível, característica Pacto da Lâmina"
+  },
+  {
+    "id": "invocacao-fuga-do-escapista",
+    "nome": "Fuga do escapista",
+    "fonte": {
+      "paginas_livro": [
+        21
+      ],
+      "paginas_pdf": [
+        20
+      ]
+    },
+    "texto": "Pré-requisito: 7º nível Você pode conjurar a magia movimentação livre uma vez em si mesmo sem gastar um espaço de magia. Você recupera a capacidade de fazê-lo quando terminar um longo descanso.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "FUGA DO ESCAPTSTA",
+    "pre_requisito": "7º nível"
+  },
+  {
+    "id": "invocacao-lanca-da-letargia",
+    "nome": "Lança da letargia",
+    "fonte": {
+      "paginas_livro": [
+        21
+      ],
+      "paginas_pdf": [
+        20
+      ]
+    },
+    "texto": "Pré-requisito: truque rajada mística Uma vez em cada um de seus turnos quando atingir uma criatura com sua rajada mística, você pode reduzir o deslocamento dessa criatura em 3 metros até o final do seu próximo turno.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "LANÇA DA LETARGIA",
+    "pre_requisito": "truque rajada mística"
+  },
+  {
+    "id": "invocacao-maldicao-enlouquecedora",
+    "nome": "Maldição enlouquecedora",
+    "fonte": {
+      "paginas_livro": [
+        21
+      ],
+      "paginas_pdf": [
+        20
+      ]
+    },
+    "texto": "Pré-requisito: 5° nível, magia bruxaria ou uma característica de bruxo que amaldiçoe Como uma ação bônus, você causa uma distorção psíquica em torno do alvo amaldiçoado pela magia bruxaria ou característica de bruxo, como Maldiçôes da Lâmina Maldita ou Símbolo de Mal Agouro. Quando fizer isso, você causa dano psíquico ao alvo amaldiçoado e a cada criatura de sua escolha que possa ver a menos de 1,5 metros de alcance. O dano psíquico é igual ao seu modificador de Carisma (mínimo de 1 dano). Para usar essa invocação, deve poder ver o alvo amaldiçoado e ele deve estar até 9 metros de alcance.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "MALDIÇÃO ENLOUQ,UECEDORA",
+    "pre_requisito": "5° nível, magia bruxaria ou uma característica de bruxo que amaldiçoe"
+  },
+  {
+    "id": "invocacao-maldicao-incansavel",
+    "nome": "Maldição incansável",
+    "fonte": {
+      "paginas_livro": [
+        21
+      ],
+      "paginas_pdf": [
+        20
+      ]
+    },
+    "texto": "Pré-requisito: 7° nível, magia bruxaria ou uma característica de bruxo que amaldiçoe Sua maldição cria um vínculo temporário com seu alvo. Como uma ação bônus, pode se teleportar magicamente até 9 metros para um espaço desocupado que possa ver dentro de 1,5 metros do alvo amaldiçoado pela magia bruxaria ou característica de bruxo, como Maldições da Lâmina Maldita ou Símbolo de Mal Agouro. Para se teleportar dessa maneira, precisa poder ver o alvo amaldiçoado.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "MALDIÇÃO INCANSÁVEL",
+    "pre_requisito": "7° nível, magia bruxaria ou uma característica de bruxo que amaldiçoe"
+  },
+  {
+    "id": "invocacao-manto-de-moscas",
+    "nome": "Manto de moscas",
+    "fonte": {
+      "paginas_livro": [
+        21
+      ],
+      "paginas_pdf": [
+        20
+      ]
+    },
+    "texto": "Pré-requisito: 5° nível Como ação bônus, pode cercar-se com uma aura mágica que parece o zumbir de moscas. A aura se estende a 1,5 metros de alcance em todas as direções, mas não através da cobertura total. Isso dura até que esteja incapacitado ou o descarte como uma ação bônus. A aura lhe concede vantagem em testes de Carisma (Intimidação), mas desvantagem em todos os outros testes de Carisma. Qualquer outra criatura que comece o seu turno na aura recebe dano de veneno igual ao seu modificador Carisma (mínimo de O de dano). Uma vez que utilize essa invocação, na:o pode 1,1sá:- a novamente atߩ termina:r um descanso curto m1 longo.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "MANTO DE MOSCAS",
+    "pre_requisito": "5° nível"
+  },
+  {
+    "id": "invocacao-olhar-fantasmagorico",
+    "nome": "Olhar fantasmagórico",
+    "fonte": {
+      "paginas_livro": [
+        21
+      ],
+      "paginas_pdf": [
+        20
+      ]
+    },
+    "texto": "Pré-requisito: 7º nível Como ação, você ganha a capacidade de ver através de objetos sólidos até um alcance de 9 metros. Dentro desse intervalo, adquire uma visão no escuro caso ainda não a possua. Esta visão especial dura 1 minuto ou até a sua concentração terminar (como se estivesse se concentrando em uma magia). Durante esse tempo, você percebe objetos como imagens fantasmagóricas e translúcidas. Uma vez que utilize essa invocação, não pode usá-la novamente até terminar um descanso curto ou longo.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "ÜLHAR FANTASMAGÓRICO",
+    "pre_requisito": "7º nível"
+  },
+  {
+    "id": "invocacao-presente-dos-sempre-vivos",
+    "nome": "Presente dos sempre vivos",
+    "fonte": {
+      "paginas_livro": [
+        21
+      ],
+      "paginas_pdf": [
+        20
+      ]
+    },
+    "texto": "Pré-requisito: característica Pacto das Correntes Sempre que recuperar pontos de vida enquanto o seu famíliar estiver a menos de 30 metros de alcance, trate todos os dados rolados para determinar os pontos de vida que recupera como tendo obtido seu valor máximo para você.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "PRESENTE Dos SEMPRE Vrvos",
+    "pre_requisito": "característica Pacto das Correntes"
+  },
+  {
+    "id": "invocacao-sudario-das-sombras",
+    "nome": "Sudário das sombras",
+    "fonte": {
+      "paginas_livro": [
+        21
+      ],
+      "paginas_pdf": [
+        20
+      ]
+    },
+    "texto": "Pré-requisito: 15° nível Você pode conjurar invisibilidade à vontade, sem gastar um espaço de magia.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "SUDÁRIO DAS SOMBRAS",
+    "pre_requisito": "15° nível"
+  },
+  {
+    "id": "invocacao-tumulo-de-levisto",
+    "nome": "Túmulo de Levisto",
+    "fonte": {
+      "paginas_livro": [
+        21
+      ],
+      "paginas_pdf": [
+        20
+      ]
+    },
+    "texto": "Pré-requisito: 5º nível Como uma reação, quando receber dano, pode se cobrir de gelo, que derrete no final do seu próximo turno. Você ganha 10 pontos de vida temporários por nível de bruxo, o que retira a maior parte possível do dano que desencadeia a característica. Imediatamente depois de reduzir o dano, você ganha vulnerabilidade ao dano de fogo, seu deslocamento é reduzido para O e você está incapacitado. Esses efeitos, incluindo quaisquer pontos de vida temporários remanescentes, terminam quando o gelo derrete. Uma vez que utílize essa invocação, não pode usá-la novamente até terminar um descanso curto ou longo.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "TÚMULO DE LEVISTO",
+    "pre_requisito": "5º nível"
+  }
+]

@@ -176,6 +176,28 @@ describe("AccountPanel", () => {
     await mounted.unmount();
   });
 
+  it("conta salva nunca mostra o login enquanto é confirmada; recusada, pede para entrar de novo", async () => {
+    const saved = await mount(<AccountPanel auth={fakeAuth({ uid: "u1", email: "a@b.com", access: "recovering" })} availability={{ available: true }} />);
+    expect(saved.container.textContent).toContain("Sessão ativa");
+    expect(saved.container.querySelector("form")).toBeNull();
+    await saved.unmount();
+    const rejected = await mount(<AccountPanel auth={fakeAuth({ uid: "u1", email: "a@b.com", access: "rejected" })} availability={{ available: true }} />);
+    expect(rejected.container.textContent).toContain("Entrar novamente");
+    expect((rejected.container.querySelector('input[type="email"]') as HTMLInputElement).value).toBe("a@b.com");
+    expect([...rejected.container.querySelectorAll("button")].some((item) => item.textContent === "Sair da conta")).toBe(true);
+    await rejected.unmount();
+  });
+
+  it("abre as configurações pelo atalho logo abaixo do perfil", async () => {
+    const onOpenSettings = vi.fn();
+    const mounted = await mount(<AccountPanel onOpenSettings={onOpenSettings} />);
+    const entry = mounted.container.querySelector('[aria-labelledby="account-profile-title"] + button')!;
+    expect(entry.textContent).toContain("Configurações");
+    await fireEvent(entry, new MouseEvent("click", { bubbles: true }));
+    expect(onOpenSettings).toHaveBeenCalledOnce();
+    await mounted.unmount();
+  });
+
   it("só mostra Offline quando o estado recebido é offline", async () => {
     const local = await mount(<AccountPanel />);
     expect(local.container.textContent).not.toContain("Offline");

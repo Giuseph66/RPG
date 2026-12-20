@@ -1,0 +1,379 @@
+[
+  {
+    "classe": "Bardo",
+    "magias": [
+      "magia-enfeiticar-monstro",
+      "magia-escrita-celeste",
+      "magia-estatica-sinaptica",
+      "magia-fortalecimento-de-pericia",
+      "magia-golpe-trovejante",
+      "magia-grito-psiquico",
+      "magia-infestar-de-inimigos",
+      "magia-metamorfose-em-massa",
+      "magia-pirotecnia",
+      "magia-soneca",
+      "magia-tremor-de-terra",
+      "magia-vento-protetor"
+    ],
+    "fonte": {
+      "paginas_livro": [
+        147,
+        148,
+        149
+      ],
+      "paginas_pdf": [
+        146,
+        147,
+        148
+      ]
+    }
+  },
+  {
+    "classe": "Bruxo",
+    "magias": [
+      "magia-agarrao-da-terra",
+      "magia-causar-medo",
+      "magia-chamado-infernal",
+      "magia-coroa-de-estrelas",
+      "magia-criar-fogueira",
+      "magia-danca-macabra",
+      "magia-destruicao-elemental",
+      "magia-dispersao",
+      "magia-enervacao",
+      "magia-enfeiticar-monstro",
+      "magia-escuridao-enlouquecedora",
+      "magia-espinho-mental",
+      "magia-estatica-sinaptica",
+      "magia-gaiola-da-alma",
+      "magia-golpe-trovejante",
+      "magia-grito-psiquico",
+      "magia-infestacao",
+      "magia-infestar-de-inimigos",
+      "magia-inundacao-de-energia-negativa",
+      "magia-invocar-demonio-maior",
+      "magia-invocar-demonios-menores",
+      "magia-lamina-sombria",
+      "magia-manto-de-chamas",
+      "magia-manto-de-gelo",
+      "magia-manto-de-pedra",
+      "magia-manto-de-vento",
+      "magia-palavra-de-poder-dor",
+      "magia-parede-de-luz",
+      "magia-passo-distante",
+      "magia-passo-trovejante",
+      "magia-pedra-encantada",
+      "magia-picada-congelante",
+      "magia-prisao-mental",
+      "magia-resplendor-enjoativo",
+      "magia-soar-os-mortos",
+      "magia-sombra-de-transtorno"
+    ],
+    "fonte": {
+      "paginas_livro": [
+        147,
+        148,
+        149
+      ],
+      "paginas_pdf": [
+        146,
+        147,
+        148
+      ]
+    }
+  },
+  {
+    "classe": "Clérigo",
+    "magias": [
+      "magia-arma-sagrada",
+      "magia-aurora",
+      "magia-cerimonia",
+      "magia-palavra-do-esplendor",
+      "magia-soar-os-mortos",
+      "magia-templo-dos-deuses",
+      "magia-transferencia-de-vida"
+    ],
+    "fonte": {
+      "paginas_livro": [
+        147,
+        148,
+        149
+      ],
+      "paginas_pdf": [
+        146,
+        147,
+        148
+      ]
+    }
+  },
+  {
+    "classe": "Druida",
+    "magias": [
+      "magia-absorver-elementos",
+      "magia-agarrao-da-terra",
+      "magia-bosque-de-druida",
+      "magia-controlar-chamas",
+      "magia-controlar-os-ventos",
+      "magia-criar-fogueira",
+      "magia-destruicao-elemental",
+      "magia-diabo-da-poeira",
+      "magia-enfeiticar-monstro",
+      "magia-erupcao-de-terra",
+      "magia-escrita-celeste",
+      "magia-esfera-aquosa",
+      "magia-espirito-curativo",
+      "magia-faca-de-gelo",
+      "magia-flechas-flamejantes",
+      "magia-golpe-trovejante",
+      "magia-guardiao-da-natureza",
+      "magia-infestacao",
+      "magia-ira-da-natureza",
+      "magia-laco",
+      "magia-lufada",
+      "magia-manto-de-chamas",
+      "magia-manto-de-gelo",
+      "magia-manto-de-pedra",
+      "magia-manto-de-vento",
+      "magia-maremoto",
+      "magia-moldar-agua",
+      "magia-moldar-terra",
+      "magia-muralha-de-agua",
+      "magia-ossos-da-terra",
+      "magia-pedra-encantada",
+      "magia-picada-congelante",
+      "magia-protecao-primordial",
+      "magia-redemoinho",
+      "magia-selvageria-primitiva",
+      "magia-transmutar-pedra",
+      "magia-tremor-de-terra",
+      "magia-vendaval",
+      "magia-vento-protetor",
+      "magia-vinculo-com-a-besta"
+    ],
+    "fonte": {
+      "paginas_livro": [
+        147,
+        148,
+        149
+      ],
+      "paginas_pdf": [
+        146,
+        147,
+        148
+      ]
+    }
+  },
+  {
+    "classe": "Feiticeiro",
+    "magias": [
+      "magia-abraco-terrestre-de-maximilian",
+      "magia-absorver-elementos",
+      "magia-agarrao-da-terra",
+      "magia-bafo-de-dragao",
+      "magia-catapulta",
+      "magia-chuva-de-bolas-de-neve-de-snilloc",
+      "magia-controlar-chamas",
+      "magia-controlar-os-ventos",
+      "magia-coroa-de-estrelas",
+      "magia-criar-fogueira",
+      "magia-diabo-da-poeira",
+      "magia-dispersao",
+      "magia-enervacao",
+      "magia-enfeiticar-monstro",
+      "magia-erupcao-de-terra",
+      "magia-escrita-celeste",
+      "magia-esfera-aquosa",
+      "magia-esfera-caustica",
+      "magia-esfera-tempestuosa",
+      "magia-espinho-mental",
+      "magia-estatica-sinaptica",
+      "magia-evaporacao-de-abi-dalzim",
+      "magia-faca-de-gelo",
+      "magia-flechas-flamejantes",
+      "magia-fortalecimento-de-pericia",
+      "magia-golpe-trovejante",
+      "magia-grito-psiquico",
+      "magia-imolacao",
+      "magia-infestacao",
+      "magia-infestar-de-inimigos",
+      "magia-lamina-sombria",
+      "magia-lufada",
+      "magia-manto-de-chamas",
+      "magia-manto-de-gelo",
+      "magia-manto-de-pedra",
+      "magia-manto-de-vento",
+      "magia-maremoto",
+      "magia-metamorfose-em-massa",
+      "magia-meteoros-momentaneos-de-melf",
+      "magia-moldar-agua",
+      "magia-moldar-terra",
+      "magia-muralha-de-agua",
+      "magia-palavra-de-poder-dor",
+      "magia-parede-de-luz",
+      "magia-passo-distante",
+      "magia-passo-trovejante",
+      "magia-picada-congelante",
+      "magia-pirotecnia",
+      "magia-prisao-mental",
+      "magia-queimadura-de-aganazzar",
+      "magia-raio-de-caos",
+      "magia-resplendor-enjoativo",
+      "magia-soneca",
+      "magia-tremor-de-terra",
+      "magia-vendaval",
+      "magia-vento-protetor"
+    ],
+    "fonte": {
+      "paginas_livro": [
+        147,
+        148,
+        149
+      ],
+      "paginas_pdf": [
+        146,
+        147,
+        148
+      ]
+    }
+  },
+  {
+    "classe": "Mago",
+    "magias": [
+      "magia-abraco-terrestre-de-maximilian",
+      "magia-absorver-elementos",
+      "magia-agarrao-da-terra",
+      "magia-ataque-do-vento-de-aco",
+      "magia-aurora",
+      "magia-bafo-de-dragao",
+      "magia-catapulta",
+      "magia-causar-medo",
+      "magia-chamado-infernal",
+      "magia-chuva-de-bolas-de-neve-de-snilloc",
+      "magia-controlar-chamas",
+      "magia-controlar-os-ventos",
+      "magia-coroa-de-estrelas",
+      "magia-criar-fogueira",
+      "magia-criar-homunculo",
+      "magia-danca-macabra",
+      "magia-destruicao-elemental",
+      "magia-diabo-da-poeira",
+      "magia-dispersao",
+      "magia-dragao-ilusorio",
+      "magia-enervacao",
+      "magia-enfeiticar-monstro",
+      "magia-erupcao-de-terra",
+      "magia-escrita-celeste",
+      "magia-escuridao-enlouquecedora",
+      "magia-esfera-aquosa",
+      "magia-esfera-caustica",
+      "magia-esfera-tempestuosa",
+      "magia-espinho-mental",
+      "magia-estatica-sinaptica",
+      "magia-evaporacao-de-abi-dalzim",
+      "magia-faca-de-gelo",
+      "magia-flechas-flamejantes",
+      "magia-fortalecimento-de-pericia",
+      "magia-fortaleza-poderosa",
+      "magia-gaiola-da-alma",
+      "magia-golpe-trovejante",
+      "magia-grito-psiquico",
+      "magia-imolacao",
+      "magia-infestacao",
+      "magia-infestar-de-inimigos",
+      "magia-inundacao-de-energia-negativa",
+      "magia-invocar-demonio-maior",
+      "magia-invocar-demonios-menores",
+      "magia-invulnerabilidade",
+      "magia-laco",
+      "magia-lamina-sombria",
+      "magia-lufada",
+      "magia-manto-de-chamas",
+      "magia-manto-de-gelo",
+      "magia-manto-de-pedra",
+      "magia-manto-de-vento",
+      "magia-maremoto",
+      "magia-metamorfose-em-massa",
+      "magia-meteoros-momentaneos-de-melf",
+      "magia-moldar-agua",
+      "magia-moldar-terra",
+      "magia-muralha-de-agua",
+      "magia-muralha-de-areia",
+      "magia-palavra-de-poder-dor",
+      "magia-parede-de-luz",
+      "magia-passo-distante",
+      "magia-passo-trovejante",
+      "magia-pequeno-servo",
+      "magia-picada-congelante",
+      "magia-pirotecnia",
+      "magia-prisao-mental",
+      "magia-queimadura-de-aganazzar",
+      "magia-resplendor-enjoativo",
+      "magia-soar-os-mortos",
+      "magia-sombra-de-transtorno",
+      "magia-soneca",
+      "magia-transferencia-de-vida",
+      "magia-transformacao-de-tenser",
+      "magia-transmutar-pedra",
+      "magia-tremor-de-terra",
+      "magia-vendaval",
+      "magia-vento-protetor"
+    ],
+    "fonte": {
+      "paginas_livro": [
+        147,
+        148,
+        149
+      ],
+      "paginas_pdf": [
+        146,
+        147,
+        148
+      ]
+    }
+  },
+  {
+    "classe": "Paladino",
+    "magias": [
+      "magia-arma-sagrada",
+      "magia-cerimonia",
+      "magia-encontrar-montaria-maior"
+    ],
+    "fonte": {
+      "paginas_livro": [
+        147,
+        148,
+        149
+      ],
+      "paginas_pdf": [
+        146,
+        147,
+        148
+      ]
+    }
+  },
+  {
+    "classe": "Patrulheiro",
+    "magias": [
+      "magia-absorver-elementos",
+      "magia-ataque-do-vento-de-aco",
+      "magia-espirito-curativo",
+      "magia-flechas-flamejantes",
+      "magia-golpe-de-zephyr",
+      "magia-guardiao-da-natureza",
+      "magia-ira-da-natureza",
+      "magia-laco",
+      "magia-vinculo-com-a-besta"
+    ],
+    "fonte": {
+      "paginas_livro": [
+        147,
+        148,
+        149
+      ],
+      "paginas_pdf": [
+        146,
+        147,
+        148
+      ]
+    }
+  }
+]

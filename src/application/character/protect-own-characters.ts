@@ -107,6 +107,21 @@ export async function protectOwnCharacters(options: ProtectOwnCharactersOptions)
     if (!done.ok) return done;
   }
 
+  // Conflitos de ficha de antes da mescla por campo: se uma gravação posterior da mesma ficha já subiu, ela leva o
+  // estado inteiro que a pessoa manteve. Sem dar baixa, o aparelho mostraria erro de sincronização para sempre.
+  const destination = (operation: SyncOperation) => operation.scope?.campaignId ?? (operation.payload as { readonly campaignId?: unknown } | undefined)?.campaignId;
+  const queueOwner = (operation: SyncOperation) => (operation as SyncOperation & { readonly ownerUid?: unknown }).ownerUid;
+  for (const operation of sent) {
+    if (operation.status !== "conflict" || operation.aggregateType !== "character" || operation.mutation !== "upsert" || queueOwner(operation) !== options.ownerUid) continue;
+    const superseded = sent.some((other) => other.status === "acked" && other.aggregateType === "character" && other.mutation === "upsert" && queueOwner(other) === options.ownerUid &&
+      String(other.aggregateId) === String(operation.aggregateId) && destination(other) === destination(operation) && other.baseRevision > operation.baseRevision && other.createdAt > operation.createdAt);
+    if (!superseded) continue;
+    const started = await options.outbox.markSyncing(operation.operationId);
+    if (!started.ok) return started;
+    const done = await options.outbox.markAcked(operation.operationId);
+    if (!done.ok) return done;
+  }
+
   for (const summary of listed.value) {
     const lost = dropped.has(String(summary.id));
     if ((summary.campaignId === undefined && !lost) || !isOwnCharacter(summary, options.ownerUid)) continue;

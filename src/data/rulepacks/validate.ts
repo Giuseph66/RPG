@@ -71,6 +71,7 @@ interface ChoiceOwner {
 export function validateRulePack(input: RulePackInput): Result<RulePack, readonly RulePackValidationError[]> {
   const errors: RulePackValidationError[] = [];
   const manifest = input.manifest;
+  const declaredSourceIds = new Set([manifest.id, ...manifest.sourceRefs.map((source) => source.sourceId)]);
 
   const catalogsByManifestKey: Readonly<Record<string, unknown>> = {
     race: input.races,
@@ -200,7 +201,7 @@ export function validateRulePack(input: RulePackInput): Result<RulePack, readonl
       });
     } else {
       for (const ref of sourceRefs) {
-        if (ref.sourceId !== manifest.id) {
+        if (!declaredSourceIds.has(ref.sourceId)) {
           errors.push({
             code: "foreign-source",
             entityType,
@@ -208,7 +209,7 @@ export function validateRulePack(input: RulePackInput): Result<RulePack, readonl
             field: "sourceRefs",
             message:
               `sourceRef de "${id}"${entityType ? ` (${entityType})` : ""} aponta para pack ` +
-              `"${ref.sourceId}", esperado "${manifest.id}".`,
+              `"${ref.sourceId}", fonte não declarada no manifesto "${manifest.id}".`,
           });
         }
       }
@@ -301,7 +302,11 @@ export function validateRulePack(input: RulePackInput): Result<RulePack, readonl
     prerequisites: readonly Prerequisite[],
   ): void {
     for (const prereq of prerequisites.flatMap(flattenPrerequisite)) {
-      if (prereq.kind === "has-feature") {
+      if (prereq.kind === "race-or-subrace") {
+        if (prereq.ids.length === 0 || prereq.ids.some((id) => !racesById.has(id) && !subracesById.has(id))) {
+          errors.push({ code: "dangling-reference", entityType, entityId, field, message: `Pré-requisito racial de "${entityId}" contém uma raça ou sub-raça inexistente.` });
+        }
+      } else if (prereq.kind === "has-feature") {
         if (prereq.featureRef.rulesetId !== manifest.id || !featuresById.has(prereq.featureRef.entityId)) {
           errors.push({
             code: "dangling-reference",

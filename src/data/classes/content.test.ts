@@ -70,14 +70,14 @@ describe("catálogo DATA-005", () => {
     for (const entry of classes) {
       expect(entry.progression).toHaveLength(20);
       expect(entry.progression.map((level) => level.level)).toEqual(Array.from({ length: 20 }, (_, index) => index + 1));
-      expect(entry.subclassIds).toHaveLength(entry.id === "cleric" ? 7 : entry.id === "wizard" ? 8 : entry.id === "warlock" || entry.id === "fighter" || entry.id === "rogue" || entry.id === "monk" || entry.id === "paladin" || entry.id === "ranger" ? 3 : entry.id === "barbarian" || entry.id === "bard" || entry.id === "druid" || entry.id === "sorcerer" ? 2 : 0);
+      expect(entry.subclassIds).toHaveLength(({ barbarian: 5, bard: 5, warlock: 5, cleric: 9, druid: 4, sorcerer: 5, fighter: 6, rogue: 7, wizard: 9, monk: 6, paladin: 5, ranger: 6 } as const)[entry.id as "barbarian"]);
       expect(entry.sourceRefs[0]?.sourceId).toBe("phb-ptbr-local-2017");
     }
   });
 
   it("mantém a relação classe/subclasse e IDs de características resolvíveis", () => {
     const featureIds = new Set(features.map((entry) => entry.id));
-    expect(subclasses).toHaveLength(41);
+    expect(subclasses).toHaveLength(72);
     for (const subclass of subclasses) {
       const parent = classes.find((entry) => entry.id === subclass.classId);
       expect(parent?.subclassIds).toContain(subclass.id);
@@ -98,21 +98,21 @@ describe("catálogo DATA-005", () => {
   it("cataloga antecedentes, variantes, talentos e templates revisáveis", () => {
     expect(backgrounds).toHaveLength(13);
     expect(backgrounds.flatMap((entry) => entry.variants)).toHaveLength(5);
-    expect(feats).toHaveLength(42);
-    expect(new Set(feats.map((entry) => entry.id)).size).toBe(42);
+    expect(feats).toHaveLength(57);
+    expect(new Set(feats.map((entry) => entry.id)).size).toBe(57);
     expect(feats.every((entry) => entry.optionalRule)).toBe(true);
     expect(characterTemplates).toHaveLength(12);
     expect(characterTemplates.every((entry) => entry.requiresReview === true)).toBe(true);
   });
 
-  it("não inventa a quarta opção do Patrulheiro nem magias ausentes", () => {
+  it("publica os conclaves base e os três arquétipos de Xanathar", () => {
     const ranger = classes.find((entry) => entry.id === "ranger");
-    expect(ranger?.subclassIds).toEqual(["beast-conclave", "hunter-conclave", "deep-stalker-conclave"]);
-    expect(subclasses.filter((entry) => entry.classId === "ranger")).toHaveLength(3);
-    // Concedem magias: 7 domínios, 3 juramentos, 3 patronos e o Rastreador Subterrâneo (tabelas do livro).
+    expect(ranger?.subclassIds).toEqual(["beast-conclave", "hunter-conclave", "deep-stalker-conclave", "gloom-stalker", "horizon-walker", "monster-slayer"]);
+    expect(subclasses.filter((entry) => entry.classId === "ranger")).toHaveLength(6);
+    // Inclui listas expandidas do PHB e as concessões de Xanathar; UA segue preservado sob o ID antigo.
     expect(subclasses.filter((entry) => entry.spellGrants.length > 0).map((entry) => entry.id).sort()).toEqual([
-      "deep-stalker-conclave", "knowledge-domain", "life-domain", "light-domain", "nature-domain", "oath-of-devotion", "oath-of-the-ancients", "oath-of-vengeance",
-      "tempest-domain", "the-archfey", "the-fiend", "the-great-old-one", "trickery-domain", "war-domain",
+      "deep-stalker-conclave", "forge-domain", "gloom-stalker", "grave-domain", "horizon-walker", "knowledge-domain", "life-domain", "light-domain", "monster-slayer", "nature-domain", "oath-of-conquest", "oath-of-devotion", "oath-of-redemption", "oath-of-the-ancients", "oath-of-vengeance",
+      "tempest-domain", "the-archfey", "the-celestial", "the-fiend", "the-great-old-one", "the-hexblade", "trickery-domain", "war-domain",
     ]);
     // Patronos só ampliam a lista (não ficam preparadas); domínios e juramentos ficam sempre preparadas.
     for (const patron of subclasses.filter((entry) => ["the-archfey", "the-fiend", "the-great-old-one"].includes(String(entry.id)))) {

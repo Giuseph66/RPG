@@ -263,7 +263,7 @@ export function CollaborationPanel({ membership, session, campaigns = [], charac
     else if (!selectedResult.ok) setMessage(selectedResult.error.message);
   }
 
-  useEffect(() => { void loadMembers(); }, [membership, actorId, localActorId, selectedCampaign?.id, session, syncHydration]);
+  useEffect(() => { void loadMembers(); }, [membership, actorId, localActorId, selectedCampaign?.id, session?.uid, syncHydration]);
 
   const ownMembership = useMemo(() => members.find((item) => item.accountId === actorId), [actorId, members]);
   const isMaster = ownMembership?.role === "master" && ownMembership.status === "active";
@@ -418,7 +418,10 @@ export function CollaborationPanel({ membership, session, campaigns = [], charac
   async function saveCharacterState() {
     if (!editingCharacter || !onUpdateCharacter || !Number.isInteger(hpValue) || !Number.isInteger(tempHpValue) || hpValue < 0 || tempHpValue < 0 || (editingCharacter.hitPoints?.maximum !== undefined && hpValue > editingCharacter.hitPoints.maximum)) return;
     setBusy(true); setMessage(undefined);
-    const result = await onUpdateCharacter(editingCharacter.id, editingCharacter.revision, { hp: hpValue, tempHp: tempHpValue, conditionIds, adjustments });
+    const result = await onUpdateCharacter(editingCharacter.id, editingCharacter.revision, {
+      hp: hpValue, tempHp: tempHpValue, conditionIds, adjustments,
+      opened: { hp: editingCharacter.hitPoints?.current ?? 0, tempHp: editingCharacter.hitPoints?.temporary ?? 0, conditionIds: editingCharacter.conditionIds ?? [], adjustments: editingCharacter.adjustments ?? [] },
+    });
     setBusy(false);
     if (!result.ok) { setEditingError(result.error.message); return; }
     setCharacterLinks((current) => current.map((character) => character.id === editingCharacter.id ? { ...character, ...result.value } : character));

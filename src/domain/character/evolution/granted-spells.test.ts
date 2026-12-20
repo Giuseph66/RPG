@@ -189,6 +189,8 @@ describe("magias concedidas por subclasse, raça de escolha e características",
     expect(ranger.progressionHistory.flatMap((entry) => entry.choices).flatMap((entry) => ids(entry.selectedIds))).not.toContain("enfeiticar-pessoa");
 
     ranger = JSON.parse(JSON.stringify(ranger)) as Character;
+    const invalidSwap = evolve(ranger, "ranger", 4, { choices: [pick("ranger.spell-swap.4", ["enfeiticar-pessoa", spellsOf("ranger", 1)[3]], 4, "ranger")] });
+    expect(invalidSwap.ok).toBe(false);
     ranger = mustEvolve(ranger, "ranger", 4);
     ranger = mustEvolve(ranger, "ranger", 5, { choices: [pick("ranger.spells.5", [spellsOf("ranger", 1)[3]], 5, "ranger")] });
     const finalSource = ranger.castingSources.find((entry) => String(entry.grantingRef.entityId) === "ranger")!;

@@ -1,8 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { AppShell, type AppShellProps } from "@components/layout/AppShell";
-import { Button, InlineStatus } from "@components/ui";
+import { Button, InlineStatus, ScreenSkeleton } from "@components/ui";
 import type { Character, CharacterDraft, EquipmentDisposition, ManualAdjustment } from "@domain/contracts/character";
 import { appError, err, ok } from "@domain/contracts/errors";
 import type { AppError, Result } from "@domain/contracts/errors";
@@ -20,6 +20,7 @@ import type { DataManagementIntent } from "@features/data-management";
 import type { RulePack } from "@domain/contracts/definitions/rulepack";
 import { asRevision, type Revision } from "@domain/contracts/versioning";
 import type { StoreStatus } from "@application/state";
+import { rebaseSheetEdit } from "@application/campaign/rebase-sheet-edit";
 import type { Command } from "@domain/contracts/rules";
 import { readTurnActionBudget, spendTurnActionAfterSuccess } from "@features/actions";
 import type { ActionCapability, ActionsDice, ActionsRollRequest } from "@features/actions";
@@ -46,6 +47,8 @@ import { createExpandedCreatureCatalogClient } from "@infrastructure/creatures/e
 import type { FeatureRegistry } from "./feature-registry";
 import { matchRoute, type RouteMatch } from "./routes";
 import { createRuleLookup } from "./rule-lookup";
+import { RevealNoticesContext, useRevealNotices, useRevealNoticesContext, useSystemNotice } from "./reveal-notices";
+import { NoticesScreen, RevealBell, revealItem, RevealToasts } from "@features/journey/notices";
 import { generateNpcCharacter } from "@application/character/generate-npc-character";
 import { composeCharacterRuleContent } from "@domain/character/creation/optional-rules";
 import { equipmentBundles } from "@data/equipment/bundles";
@@ -79,7 +82,7 @@ const LazyHomePanel = lazy(() => import("@features/home").then((module) => ({ de
 const LazySessionPanel = lazy(() => import("@features/session").then((module) => ({ default: module.SessionPanel })));
 
 function RouteLoadingFallback() {
-  return <section aria-live="polite" aria-busy="true"><h1>Carregando destino</h1><InlineStatus tone="info">Preparando a tela local…</InlineStatus></section>;
+  return <ScreenSkeleton label="Carregando destino" />;
 }
 
 /** Mesma constante de apresentação usada em `bootstrap.tsx` para derivar as capacidades; aqui só
@@ -266,10 +269,18 @@ function CharacterHomeRoute({ registry, character, navigate, replace, signedIn, 
     return () => { active = false; };
   }, [activeId, registry.character.list, replace, signedIn]);
   if (empty) return <CharacterSelectionRoute registry={registry} navigate={navigate} />;
-  return <section aria-live="polite"><h1>Carregando personagens</h1><InlineStatus tone="info">Abrindo a ficha ativa.</InlineStatus></section>;
+  return <ScreenSkeleton label="Carregando personagens" />;
 }
 
-/** Tela inicial (`/`): resume a ficha ativa, a campanha e os rascunhos deste aparelho. */
+/** Rota padrão (`/`): leva direto ao personagem, sem tela de escolha. */
+function DefaultRouteRedirect({ replace }: { readonly replace: (to: string) => void }) {
+  useEffect(() => {
+    replace("/character");
+  }, [replace]);
+  return <RouteLoadingFallback />;
+}
+
+/** Tela inicial (`/inicio`): resume a ficha ativa, a campanha e os rascunhos deste aparelho. */
 function HomeRoute({ registry, character, campaign, campaignRole, signedIn, navigate }: { readonly registry: FeatureRegistry; readonly character: AppRouterProps["character"]; readonly campaign: AppRouterProps["campaign"]; readonly campaignRole?: "master" | "player"; readonly signedIn: boolean; readonly navigate: (to: string) => void }) {
   const [summaries, setSummaries] = useState<readonly CharacterSummary[]>([]);
   const [draft, setDraft] = useState<HomeDraft>();
@@ -446,7 +457,7 @@ function sightingBeastOf(creature: CreatureStatBlock, origin: SightingBeast["ori
   return { id: String(creature.id), name: creature.name, challenge: creature.challengeRating, origin, size: creature.size, creatureType: creature.creatureType, armorClass: creature.armorClass, hitPoints: creature.hitPoints.average, ...(creature.image ? { image: creature.image } : {}) };
 }
 
-function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerId, isCampaignMaster, activeCampaignId }: { readonly registry: FeatureRegistry; readonly character: AppRouterProps["character"]; readonly pack?: RulePack; readonly id: string; readonly navigate: (to: string) => void; readonly viewerId?: AccountId; readonly isCampaignMaster: boolean; readonly activeCampaignId?: Uuid }) {
+function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerId, isCampaignMaster, activeCampaignId, syncHydration }: { readonly syncHydration?: object; readonly registry: FeatureRegistry; readonly character: AppRouterProps["character"]; readonly pack?: RulePack; readonly id: string; readonly navigate: (to: string) => void; readonly viewerId?: AccountId; readonly isCampaignMaster: boolean; readonly activeCampaignId?: Uuid }) {
   const validId = isUuid(id) ? asUuid(id) : undefined;
   const wildShape = registry.creatures?.wildShape;
   const [eligibleBeasts, setEligibleBeasts] = useState<readonly EligibleBeastSuggestion[]>([]);
@@ -455,7 +466,7 @@ function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerI
   const turnBudget = useMemo(() => validId ? readTurnActionBudget(String(validId)) : undefined, [validId, character?.value?.revision]);
   const currentCharacter = validId && character?.value?.id === validId ? character.value : undefined;
   const canView = currentCharacter ? canViewCharacter(currentCharacter, viewerId, isCampaignMaster, activeCampaignId) : true;
-  const customItemData = useCharacterCustomItems(registry, currentCharacter, viewerId, isCampaignMaster, activeCampaignId);
+  const customItemData = useCharacterCustomItems(registry, currentCharacter, viewerId, isCampaignMaster, activeCampaignId, syncHydration);
   useEffect(() => {
     if (validId && character?.value?.id !== validId) void registry.character.service.select(validId);
   }, [character?.value?.id, registry.character.service, validId]);
@@ -479,8 +490,9 @@ function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerI
     if (!wildShape || !currentCharacter) return [];
     const listed = wildShape.listCatalog({ selectedSupplementIds: currentCharacter.selectedSupplementIds });
     return listed.ok ? applyCreatureImageManifest(listed.value).filter(isBeastDefinition) : [];
-    // currentCharacter muda de identidade a cada revisão; só os suplementos importam aqui.
-  }, [wildShape, currentCharacter?.id, currentCharacter?.selectedSupplementIds]);
+    // currentCharacter muda de identidade a cada revisão; só os suplementos importam aqui (pelo conteúdo: a
+    // releitura do sync clona a lista).
+  }, [wildShape, currentCharacter?.id, currentCharacter?.selectedSupplementIds?.join("|")]);
   const maxChallenge = currentCharacter ? maximumBeastChallenge(currentCharacter) : undefined;
   // Criaturas que o mestre compartilhou na campanha continuam marcáveis como vistas (como antes, na página de bestas).
   const [campaignBeasts, setCampaignBeasts] = useState<readonly CreatureStatBlock[]>([]);
@@ -488,10 +500,13 @@ function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerI
     if (!wildShape || !currentCharacter || !canView || !currentCharacter.campaignId) { setCampaignBeasts([]); return undefined; }
     let active = true;
     void wildShape.listCampaignCatalog(currentCharacter.id).then((result) => {
-      if (active) setCampaignBeasts(result.ok ? result.value.filter(isBeastDefinition) : []);
+      if (!active) return;
+      const next = result.ok ? result.value.filter(isBeastDefinition) : [];
+      // Mesma lista, mesma identidade: uma lista nova recarregaria a ficha da besta que está aberta.
+      setCampaignBeasts((previous) => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
     });
     return () => { active = false; };
-  }, [canView, currentCharacter?.id, currentCharacter?.revision, currentCharacter?.campaignId, wildShape]);
+  }, [canView, currentCharacter?.id, currentCharacter?.revision, currentCharacter?.campaignId, syncHydration, wildShape]);
   const supplementBeastRows = useMemo<readonly SightingBeast[]>(() => {
     const book = new Set(bookCreatures.map((creature) => String(creature.id)));
     const rows = new Map<string, SightingBeast>();
@@ -712,21 +727,42 @@ function JournalRoute({ registry, campaign, viewerId, role = "master", authors, 
   const [status, setStatus] = useState<JournalDraftState["status"]>("clean");
   const [error, setError] = useState<string>();
   const getState = registry.journey.getJournalDraftState;
+  const loadedKeyRef = useRef<string>(undefined);
+  const editingRef = useRef({ status, selectedEntryId, entries });
+  editingRef.current = { status, selectedEntryId, entries };
   const dispatchJournal = useCallback((intent: import("@features/journey/journal").JournalIntent, nextDraft: JournalDraft, nextEntries: readonly import("@domain/contracts/campaign").JournalEntry[], nextSelected?: string) => {
     registry.journey.bindJournalProps({ draft: nextDraft, entries: nextEntries, selectedEntryId: nextSelected }).onIntent?.(intent);
   }, [registry.journey]);
 
   useEffect(() => {
     if (!campaignId || !registry.journey.listJournalEntries) {
+      loadedKeyRef.current = undefined;
       setEntries([]);
       setSelectedEntryId(undefined);
       return;
     }
     let active = true;
-    setStatus("saving");
+    const loadKey = `${campaignId}:${viewerId ?? ""}`;
+    if (loadedKeyRef.current !== loadKey) setStatus("saving");
     void listVisible(campaignId).then((result) => {
       if (!active) return;
+      if (loadedKeyRef.current === loadKey) {
+        // Releitura do sync: atualiza a lista, mas nunca troca o registro aberto nem o texto que a pessoa escreve.
+        if (!result.ok) return;
+        const open = editingRef.current;
+        setEntries(result.value);
+        if (open.status !== "clean" || !open.selectedEntryId) return;
+        const previous = open.entries.find((entry) => String(entry.id) === open.selectedEntryId);
+        const next = result.value.find((entry) => String(entry.id) === open.selectedEntryId);
+        if (next && previous && next.updatedAt === previous.updatedAt) return;
+        const nextDraft = next ? draftFromJournalEntry(next) : createJournalDraft(campaignId);
+        if (!next) { setSelectedEntryId(undefined); dispatchJournal({ kind: "discard-draft" }, nextDraft, result.value); }
+        else dispatchJournal({ kind: "update-draft", patch: nextDraft }, nextDraft, result.value, open.selectedEntryId);
+        setDraft(nextDraft);
+        return;
+      }
       if (!result.ok) { setError(result.error.message); setStatus("error"); return; }
+      loadedKeyRef.current = loadKey;
       setEntries(result.value);
       const first = result.value.find((entry) => !viewerId || (entry.authorId ?? viewerId) === viewerId);
       if (first) {
@@ -891,7 +927,10 @@ function AccountRoute({ registry, navigate, syncState, syncMessage, campaign }: 
   return <Account {...registry.account.bindProps({
     onBackToLocal: () => navigate("/character"),
     onOpenCollaboration: () => navigate("/journey/participants"),
-    onOpenSession: (campaignId) => navigate(`/session/${campaignId}`),
+    // "Abrir mesa" torna a campanha ativa e leva à aba Jornada (não à sessão).
+    onOpenSession: (campaignId) => {
+      void registry.journey.service.select(campaignId).then(() => navigate("/journey"));
+    },
     onOpenSettings: () => navigate("/settings"),
   })} campaigns={accountCampaigns} {...(syncState ? { syncState } : {})} {...(syncMessage ? { syncMessage } : {})} />;
 }
@@ -899,7 +938,8 @@ function AccountRoute({ registry, navigate, syncState, syncMessage, campaign }: 
 /** Assina o histórico da campanha no Firestore; some quando não há conta ou campanha. */
 function CampaignLogRoute({ registry, campaignId, focusCharacterId }: { readonly registry: FeatureRegistry; readonly campaignId?: string; readonly focusCharacterId?: string }) {
   const port = registry.campaignLog;
-  const signedIn = Boolean(registry.account.auth?.currentSession());
+  const logSession = registry.account.auth?.currentSession();
+  const signedIn = Boolean(logSession && !logSession.access);
   const [state, setState] = useState<{ readonly key?: string; readonly entries: readonly CampaignLogEntry[]; readonly status: "loading" | "ready" | "error" }>({ entries: [], status: "loading" });
   useEffect(() => {
     if (!port || !campaignId || !signedIn) return undefined;
@@ -917,6 +957,12 @@ function CampaignLogRoute({ registry, campaignId, focusCharacterId }: { readonly
 function CollaborationRoute({ registry, campaign, navigate, view, playerOnly = false, pack, syncState, syncMessage, syncHydration, onRefreshSync }: { readonly registry: FeatureRegistry; readonly campaign: AppRouterProps["campaign"]; readonly navigate: (to: string) => void; readonly view?: "characters" | "participants"; readonly playerOnly?: boolean; readonly pack?: RulePack; readonly syncState?: AccountSyncState; readonly syncMessage?: string; readonly syncHydration?: object; readonly onRefreshSync?: () => Promise<void> }) {
   const [campaigns, setCampaigns] = useState<readonly Campaign[]>(campaign?.value ? [campaign.value] : []);
   const [characters, setCharacters] = useState<readonly CollaborationCharacter[]>([]);
+  // URL de cada retrato já carregado: o sync relê as fichas, mas a imagem que não mudou continua a mesma (sem piscar).
+  const portraitUrlsRef = useRef(new Map<string, string>());
+  useEffect(() => {
+    const urls = portraitUrlsRef.current;
+    return () => { urls.forEach((url) => { if (url.startsWith("blob:")) URL.revokeObjectURL(url); }); urls.clear(); };
+  }, []);
   useEffect(() => {
     let active = true;
     void listAccountCampaigns(registry).then((listed) => { if (active && listed) setCampaigns(listed.map((entry) => entry.campaign)); });
@@ -924,7 +970,6 @@ function CollaborationRoute({ registry, campaign, navigate, view, playerOnly = f
   }, [registry, syncHydration]);
   useEffect(() => {
     let active = true;
-    const portraitUrls: string[] = [];
     if (!registry.character.list) { setCharacters([]); return () => { active = false; }; }
     void registry.character.list().then(async (result) => {
       if (!active) return;
@@ -941,10 +986,12 @@ function CollaborationRoute({ registry, campaign, navigate, view, playerOnly = f
         const displayDefinition = (type: "class" | "condition", id: string) => sheet.resolveName?.(type, id) ?? id.replace(/[-_]/g, " ");
         const supportedTargets: readonly CampaignAdjustmentTarget[] = ["armor-class", "initiative", "attack-roll", "ability-check"];
         const adjustments = character.manualAdjustments.flatMap((adjustment) => supportedTargets.includes(adjustment.target.kind as CampaignAdjustmentTarget) && adjustment.value.kind === "number" ? [{ id: adjustment.id, target: adjustment.target.kind as CampaignAdjustmentTarget, amount: adjustment.value.amount, reason: adjustment.reason }] : []);
-        const portraitUrl = character.portraitAssetId && sheet.portrait ? await sheet.portrait.load(character.portraitAssetId, character.portraitSha256, { ...(character.campaignId ? { campaignId: String(character.campaignId) } : {}), ...(character.ownerUid ? { ownerUid: character.ownerUid } : {}) }).catch(() => undefined) : undefined;
-        if (portraitUrl?.startsWith("blob:")) {
-          if (active) portraitUrls.push(portraitUrl);
-          else URL.revokeObjectURL(portraitUrl);
+        const portraitKey = `${character.id}:${character.portraitAssetId}:${character.portraitSha256 ?? ""}`;
+        const loadedUrl = portraitUrlsRef.current.get(portraitKey);
+        const portraitUrl = loadedUrl ?? (character.portraitAssetId && sheet.portrait ? await sheet.portrait.load(character.portraitAssetId, character.portraitSha256, { ...(character.campaignId ? { campaignId: String(character.campaignId) } : {}), ...(character.ownerUid ? { ownerUid: character.ownerUid } : {}) }).catch(() => undefined) : undefined);
+        if (portraitUrl && !loadedUrl) {
+          if (active) portraitUrlsRef.current.set(portraitKey, portraitUrl);
+          else if (portraitUrl.startsWith("blob:")) URL.revokeObjectURL(portraitUrl);
         }
         return {
           ...base,
@@ -968,7 +1015,7 @@ function CollaborationRoute({ registry, campaign, navigate, view, playerOnly = f
       }));
       if (active) setCharacters(summaries);
     });
-    return () => { active = false; portraitUrls.forEach((url) => URL.revokeObjectURL(url)); };
+    return () => { active = false; };
   }, [registry.character.bindSheetProps, registry.character.list, registry.character.service, syncHydration]);
   const Component = LazyCollaborationPanel;
   const session = registry.account.auth?.currentSession() ?? null;
@@ -1014,11 +1061,20 @@ function CollaborationRoute({ registry, campaign, navigate, view, playerOnly = f
     }}
     onUnlinkCharacter={(characterId, campaignId, expectedRevision) => registry.character.service.unlinkFromCampaign(characterId, campaignId, expectedRevision)}
     conditionOptions={conditionOptionsFor(pack)}
-    onUpdateCharacter={async (characterId, expectedRevision, values) => {
+    onUpdateCharacter={async (characterId, openedRevision, submitted) => {
       const loaded = await registry.character.service.get(characterId);
       if (!loaded.ok) return loaded;
       const current = loaded.value;
-      if (current.revision !== expectedRevision) return err(appError.conflict(expectedRevision, current.revision));
+      if (current.revision !== openedRevision && !submitted.opened) return err(appError.conflict(openedRevision, current.revision));
+      const expectedRevision = current.revision;
+      const currentHp = current.transformation?.formHp ?? current.hp;
+      // O jogador continuou jogando enquanto a janela do mestre estava aberta: aplica só o que o mestre mudou.
+      const values = current.revision === openedRevision || !submitted.opened ? submitted : rebaseSheetEdit(submitted.opened, submitted, {
+        hp: currentHp.current,
+        tempHp: currentHp.temp,
+        conditionIds: current.conditions.map((condition) => String(condition.definitionRef.entityId)),
+        adjustments: current.manualAdjustments.flatMap((adjustment) => ["armor-class", "initiative", "attack-roll", "ability-check"].includes(adjustment.target.kind) && adjustment.value.kind === "number" ? [{ id: adjustment.id, target: adjustment.target.kind as CampaignAdjustmentTarget, amount: adjustment.value.amount, reason: adjustment.reason }] : []),
+      });
       const maximumHp = registry.character.bindSheetProps({ character: current }).derived?.hitPointsMax.value;
       if (!Number.isInteger(values.hp) || values.hp < 0 || (maximumHp !== undefined && values.hp > maximumHp)) return err(appError.validation("hp", `Informe PV entre 0 e ${maximumHp ?? "o máximo da ficha"}.`));
       if (!Number.isInteger(values.tempHp) || values.tempHp < 0) return err(appError.validation("tempHp", "PV temporários devem ser um número inteiro positivo."));
@@ -1094,6 +1150,7 @@ function JourneyRoute({ registry, campaign, campaignRole, isAccountMaster, match
   const session = registry.account.auth?.currentSession() ?? null;
   const viewerId = session ? asAccountId(session.uid) : registry.membership?.localActor()?.accountId;
   const creaturesService = registry.journey.creatures;
+  const reveals = useRevealNoticesContext();
   // Aba Itens: só o mestre lê as sugestões dos jogadores; para o jogador nada é carregado.
   const itemsBoard = useCampaignItemsBoardData(registry, campaignId, viewerId, master && Boolean(registry.journey.items), syncHydration);
   const publishedCreatureCatalog = registry.creatures?.wildShape.listCatalog({});
@@ -1279,13 +1336,18 @@ function JourneyRoute({ registry, campaign, campaignRole, isAccountMaster, match
   const creaturesPanel = !campaignId || !creaturesService ? undefined : master
     ? <Creatures {...sheetTools} imageStore={creatureImageStore} campaignId={campaignId ? String(campaignId) : undefined} viewerId={viewerId ? String(viewerId) : undefined} creatures={data.creatures} guesses={data.guesses} players={data.players} loading={!data.loaded} proposals={data.proposals} proposalLoading={!data.loaded} proposalError={data.proposalError} onReviewProposal={onReviewProposal} onSuggestStatBlock={onSuggestCreatureStatBlock("master")} bookCreatures={publishedCreatureCatalog?.ok ? publishedCreatureCatalog.value : undefined} {...creatureActions} />
     : !campaignId || !creaturesService ? undefined
-      : <PlayerCreatures imageStore={creatureImageStore} campaignId={campaignId ? String(campaignId) : undefined} sightings={data.sightings} guesses={data.guesses} loading={!data.loaded} proposals={data.proposals} proposalLoading={!data.loaded} proposalError={data.proposalError} onSubmitProposal={onSubmitProposal} onSuggestStatBlock={onSuggestCreatureStatBlock("player-beast")} onSaveGuess={viewerId ? (creatureId, guess) => mutate(creaturesService.saveGuess({ campaignId, creatureId, accountId: viewerId, ...guess })) : undefined} />;
+      : <PlayerCreatures notices={reveals.notices} focus={reveals.focused} onFocusHandled={reveals.clearFocus} onSeen={reveals.dismiss} imageStore={creatureImageStore} campaignId={campaignId ? String(campaignId) : undefined} sightings={data.sightings} guesses={data.guesses} loading={!data.loaded} proposals={data.proposals} proposalLoading={!data.loaded} proposalError={data.proposalError} onSubmitProposal={onSubmitProposal} onSuggestStatBlock={onSuggestCreatureStatBlock("player-beast")} onSaveGuess={viewerId ? (creatureId, guess) => mutate(creaturesService.saveGuess({ campaignId, creatureId, accountId: viewerId, ...guess })) : undefined} />;
 
   const publication = registry.journey.mapPublication;
+  const journeyService = registry.journey.service;
+  // Identidade estável: o painel relê os mapas quando estas funções mudam, e a Jornada re-renderiza a todo momento.
+  const listMaps = useCallback(async (id: Uuid) => { const result = await journeyService.listMaps(id); return result.ok ? ok(visibleMaps(result.value, role, viewerId)) : result; }, [journeyService, role, viewerId]);
+  const loadMapImage = useMemo(() => publication ? (map: MapRecord) => publication.loadImage(map) : undefined, [publication]);
   const mapPanel = <MapWorkspace campaignId={campaignId} canManage={master}
-    listMaps={async (id) => { const result = await registry.journey.service.listMaps(id); return result.ok ? ok(visibleMaps(result.value, role, viewerId)) : result; }}
+    listMaps={listMaps}
+    refreshKey={syncHydration}
     getAsset={registry.journey.getLocalAsset}
-    loadImage={publication ? (map) => publication.loadImage(map) : undefined}
+    loadImage={loadMapImage}
     importMap={master ? (input) => registry.journey.service.importMapAsset(input) : undefined}
     addPin={master ? (input) => registry.journey.service.createMapPin(input) : undefined}
     updatePin={master ? (mapId, pin, revision) => registry.journey.service.updateMapPin(mapId, pin, revision) : undefined}
@@ -1321,6 +1383,7 @@ function JourneyRoute({ registry, campaign, campaignRole, isAccountMaster, match
     mapPanel={mapPanel}
     journalPanel={<JournalRoute registry={registry} campaign={campaign} viewerId={viewerId ? String(viewerId) : undefined} role={role} authors={authors} authorFilter={journalAuthor} refreshKey={syncHydration} onSaved={reload} />}
     creaturesPanel={creaturesPanel}
+    creaturesPending={master ? 0 : reveals.notices.length}
     sessionsPanel={sessionMatch ? <SessionRoute registry={registry} match={sessionMatch} campaign={campaign} canManage={master} syncState={syncState} syncMessage={syncMessage} syncHydration={syncHydration} onRefreshSync={onRefreshSync} /> : undefined}
     participantsPanel={master || campaignRole === "player" ? <CollaborationRoute registry={registry} campaign={campaign} navigate={navigate} view="participants" playerOnly={campaignRole === "player"} syncState={syncState} syncMessage={syncMessage} syncHydration={syncHydration} onRefreshSync={onRefreshSync} /> : undefined}
     creaturesCatalogPanel={isAccountMaster ? <MasterCreatureCatalogRoute registry={registry} campaign={campaign} navigate={navigate} /> : undefined}
@@ -1338,6 +1401,23 @@ function SessionRoute({ registry, match, campaign, canManage = false, syncState,
   const campaignId = match.params.campaignId;
   const session = registry.account.auth?.currentSession() ?? null;
   const activeCampaignId = campaignId && isUuid(campaignId) ? asUuid(campaignId) : undefined;
+  // `canManage` vem do papel na campanha ATIVA. Abrir a mesa de outra campanha (Conta → "Abrir mesa") precisa do
+  // papel nessa campanha, senão o mestre cai em modo leitura e não consegue editar as notas.
+  const membership = registry.membership;
+  const viewerAccountId = session ? asAccountId(session.uid) : membership?.localActor()?.accountId;
+  const isActiveCampaign = Boolean(activeCampaignId) && campaign?.value?.id === activeCampaignId;
+  const [ownRole, setOwnRole] = useState<{ readonly campaignId: string; readonly role?: "master" | "player" }>();
+  useEffect(() => {
+    if (isActiveCampaign || !membership || !viewerAccountId || !activeCampaignId) return undefined;
+    let current = true;
+    void membership.listMemberships({ actorId: viewerAccountId, campaignId: activeCampaignId }).then((result) => {
+      if (!current) return;
+      const mine = result.ok ? result.value.find((item) => item.accountId === viewerAccountId && item.status === "active") : undefined;
+      setOwnRole((previous) => previous?.campaignId === String(activeCampaignId) && previous.role === mine?.role ? previous : { campaignId: String(activeCampaignId), role: mine?.role });
+    }).catch(() => undefined);
+    return () => { current = false; };
+  }, [isActiveCampaign, membership, viewerAccountId, activeCampaignId, syncHydration]);
+  const canManageHere = isActiveCampaign ? canManage : ownRole?.campaignId === String(activeCampaignId) && ownRole.role === "master";
   const [characters, setCharacters] = useState<readonly import("@features/session").SessionCharacterOption[]>([]);
   useEffect(() => {
     let active = true;
@@ -1360,7 +1440,7 @@ function SessionRoute({ registry, match, campaign, canManage = false, syncState,
       if (active) setCharacters(options);
     });
     return () => { active = false; };
-  }, [activeCampaignId, registry.character.list, registry.character.service, registry.character.bindSheetProps, registry.session, session, syncHydration]);
+  }, [activeCampaignId, registry.character.list, registry.character.service, registry.character.bindSheetProps, registry.session, session?.uid, syncHydration]);
   const Component = LazySessionPanel;
   const [creatures, setCreatures] = useState<readonly CreatureRecord[]>([]);
   useEffect(() => {
@@ -1368,10 +1448,20 @@ function SessionRoute({ registry, match, campaign, canManage = false, syncState,
     if (!activeCampaignId || !registry.journey.creatures) { setCreatures([]); return () => { active = false; }; }
     void registry.journey.creatures.listCreatures(activeCampaignId).then((result) => { if (active && result.ok) setCreatures(result.value); });
     return () => { active = false; };
-  }, [activeCampaignId, registry.journey.creatures]);
-  const legacy = campaign?.value && campaign.value.id === activeCampaignId ? campaign.value.npcs : [];
-  const npcs = [...legacy.filter((npc) => !creatures.some((creature) => creature.id === npc.id)), ...creatures.map((creature) => ({ id: creature.id, kind: creature.kind, name: creature.name, description: creature.description, linkedEntityIds: [], ...(creature.characterRef ? { characterRef: creature.characterRef } : {}), createdAt: creature.createdAt, updatedAt: creature.updatedAt }))];
-  return <Component session={registry.session} authSession={session} campaignId={activeCampaignId} characters={characters} npcs={npcs} canManage={canManage} syncState={syncState ?? "local"} syncMessage={syncMessage} syncHydration={syncHydration} onRefreshSync={onRefreshSync} />;
+  }, [activeCampaignId, registry.journey.creatures, syncHydration]);
+  // O jogador só conhece as criaturas que o mestre revelou a ele (avistamentos); a lista completa é do mestre.
+  const creaturesService = registry.journey.creatures;
+  const [sightings, setSightings] = useState<readonly CreatureSighting[]>([]);
+  useEffect(() => {
+    let active = true;
+    if (canManageHere || !activeCampaignId || !viewerAccountId || !creaturesService) { setSightings([]); return () => { active = false; }; }
+    void creaturesService.listSightings(activeCampaignId, viewerAccountId).then((result) => { if (active) setSightings(result.ok ? result.value : []); });
+    return () => { active = false; };
+  }, [canManageHere, activeCampaignId, viewerAccountId, creaturesService, syncHydration]);
+  const revealed = sightings.flatMap((sighting) => sighting.revealed.name?.trim() ? [{ id: sighting.creatureId, kind: sighting.kind ?? "unknown", name: sighting.revealed.name, description: "", linkedEntityIds: [], createdAt: sighting.createdAt, updatedAt: sighting.updatedAt } satisfies import("@domain/contracts/campaign").NpcRecord] : []);
+  const legacy = canManageHere && campaign?.value && campaign.value.id === activeCampaignId ? campaign.value.npcs : [];
+  const npcs = !canManageHere ? revealed : [...legacy.filter((npc) => !creatures.some((creature) => creature.id === npc.id)), ...creatures.map((creature) => ({ id: creature.id, kind: creature.kind, name: creature.name, description: creature.description, linkedEntityIds: [], ...(creature.characterRef ? { characterRef: creature.characterRef } : {}), createdAt: creature.createdAt, updatedAt: creature.updatedAt }))];
+  return <Component session={registry.session} authSession={session} campaignId={activeCampaignId} characters={characters} npcs={npcs} canManage={canManageHere} syncState={syncState ?? "local"} syncMessage={syncMessage} syncHydration={syncHydration} onRefreshSync={onRefreshSync} />;
 }
 
 function campaignStatus(status: StoreStatus | undefined): "idle" | "loading" | "error" | "saving" {
@@ -1572,8 +1662,9 @@ function MasterCreatureCatalogRoute({ registry, campaign, navigate }: { readonly
     });
     return () => { active = false; };
   }, [campaignId, registry.journey.creatures]);
-  const catalog = wildShape?.listCatalog({});
-  const campaignDefinitions = campaignCreatures.campaignId === String(campaignId ?? "") ? campaignCreatures.items.flatMap((item) => item.statBlock ? [item.statBlock] : []) : [];
+  // Listas estáveis entre renders: uma lista nova recria o catálogo ampliado e a tela volta a "Carregando".
+  const catalog = useMemo(() => wildShape?.listCatalog({}), [wildShape]);
+  const campaignDefinitions = useMemo(() => campaignCreatures.campaignId === String(campaignId ?? "") ? campaignCreatures.items.flatMap((item) => item.statBlock ? [item.statBlock] : []) : [], [campaignCreatures, campaignId]);
   const definitions = useMemo(() => {
     const merged = new Map<string, CreatureStatBlock>();
     for (const creature of catalog?.ok ? catalog.value : []) merged.set(String(creature.id), creature);
@@ -1617,7 +1708,10 @@ function renderRegistryRoute(
   campaignRole?: "master" | "player",
 ): ReactNode | undefined {
   const currentCharacter = character?.value ?? undefined;
-  if (match.kind === "onboarding") return <HomeRoute registry={registry} character={character} campaign={campaign} campaignRole={campaignRole} signedIn={signedIn} navigate={navigate} />;
+  if (match.kind === "onboarding") {
+    if (match.path === "/") return <DefaultRouteRedirect replace={replace} />;
+    return <HomeRoute registry={registry} character={character} campaign={campaign} campaignRole={campaignRole} signedIn={signedIn} navigate={navigate} />;
+  }
   if (match.kind === "character") {
     if (match.params.mode === "create") {
       if (registry.character.pendingDependencies.length === 0 && pack && createDraft) {
@@ -1629,7 +1723,7 @@ function renderRegistryRoute(
     // Só a campanha da própria ficha define o método de avanço; sem campanha vinculada vale marco, como antes.
     if (match.params.mode === "evolve") return <EvolveCharacterRoute registry={registry} character={character} pack={pack} id={match.params.id} navigate={navigate} viewerId={viewerId} isCampaignMaster={isCampaignMaster} activeCampaignId={campaign?.value?.id} {...(character?.value?.campaignId && campaign?.value && character.value.campaignId === campaign.value.id ? { advancementMethod: campaign.value.settings.advancementMethod } : {})} />;
     if (match.params.mode === "creatures") return <CreaturesRedirect id={match.params.id} replace={replace} />;
-    return <CharacterDetailRoute registry={registry} character={character} pack={pack} id={match.params.id} navigate={navigate} viewerId={viewerId} isCampaignMaster={isCampaignMaster} activeCampaignId={campaign?.value?.id} />;
+    return <CharacterDetailRoute syncHydration={syncHydration} registry={registry} character={character} pack={pack} id={match.params.id} navigate={navigate} viewerId={viewerId} isCampaignMaster={isCampaignMaster} activeCampaignId={campaign?.value?.id} />;
   }
   if (match.kind === "actions") {
     const ActionPage = LazyActions;
@@ -1771,16 +1865,18 @@ export function AppRouter({ renderRoute, registry, character, campaign, actionCa
   const accountAuth = registry?.account.auth;
   const membership = registry?.membership;
   const [accountSession, setAccountSession] = useState(() => accountAuth?.currentSession() ?? null);
-  const [accountRoleResolution, setAccountRoleResolution] = useState<{ readonly actorId: string; readonly syncHydration?: object; readonly role?: "master" | "player" }>();
-  const [roleResolution, setRoleResolution] = useState<{ readonly actorId: string; readonly campaignId: string; readonly syncHydration?: object; readonly role?: "master" | "player" }>();
+  const [accountRoleResolution, setAccountRoleResolution] = useState<{ readonly actorId: string; readonly role?: "master" | "player" }>();
+  const [roleResolution, setRoleResolution] = useState<{ readonly actorId: string; readonly campaignId: string; readonly role?: "master" | "player" }>();
   const localIdentity = membership?.localActor();
   const actorId = accountSession ? asAccountId(accountSession.uid) : localIdentity?.accountId;
   const activeCampaignId = campaign?.value?.id;
-  const roleMatches = Boolean(membership && actorId && activeCampaignId && roleResolution?.actorId === actorId && roleResolution.campaignId === activeCampaignId && roleResolution.syncHydration === syncHydration);
+  // O papel já resolvido continua valendo enquanto o sync o relê. Zerá-lo a cada atualização do mestre trocava
+  // a tela inteira por um instante (jogador virava mestre, mestre perdia acesso) e fechava os modais.
+  const roleMatches = Boolean(membership && actorId && activeCampaignId && roleResolution?.actorId === actorId && roleResolution.campaignId === activeCampaignId);
   const roleReady = !membership || !actorId || !activeCampaignId || roleMatches;
   const campaignRole = roleMatches ? roleResolution?.role : undefined;
   const isCampaignMaster = campaignRole === "master";
-  const isAccountMaster = Boolean(membership && actorId && accountRoleResolution?.actorId === String(actorId) && accountRoleResolution.syncHydration === syncHydration && accountRoleResolution.role === "master");
+  const isAccountMaster = Boolean(membership && actorId && accountRoleResolution?.actorId === String(actorId) && accountRoleResolution.role === "master");
 
   useEffect(() => {
     if (!accountAuth) {
@@ -1802,9 +1898,10 @@ export function AppRouter({ renderRoute, registry, character, campaign, actionCa
       if (!current) return;
       const ownMembership = result.ok ? result.value.find((item) => item.accountId === actorId) : undefined;
       const activeRole = ownMembership?.status === "active" ? ownMembership.role : undefined;
-      setRoleResolution({ actorId, campaignId: activeCampaignId, syncHydration, role: activeRole === "master" || activeRole === "player" ? activeRole : undefined });
+      const role = activeRole === "master" || activeRole === "player" ? activeRole : undefined;
+      setRoleResolution((previous) => previous?.actorId === actorId && previous.campaignId === activeCampaignId && previous.role === role ? previous : { actorId, campaignId: activeCampaignId, role });
     }).catch(() => {
-      if (current) setRoleResolution({ actorId, campaignId: activeCampaignId, syncHydration });
+      if (current) setRoleResolution({ actorId, campaignId: activeCampaignId });
     });
     return () => { current = false; };
   }, [activeCampaignId, actorId, membership, syncHydration]);
@@ -1813,12 +1910,44 @@ export function AppRouter({ renderRoute, registry, character, campaign, actionCa
     let current = true;
     if (!membership || !actorId) return () => { current = false; };
     void membership.getAccount(actorId).then((result) => {
-      if (current) setAccountRoleResolution({ actorId: String(actorId), syncHydration, role: result.ok && result.value?.preferredCampaignRole === "master" ? "master" : result.ok && result.value?.preferredCampaignRole === "player" ? "player" : undefined });
+      if (!current) return;
+      const preferred = result.ok ? result.value?.preferredCampaignRole : undefined;
+      const role = preferred === "master" || preferred === "player" ? preferred : undefined;
+      setAccountRoleResolution((previous) => previous?.actorId === String(actorId) && previous.role === role ? previous : { actorId: String(actorId), role });
     }).catch(() => {
-      if (current) setAccountRoleResolution({ actorId: String(actorId), syncHydration });
+      if (current) setAccountRoleResolution({ actorId: String(actorId) });
     });
     return () => { current = false; };
   }, [actorId, membership, navigation.path, syncHydration]);
+
+  const isCampaignPlayer = campaignRole === "player";
+  const reveals = useRevealNotices({
+    creatures: registry?.journey.creatures, campaignId: activeCampaignId, viewerId: actorId, enabled: isCampaignPlayer,
+    ready: !accountSession || Boolean(syncHydration), refreshKey: syncHydration,
+  });
+  const [bellOpen, setBellOpen] = useState(false);
+  const system = useSystemNotice(accountSession, syncState);
+  const systemItems = system.notice ? [system.notice] : [];
+  const revealItems = reveals.notices.map(revealItem);
+  const stackItems = [...systemItems, ...reveals.notices.filter((notice) => !notice.stashed).map(revealItem)].slice(0, 3);
+  const findReveal = (id: string) => [...reveals.notices, ...reveals.history].find((notice) => revealItem(notice).id === id);
+  const noticeActions = {
+    onOpen: (id: string) => {
+      if (id === system.notice?.id) { system.dismiss(); navigation.navigate("/account"); return; }
+      const reveal = findReveal(id);
+      if (reveal) { reveals.focus(reveal); navigation.navigate("/journey/npcs"); }
+    },
+    onDismiss: (id: string) => {
+      if (id === system.notice?.id) { system.dismiss(); return; }
+      const reveal = findReveal(id);
+      if (reveal) reveals.dismiss(reveal);
+    },
+    onClearAll: () => { reveals.clearAll(); system.dismiss(); },
+  };
+  const showNotices = isCampaignPlayer || Boolean(accountSession);
+  const noticesScreen = navigation.match.kind === "journey" && navigation.match.params.id === "notices"
+    ? <NoticesScreen system={systemItems} history={reveals.history.map(revealItem)} unread={new Set(revealItems.map((item) => item.id))} onOpen={noticeActions.onOpen} onMarkAllSeen={reveals.clearAll} onBack={() => navigation.navigate("/journey")} />
+    : undefined;
 
   const diceState = useSyncExternalStore(
     diceOverlayController?.subscribe ?? EMPTY_DICE_SUBSCRIBE,
@@ -1854,9 +1983,10 @@ export function AppRouter({ renderRoute, registry, character, campaign, actionCa
   const cloudHydrationPending = Boolean(accountSession && !syncHydration && (syncState === "pending" || syncState === "synced"));
   const awaitingCharacterRole = navigation.match.kind === "character" && !navigation.match.params.id && !navigation.match.params.mode && (!roleReady || cloudHydrationPending);
   const accountCharacterId = accountSession ? shellProps.settingsStore?.settings?.activeCharacterIdsByAccount?.[accountSession.uid] : undefined;
-  const outlet = renderRoute?.(navigation.match) ?? (registry ? awaitingCharacterRole ? <section aria-live="polite" aria-busy="true"><h1>Carregando personagens</h1><InlineStatus tone="info">Confirmando seu papel na campanha.</InlineStatus></section> : renderRegistryRoute(navigation.match, registry, character, campaign, actionCapabilities, pack, createDraft, onCharacterCreated, syncState, syncMessage, syncHydration, onRefreshSync, Boolean(accountSession), accountCharacterId, actorId, actionsDice, isCampaignMaster, isAccountMaster, navigation.navigate, navigation.replace, campaignRole) : undefined) ?? (navigation.match.kind === "account" ? <LazyAccountPanel availability={{ available: false }} /> : navigation.match.kind === "settings" ? <SettingsRoute registry={registry} store={shellProps.settingsStore} character={character} navigate={navigation.navigate} /> : navigation.match.kind === "chat" ? <ChatRoute registry={registry} key={accountSession?.uid ?? "guest"} service={registry?.chat} uid={accountSession?.uid} context={[character?.value?.name ? `Personagem: ${character.value.name}` : "", campaign?.value?.name ? `Campanha: ${campaign.value.name}` : ""].filter(Boolean).join(". ")} onOpenSettings={() => navigation.navigate("/settings")} onOpenAccount={() => navigation.navigate("/account")} /> : undefined);
+  const outlet = renderRoute?.(navigation.match) ?? noticesScreen ?? (registry ? awaitingCharacterRole ? <ScreenSkeleton label="Carregando personagens" /> : renderRegistryRoute(navigation.match, registry, character, campaign, actionCapabilities, pack, createDraft, onCharacterCreated, syncState, syncMessage, syncHydration, onRefreshSync, Boolean(accountSession), accountCharacterId, actorId, actionsDice, isCampaignMaster, isAccountMaster, navigation.navigate, navigation.replace, campaignRole) : undefined) ?? (navigation.match.kind === "account" ? <LazyAccountPanel availability={{ available: false }} /> : navigation.match.kind === "settings" ? <SettingsRoute registry={registry} store={shellProps.settingsStore} character={character} navigate={navigation.navigate} /> : navigation.match.kind === "chat" ? <ChatRoute registry={registry} key={`${accountSession?.uid ?? "guest"}${accountSession?.access ? ":unconfirmed" : ""}`} service={registry?.chat} uid={accountSession?.uid} context={[character?.value?.name ? `Personagem: ${character.value.name}` : "", campaign?.value?.name ? `Campanha: ${campaign.value.name}` : ""].filter(Boolean).join(". ")} onOpenSettings={() => navigation.navigate("/settings")} onOpenAccount={() => navigation.navigate("/account")} /> : undefined);
 
   return (
+    <RevealNoticesContext.Provider value={reveals}>
     <AppShell
       {...shellProps}
       character={character}
@@ -1867,8 +1997,12 @@ export function AppRouter({ renderRoute, registry, character, campaign, actionCa
       diceOverlayController={diceOverlayController}
       route={navigation.match}
       navigate={navigation.navigate}
+      navBadges={{ journey: isCampaignPlayer ? revealItems.length : 0, account: systemItems.length }}
+      noticesBell={showNotices ? <RevealBell notices={[...systemItems, ...revealItems]} open={bellOpen} onOpenChange={setBellOpen} onOpenScreen={() => navigation.navigate("/journey/notices")} {...noticeActions} /> : undefined}
+      noticesStack={showNotices && !bellOpen && !noticesScreen ? <RevealToasts notices={stackItems} {...noticeActions} /> : undefined}
     >
       <Suspense fallback={<RouteLoadingFallback />}>{navigation.match.kind === "chat" && registry ? <RuleLookupBoundary registry={registry}>{outlet}</RuleLookupBoundary> : outlet}</Suspense>
     </AppShell>
+    </RevealNoticesContext.Provider>
   );
 }

@@ -1,8 +1,8 @@
-import type { Character } from "@domain/contracts/character";
+import type { Character, ClassLevel } from "@domain/contracts/character";
 import type { RulePack } from "@domain/contracts/definitions/rulepack";
 import type { EntityId } from "@domain/contracts/ids";
 import { CLASS_CASTING, SUBCLASS_CASTING } from "./spell-tables";
-import { ownMaxSpellLevel, type CastingSource } from "./context";
+import { featureIdsOwned, ownMaxSpellLevel, type CastingSource } from "./context";
 
 export type EvolutionSpellKind = "cantrips" | "spells" | "spell-swap" | "arcanum" | "magical-secrets" | "additional-secrets" | "tome-cantrips" | "rituals" | "cantrip" | "spell-mastery" | "signature-spells";
 
@@ -134,4 +134,29 @@ export function knownSpellIds(character: Pick<Character, "castingSources">, key:
 
 export function isKnownCaster(key: string): boolean {
   return (CLASS_CASTING[key]?.kind ?? SUBCLASS_CASTING[key]?.kind) === "known";
+}
+
+/** Concessões conhecidas extras que já valem no nível projetado. */
+export function bonusKnownSpellIds(pack: RulePack, classes: readonly ClassLevel[], classId?: string): ReadonlySet<string> {
+  return new Set(classes.flatMap((entry) => {
+    if (classId && String(entry.classId) !== classId) return [];
+    const subclass = entry.subclassId ? pack.subclasses.get(entry.subclassId) : undefined;
+    return (subclass?.spellGrants ?? []).filter((grant) => grant.knownWithoutCount && grant.level <= entry.level).map((grant) => String(grant.spellRef.entityId));
+  }));
+}
+
+export function projectedBonusSpellIds(character: Character, pack: RulePack, classes: readonly ClassLevel[]): ReadonlySet<string> {
+  const ids = new Set(bonusKnownSpellIds(pack, classes));
+  const totalLevel = classes.reduce((total, entry) => total + entry.level, 0);
+  for (const source of pack.races.get(character.raceRef.entityId)?.spellcastingSources ?? []) {
+    if ((source.minTotalLevel ?? 1) > totalLevel) continue;
+    for (const ref of [...source.spellRefs, ...(source.cantripRefs ?? [])]) ids.add(String(ref.entityId));
+  }
+  for (const featureId of featureIdsOwned({ choices: character.choices, classes }, pack)) {
+    const feature = pack.features.get(featureId as EntityId);
+    for (const effect of feature?.effects ?? []) {
+      if (feature?.spellcastingSource && effect.kind === "grants-spell") ids.add(String(effect.spellRef.entityId));
+    }
+  }
+  return ids;
 }

@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppModal, Button, InlineStatus } from "@components/ui";
-import { ChatCircleDots, Check, Equals, Eye, Scales, X } from "@phosphor-icons/react";
+import { ChatCircleDots, Check, Equals, Eye, Scales, Sparkle, X } from "@phosphor-icons/react";
 import {
   CREATURE_FIELD_LABELS,
   CREATURE_FIELDS,
@@ -10,12 +10,15 @@ import {
   type ComparisonVerdict,
   guessCount,
   playerView,
+  type CreatureField,
   type CreatureGuessField,
   type CreatureGuess,
   type CreatureKind,
   type CreatureTextField,
   type CreatureSighting,
 } from "@domain/campaign/creatures";
+import { mergeNotices, type RevealNotice } from "@domain/campaign/creatures/reveal-notices";
+import { formatRevealedAt } from "../notices/format";
 
 import { CreatureImageThumb, CreatureKindIcon, CreatureToolbar, countByKind, kindLabel, matchesQuery } from "./shared";
 import type { CreatureFilter, GuessDraft, PlayerCreatureBoardProps } from "./types";
@@ -60,6 +63,8 @@ function GuessForm({ sighting, guess, onSave }: { readonly sighting: CreatureSig
   </form>;
 }
 
+const NO_NOTICES: readonly RevealNotice[] = [];
+
 const VERDICT_LABELS: Readonly<Record<ComparisonVerdict, string>> = { match: "Acertou", close: "Chegou perto", differs: "Era diferente" };
 
 const GUESS_LABELS: Readonly<Record<CreatureGuessField, string>> = {
@@ -78,7 +83,26 @@ const GUESS_PLACEHOLDERS: Readonly<Record<CreatureGuessField, string>> = {
   abilities: "Ataques, magias, resistências que notou",
 };
 
-export function PlayerCreatureBoard({ sightings, guesses = [], loading, error, onSaveGuess, proposals = [], proposalLoading, proposalError, onSubmitProposal, onSuggestStatBlock, imageStore, campaignId }: PlayerCreatureBoardProps) {
+/** Nome e categoria ficam no topo da ficha; os demais campos têm lugar próprio para onde rolar. */
+const inBody = (field: CreatureField) => field !== "name" && field !== "kind";
+
+function NewTag({ updated }: { readonly updated: boolean }) {
+  return <span className={styles.newTag}>{updated ? "Atualizado" : "Novo"}</span>;
+}
+
+/** Apresenta a novidade do mestre: o que mudou, quando, e um atalho para cada parte. */
+function RevealIntro({ notice, onGo }: { readonly notice: RevealNotice; readonly onGo: (field: CreatureField) => void }) {
+  const fields = [...notice.revealed, ...notice.updated];
+  return <section className={styles.revealIntro} aria-label="Novidade do mestre">
+    <p><Sparkle size={16} weight="duotone" aria-hidden="true" /><strong>{notice.isNew ? "O mestre revelou esta criatura" : notice.revealed.length ? "O mestre revelou algo novo" : "O mestre atualizou esta criatura"}</strong></p>
+    <time dateTime={notice.at}>{formatRevealedAt(notice.at)}</time>
+    {fields.length ? <ul>{fields.map((field) => <li key={field}>{inBody(field)
+      ? <button type="button" onClick={() => onGo(field)}>{CREATURE_FIELD_LABELS[field]}</button>
+      : <span>{CREATURE_FIELD_LABELS[field]}</span>}</li>)}</ul> : null}
+  </section>;
+}
+
+export function PlayerCreatureBoard({ sightings, guesses = [], loading, error, onSaveGuess, proposals = [], proposalLoading, proposalError, onSubmitProposal, onSuggestStatBlock, imageStore, campaignId, notices = NO_NOTICES, focus, onFocusHandled, onSeen }: PlayerCreatureBoardProps) {
   const [filter, setFilter] = useState<CreatureFilter>("all");
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string>();
@@ -92,6 +116,45 @@ export function PlayerCreatureBoard({ sightings, guesses = [], loading, error, o
   const comparisons = open ? compareGuess(open.sighting, openGuess) : [];
   const hits = comparisons.filter((item) => item.verdict === "match").length;
 
+  const detailRef = useRef<HTMLDivElement>(null);
+  const guided = useRef<string>(undefined);
+  const [highlight, setHighlight] = useState<RevealNotice>();
+  const news = highlight && highlight.creatureId === openId ? highlight : undefined;
+  const waiting = useMemo(() => new Set(notices.map((notice) => notice.creatureId)), [notices]);
+  const isFresh = (field: CreatureField) => Boolean(news && (news.revealed.includes(field) || news.updated.includes(field)));
+  const tag = (field: CreatureField) => isFresh(field) ? <NewTag updated={!news!.revealed.includes(field)} /> : null;
+  const goTo = (field: CreatureField) => {
+    const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    detailRef.current?.querySelector(`[data-field="${field}"]`)?.scrollIntoView?.({ block: "center", behavior: smooth ? "smooth" : "auto" });
+  };
+
+  // O aviso levou a pessoa até aqui. Se o mestre escondeu a criatura nesse meio-tempo, o pedido é descartado.
+  useEffect(() => {
+    if (!focus || loading) return;
+    if (sightings.some((sighting) => sighting.creatureId === focus.creatureId)) {
+      setOpenId(focus.creatureId);
+      setHighlight(focus);
+      guided.current = undefined;
+    }
+    onFocusHandled?.();
+  }, [focus, loading, onFocusHandled, sightings]);
+  // Com a ficha aberta, a novidade dela já está sendo vista: vira destaque aqui em vez de aviso.
+  useLayoutEffect(() => {
+    const notice = openId ? notices.find((item) => item.creatureId === openId) : undefined;
+    if (!notice) return;
+    setHighlight((current) => mergeNotices(current?.creatureId === notice.creatureId ? current : undefined, notice));
+    onSeen?.(notice);
+  }, [notices, onSeen, openId]);
+  // Leva o olhar à primeira novidade ao abrir; mudanças seguintes não mexem na rolagem de quem está lendo.
+  useEffect(() => {
+    if (!openId) { guided.current = undefined; return; }
+    if (!news || guided.current === openId) return;
+    guided.current = openId;
+    const first = [...news.revealed, ...news.updated].find(inBody);
+    if (first) goTo(first);
+  }, [news, openId]);
+  const closeDetail = () => { setOpenId(undefined); setHighlight(undefined); };
+
   return <>
   <section className={styles.board} aria-labelledby="player-creatures-title">
     <header className={styles.boardHeading}>
@@ -103,21 +166,22 @@ export function PlayerCreatureBoard({ sightings, guesses = [], loading, error, o
       : visible.length === 0 ? <div className={styles.empty}><strong>{views.length === 0 ? "Ninguém cruzou seu caminho ainda" : "Nada neste filtro"}</strong><span>{views.length === 0 ? "Quando o mestre revelar NPCs, ameaças ou criaturas, eles aparecem aqui. Use Atualizar depois da cena." : "Troque o filtro ou a busca."}</span></div>
       : <ul className={styles.grid}>{visible.map(({ sighting, view }) => {
         const guess = guessBy.get(sighting.creatureId);
-        return <li key={sighting.id}><button type="button" className={styles.card} data-kind={view.kind} data-unknown={view.kind === "unknown"} onClick={() => setOpenId(sighting.creatureId)}>
-          <span className={styles.cardTop}>{sighting.revealed.image ? <CreatureImageThumb image={sighting.revealed.image} store={imageStore} campaignId={campaignId} kind={view.kind} alt="" className={styles.cardAvatar} /> : <span className={styles.cardIcon}><CreatureKindIcon kind={view.kind} /></span>}<span className={styles.cardKind}>{kindLabel(view.kind)}{view.kindIsGuess ? " ?" : ""}</span></span>
+        return <li key={sighting.id}><button type="button" className={styles.card} data-kind={view.kind} data-unknown={view.kind === "unknown"} data-fresh={waiting.has(sighting.creatureId) || undefined} onClick={() => setOpenId(sighting.creatureId)}>
+          <span className={styles.cardTop}>{sighting.revealed.image ? <CreatureImageThumb image={sighting.revealed.image} store={imageStore} campaignId={campaignId} kind={view.kind} alt="" className={styles.cardAvatar} /> : <span className={styles.cardIcon}><CreatureKindIcon kind={view.kind} /></span>}<span className={styles.cardKind}>{kindLabel(view.kind)}{view.kindIsGuess ? " ?" : ""}</span>{waiting.has(sighting.creatureId) ? <NewTag updated={false} /> : null}</span>
           <strong className={styles.cardName}>{view.title}{view.titleIsGuess ? <small> (seu palpite)</small> : null}</strong>
           <span className={styles.cardText}>{sighting.revealed.appearance || sighting.revealed.description || (guess?.fields?.appearance ? `Você imagina: ${guess.fields.appearance}` : "Você ainda sabe muito pouco.")}</span>
           <span className={styles.cardMeta}><span data-active="true"><Eye size={14} aria-hidden="true" />{Object.keys(sighting.revealed).length + (sighting.kind ? 1 : 0)} pistas</span>{sighting.revealed.statBlock ? <span>Bloco completo</span> : null}{guessCount(guess) > 0 ? <span><ChatCircleDots size={14} aria-hidden="true" />{guessCount(guess)} {guessCount(guess) === 1 ? "suposição" : "suposições"}</span> : null}</span>
         </button></li>;
       })}</ul>}
 
-    <AppModal open={open !== undefined} title={open?.view.title ?? "Criatura"} onClose={() => setOpenId(undefined)} className={styles.dialog}>
-      {open ? <div className={styles.detail}>
+    <AppModal open={open !== undefined} title={open?.view.title ?? "Criatura"} onClose={closeDetail} className={styles.dialog}>
+      {open ? <div ref={detailRef} className={styles.detail}>
+        {news ? <RevealIntro notice={news} onGo={goTo} /> : null}
         <div className={styles.detailKind} data-kind={open.view.kind}><CreatureKindIcon kind={open.view.kind} size={18} />{kindLabel(open.view.kind)}{open.view.kindIsGuess ? <small> · seu palpite</small> : open.sighting.kind === undefined ? <small> · categoria desconhecida</small> : null}</div>
-        {open.sighting.revealed.image ? <CreatureImageThumb image={open.sighting.revealed.image} store={imageStore} campaignId={campaignId} kind={open.view.kind} alt={`Imagem de ${open.view.title}`} className={styles.detailImage} /> : null}
+        {open.sighting.revealed.image ? <div className={styles.detailPart} data-field="image" data-fresh={isFresh("image") || undefined}>{tag("image")}<CreatureImageThumb image={open.sighting.revealed.image} store={imageStore} campaignId={campaignId} kind={open.view.kind} alt={`Imagem de ${open.view.title}`} className={styles.detailImage} /></div> : null}
         {revealedFields.length === 0 && !open.sighting.revealed.statBlock && !open.sighting.revealed.image ? <p className={styles.hint}>O mestre ainda não revelou detalhes. Você só sabe que algo apareceu.</p>
-          : revealedFields.length ? <ul className={styles.fieldList}>{revealedFields.map((field) => <li key={field} data-revealed="all"><div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS[field]}</span><p>{open.sighting.revealed[field]}</p></div></li>)}</ul> : null}
-        {open.sighting.revealed.statBlock ? <StatBlock creature={open.sighting.revealed.statBlock} /> : null}
+          : revealedFields.length ? <ul className={styles.fieldList}>{revealedFields.map((field) => <li key={field} data-revealed="all" data-field={field} data-fresh={isFresh(field) || undefined}><div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS[field]}</span>{tag(field)}<p>{open.sighting.revealed[field]}</p></div></li>)}</ul> : null}
+        {open.sighting.revealed.statBlock ? <div className={styles.detailPart} data-field="statBlock" data-fresh={isFresh("statBlock") || undefined}>{tag("statBlock")}<StatBlock creature={open.sighting.revealed.statBlock} /></div> : null}
         {comparisons.length > 0 ? <section className={styles.compare} aria-labelledby="creature-compare-title">
           <h3 id="creature-compare-title"><Scales size={18} aria-hidden="true" /> Seu palpite <small>{hits} de {comparisons.length} {hits === 1 ? "certo" : "certos"}</small></h3>
           <ul>{comparisons.map((item) => <li key={item.field} data-verdict={item.verdict}>

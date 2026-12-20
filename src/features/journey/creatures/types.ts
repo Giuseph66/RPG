@@ -1,4 +1,5 @@
 import type { CreatureContent, CreatureGuess, CreatureKind, CreatureProposal, CreatureRecord, CreatureSighting } from "@domain/campaign/creatures";
+import type { RevealNotice } from "@domain/campaign/creatures/reveal-notices";
 import type { AppError, Result } from "@domain/contracts/errors";
 import type { AccountId, EntityId, Uuid } from "@domain/contracts/ids";
 import type { StatBlockEditorProps } from "@components/creatures/StatBlockEditor";
@@ -62,6 +63,13 @@ export interface GuessDraft {
 }
 
 export interface PlayerCreatureBoardProps extends CreatureImageProps {
+  /** O que o mestre revelou e o jogador ainda não abriu. */
+  readonly notices?: readonly RevealNotice[];
+  /** Revelação pedida por um aviso ou pelo histórico: abre a criatura com ela em destaque. */
+  readonly focus?: RevealNotice;
+  readonly onFocusHandled?: () => void;
+  /** A criatura foi aberta; o aviso dela cumpriu o papel. */
+  readonly onSeen?: (notice: RevealNotice) => void;
   readonly sightings: readonly CreatureSighting[];
   readonly guesses?: readonly CreatureGuess[];
   readonly loading?: boolean;

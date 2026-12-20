@@ -3,6 +3,7 @@ import { type DefinitionRef, type EntityId } from "@domain/contracts/ids";
 import { type ChoiceDefinition, type ChoiceSelection, type Ability } from "@domain/contracts/primitives";
 import { type ClassDefinition } from "@domain/contracts/definitions/class";
 import { type RulePack } from "@domain/contracts/definitions/rulepack";
+import { racePrerequisitesMet } from "@domain/character/race-prerequisite";
 import { creationChoiceLimit } from "./limits";
 import { bonusCantripListOf, expandedSpellIds, level1BonusCantripChoice } from "@domain/character/evolution/spell-rules";
 import { asCreationCatalog, type CreationCatalogInput, type CreationCatalog, type CreationIssue, type CreationValidationReport, ABILITIES } from "./model";
@@ -184,6 +185,13 @@ export function validateCharacterCreation(input: CreationCatalogInput, draft: Ch
   for (const choice of choices) {
     knownIds.add(choice.id);
     issues.push(...validateChoice(choice, selectedFor(choice, selections), pack, equipmentBundles, `choices.${choice.id}`, classDefinition?.id ? String(classDefinition.id) : undefined, classEntry?.level, creationChoiceLimit(pack, partial, choice).max, expandedSpellIds(pack, classEntry?.subclassId ? String(classEntry.subclassId) : undefined, classEntry?.level ?? 1)));
+  }
+  for (const selection of selections) {
+    if (choicesById.get(selection.choiceId)?.kind !== "feat") continue;
+    for (const ref of selection.selectedIds) {
+      const feat = pack.feats.get(ref.entityId);
+      if (feat && !racePrerequisitesMet(feat.prerequisites, partial, pack)) issues.push(issue("invalid-choice", `choices.${selection.choiceId}`, `A raça escolhida não atende ao pré-requisito de ${feat.name}.`, feat.sourceRefs));
+    }
   }
   for (const selection of selections) if (!knownIds.has(selection.choiceId)) issues.push(issue("invalid-choice", `choices.${selection.choiceId}`, `Escolha "${selection.choiceId}" não é concedida por raça, classe, sub-raça ou antecedente.`));
 

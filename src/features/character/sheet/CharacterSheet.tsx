@@ -328,8 +328,8 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
     setMessage(result.ok ? "Ficha salva." : "Não foi possível salvar; o rascunho foi preservado.");
   };
 
-  // Autosave passa por "saving" a cada edição; manter a ficha montada evita fechar editores.
-  if (status === "hydrating" || (status === "saving" && !character)) return <LoadingState />;
+  // Autosave passa por "saving" e o sync por "hydrating"; com a ficha em mãos, mantê-la montada evita fechar editores.
+  if ((status === "hydrating" || status === "saving") && !character) return <LoadingState />;
   if (status === "error" || error) return <ErrorState error={error} />;
   if (!character) return <EmptyState />;
 
@@ -465,8 +465,15 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
   const cantripEntries = spellEntries.filter((entry) => (entry.option?.level ?? 1) === 0);
   const leveledEntries = spellEntries.filter((entry) => (entry.option?.level ?? 1) > 0);
   const managedEntries = spellEntries.filter((entry) => entry.castingSourceIds.some((id) => classSources.some((sourceEntry) => sourceEntry.id === id)));
-  const selectedSpellIds = new Set(managedEntries.map((entry) => String(entry.ref.entityId)));
+  const selectedSpellIds = new Set(spellEntries.map((entry) => String(entry.ref.entityId)));
   const alwaysPreparedIds = new Set(managedEntries.filter((entry) => entry.alwaysPrepared).map((entry) => String(entry.ref.entityId)));
+  const bonusKnownForSource = (entry: (typeof castingSources)[number], id: string): boolean =>
+    spellById.get(id)?.bonusKnownClassIds?.includes(String(entry.grantingRef.entityId)) === true;
+  const bonusKnownIds = new Set(spellEntries.filter((entry) =>
+    !entry.castingSourceIds.some((id) => classSources.some((sourceEntry) => sourceEntry.id === id)) ||
+    classSources.some((sourceEntry) => entry.castingSourceIds.includes(sourceEntry.id) && bonusKnownForSource(sourceEntry, String(entry.ref.entityId)))
+  ).map((entry) => String(entry.ref.entityId)));
+  const fixedSpellIds = new Set([...alwaysPreparedIds, ...bonusKnownIds]);
   const optionEligibleForSource = (entry: (typeof castingSources)[number], option: SheetSpellOption): boolean => {
     const id = String(option.ref.entityId);
     const list = sourceListId(entry);
@@ -476,7 +483,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
     if (String(entry.grantingRef.entityId) === "wizard" && option.level > 0 && !entry.spellbookRefs.some((ref) => String(ref.entityId) === id) && !entry.preparedSpellRefs.some((ref) => String(ref.entityId) === id)) return false;
     return true;
   };
-  const manageableSpellOptions = (spellOptions ?? []).filter((option) => classSources.some((entry) => optionEligibleForSource(entry, option) || refsForSource(entry).some((ref) => String(ref.entityId) === String(option.ref.entityId))));
+  const manageableSpellOptions = (spellOptions ?? []).filter((option) => (fixedSpellIds.has(String(option.ref.entityId)) || classSources.some((entry) => optionEligibleForSource(entry, option) || refsForSource(entry).some((ref) => String(ref.entityId) === String(option.ref.entityId)))));
   const exclusiveSpellOwners = new Map<string, string>();
   const sharedSpellParticipants = new Map<string, readonly string[]>();
   for (const option of manageableSpellOptions) {
@@ -489,7 +496,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
     else if (owners.length > 1) sharedSpellParticipants.set(id, owners.map(([, label]) => label));
   }
   const showExclusiveOwnerHeaders = new Set(classSources.map(sourceParentClassId)).size > 1;
-  const nonClassLeveledIds = new Set(spellEntries.filter((entry) => (entry.option?.level ?? 1) > 0 && !entry.castingSourceIds.some((id) => classSources.some((sourceEntry) => sourceEntry.id === id))).map((entry) => String(entry.ref.entityId)));
+  const bonusLeveledIds = new Set(leveledEntries.filter((entry) => fixedSpellIds.has(String(entry.ref.entityId))).map((entry) => String(entry.ref.entityId)));
   // Truques que a subclasse concede além da tabela da classe (Domínio da Natureza, Círculo da Terra).
   // Truques raciais (ex.: Alto Elfo) não contam no limite de truques da classe.
   const bonusCantrips = bonusCantripCount(character.classes);
@@ -498,7 +505,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
     return cantripsKnown(key, sourceLevelOf(entry)) ?? cantripsKnownAt(key, sourceLevelOf(entry));
   }).filter((limit): limit is number => limit > 0);
   const cantripSelectableLimit = classSources.length > 0 ? cantripLimits.reduce((sum, limit) => sum + limit, 0) + bonusCantrips : undefined;
-  const nonManagedCantripIds = new Set(spellEntries.filter((entry) => entry.option?.level === 0 && !entry.castingSourceIds.some((id) => classSources.some((sourceEntry) => sourceEntry.id === id))).map((entry) => String(entry.ref.entityId)));
+  const nonManagedCantripIds = new Set(cantripEntries.filter((entry) => bonusKnownIds.has(String(entry.ref.entityId))).map((entry) => String(entry.ref.entityId)));
   const cantripTotalLimit = cantripSelectableLimit === undefined ? undefined : cantripSelectableLimit + nonManagedCantripIds.size;
   const leveledLimits = classSources.map((entry) => {
     const key = String(entry.grantingRef.entityId);
@@ -507,8 +514,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
     return preparedSpellCount(key, level, modifier) ?? (sourceIsKnown(entry) ? spellsKnownAt(key, level) : undefined);
   }).filter((limit): limit is number => limit !== undefined);
   const leveledDailyLimit = classSources.length > 0 ? leveledLimits.reduce((sum, limit) => sum + limit, 0) : undefined;
-  const leveledTotalLimit = leveledDailyLimit === undefined ? undefined : leveledDailyLimit + new Set([...alwaysPreparedIds, ...nonClassLeveledIds]).size;
-  const leveledModalLimit = leveledDailyLimit === undefined ? undefined : leveledDailyLimit + alwaysPreparedIds.size;
+  const leveledTotalLimit = leveledDailyLimit === undefined ? undefined : leveledDailyLimit + bonusLeveledIds.size;
   const knownCaster = classSources.length > 0 && classSources.every(sourceIsKnown);
   const spellSelectionLabel = knownCaster ? "Magias conhecidas" : classSources.every((entry) => !sourceIsKnown(entry)) ? "Magias preparadas" : "Magias conhecidas/preparadas";
   const slotGroups = [...character.spellSlots.reduce((groups, slot) => {
@@ -525,10 +531,11 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
 
   const updateSpells = (ids: ReadonlySet<string>) => {
     if (classSources.length === 0) return;
-    const fixedIds = new Set(preparedSelections.filter((selection) => selection.alwaysPrepared && classSources.some((entry) => entry.id === selection.castingSourceId)).map((selection) => String(selection.spellRef.entityId)));
+    const fixedIds = fixedSpellIds;
     const sourcePlans = classSources.map((entry) => {
       const fixed = new Set(preparedSelections.filter((selection) => selection.castingSourceId === entry.id && selection.alwaysPrepared).map((selection) => String(selection.spellRef.entityId)));
       const existing = new Set(refsForSource(entry).map((ref) => String(ref.entityId)));
+      for (const id of existing) if (fixedIds.has(id)) fixed.add(id);
       const assigned = new Set<string>(fixed);
       return { entry, fixed, existing, assigned };
     });
@@ -585,8 +592,8 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
       const level = cantripAdded > 0 && cantripSelectableLimit !== undefined && cantripCount > cantripSelectableLimit ? 0 : 1;
       setMessage(level === 0
         ? `Você chegou ao limite de ${cantripSelectableLimit} truques. Desmarque um truque escolhido para trocar.`
-        : alwaysPreparedIds.size > 0
-          ? `Você chegou ao limite de ${leveledDailyLimit! + alwaysPreparedIds.size} magias (${leveledDailyLimit} escolhas e ${alwaysPreparedIds.size} sempre preparadas). Desmarque uma magia escolhida para trocar.`
+        : bonusLeveledIds.size > 0
+          ? `Você chegou ao limite de ${leveledDailyLimit! + bonusLeveledIds.size} magias (${leveledDailyLimit} escolhas e ${bonusLeveledIds.size} extras). Desmarque uma magia escolhida para trocar.`
           : `Você chegou ao limite de ${leveledDailyLimit} magias. Desmarque uma magia escolhida para trocar.`);
       return;
     }
@@ -614,7 +621,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
       if (sourceIsKnown(plan.entry)) continue;
       for (const id of plan.assigned) {
         if ((spellById.get(id)?.level ?? 1) === 0) continue;
-        nextPrepared.push({ castingSourceId: plan.entry.id, spellRef: spellById.get(id)?.ref ?? refsForSource(plan.entry).find((ref) => String(ref.entityId) === id)!, alwaysPrepared: plan.fixed.has(id) });
+        nextPrepared.push({ castingSourceId: plan.entry.id, spellRef: spellById.get(id)?.ref ?? refsForSource(plan.entry).find((ref) => String(ref.entityId) === id)!, alwaysPrepared: preparedSelections.some((selection) => selection.castingSourceId === plan.entry.id && selection.alwaysPrepared && String(selection.spellRef.entityId) === id) });
       }
     }
     updatePatch({
@@ -1071,10 +1078,11 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
           selected={selectedSpellIds}
           onChange={updateSpells}
           statusMessage={message}
-          cantripLimit={cantripSelectableLimit}
-          leveledLimit={leveledModalLimit}
+          cantripLimit={cantripTotalLimit}
+          leveledLimit={leveledTotalLimit}
           leveledSelectableLimit={leveledDailyLimit}
           alwaysPreparedIds={alwaysPreparedIds}
+          bonusKnownIds={bonusKnownIds}
           exclusiveOwners={exclusiveSpellOwners}
           sharedParticipants={sharedSpellParticipants}
           showExclusiveOwnerHeaders={showExclusiveOwnerHeaders}

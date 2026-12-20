@@ -1,0 +1,251 @@
+{
+  "titulo": "Guia de Xanathar para Todas as Coisas",
+  "idioma": "pt-BR",
+  "edicao_regras": "D&D 5e (2014; suplemento original)",
+  "versao_dataset": "1.0.0-preliminar",
+  "fonte_arquivo": "Guia de Xanathar para todas as coisas.pdf",
+  "fonte_sha256": "35f78718ecb9d11f986598677e55eff4a5eaf09309167c7ee988e0527a9fbdb3",
+  "contagens": {
+    "magias": 95,
+    "subclasses": 31,
+    "classes": 12,
+    "talentos": 15,
+    "invocacoes": 14,
+    "itens_magicos": 48,
+    "nomes_com_intervalo": 2748,
+    "caracteristicas_indexadas": 162,
+    "formas_selvagens_por_ambiente": 183
+  },
+  "arquivos": [
+    {
+      "arquivo": "armadilhas.json",
+      "bytes": 110223,
+      "sha256": "46fb046a3af32bf5507c771a42f213e6fdee16e163bbd52be16220647563da6e"
+    },
+    {
+      "arquivo": "categorias/armadilhas.json",
+      "bytes": 84113,
+      "sha256": "926ce7af17fe7be0c4f866bdd5357428fd289cb501a1bdbed032cfeac90b7550"
+    },
+    {
+      "arquivo": "categorias/barbaro.json",
+      "bytes": 27573,
+      "sha256": "8dda8950bbb1f2cc3df30c36b953055c612979d5a12ef814701a27300f854699"
+    },
+    {
+      "arquivo": "categorias/bardo.json",
+      "bytes": 30965,
+      "sha256": "a352f60e04c559721e8aa4b3d6c77fb987a4ebf26ab0d388d8f83b715f4c3d06"
+    },
+    {
+      "arquivo": "categorias/bruxo.json",
+      "bytes": 31851,
+      "sha256": "61dce04e686913fe507e0b8819efe68fd5963c623234a09bfdcbd3b686f3f9f7"
+    },
+    {
+      "arquivo": "categorias/campanhas_compartilhadas.json",
+      "bytes": 25719,
+      "sha256": "f143108674f37c720e2c9af2117be698a749e9a5bf2850b8ff49131b4db38da2"
+    },
+    {
+      "arquivo": "categorias/clerigo.json",
+      "bytes": 24479,
+      "sha256": "b572d511d199d43c8d7e97dc8546e9427ff2ad7b6458a2f81087fdec6502d988"
+    },
+    {
+      "arquivo": "categorias/conjuracao.json",
+      "bytes": 23495,
+      "sha256": "943daa129c57e6c8d490a08f05ef0b0cf9b280926f8795d90bdc2fdb272182ce"
+    },
+    {
+      "arquivo": "categorias/construcao_encontros.json",
+      "bytes": 32677,
+      "sha256": "48263b99811b6612394bd45fcf6167207d96f16baba5e8cd444122356ff09802"
+    },
+    {
+      "arquivo": "categorias/distribuicao_itens.json",
+      "bytes": 14946,
+      "sha256": "a4677660fd5f13aaff9876e971318595273e2b93abc75b625242495d628ba8a6"
+    },
+    {
+      "arquivo": "categorias/druida.json",
+      "bytes": 33464,
+      "sha256": "5719e06df2dc65253b84ad3d700b77302cc677cd71ac1ada81ceb544042f29ac"
+    },
+    {
+      "arquivo": "categorias/encontros_aleatorios.json",
+      "bytes": 112848,
+      "sha256": "2d7c33e53f205d16d879a6076833711e3d6231c840d505a35cbeda8e1760b976"
+    },
+    {
+      "arquivo": "categorias/feiticeiro.json",
+      "bytes": 29861,
+      "sha256": "28fb242f971a107dcee893c5bfcf84bd5100863ab7337708a18a768a5be8c946"
+    },
+    {
+      "arquivo": "categorias/ferramentas.json",
+      "bytes": 63506,
+      "sha256": "df4650463ee73323672cf3cfa9051ac91440ec8ce72ad506e743a59967093b86"
+    },
+    {
+      "arquivo": "categorias/forma_selvagem.json",
+      "bytes": 14944,
+      "sha256": "30dbf1b7dc21011a8681db4a7bb01bcd8373c8f11a21b54bbc563042fabcd5f1"
+    },
+    {
+      "arquivo": "categorias/guerreiro.json",
+      "bytes": 36752,
+      "sha256": "84da92e9d33c4cbe33adf2916c0a15c6b5b84090522250c1c3c7d7d32433fa78"
+    },
+    {
+      "arquivo": "categorias/historia_personagem.json",
+      "bytes": 82199,
+      "sha256": "9b3f02ee3346a9604128fc23d0840c8aac86460f45d8aa1af2d6321ce013c29c"
+    },
+    {
+      "arquivo": "categorias/introducao.json",
+      "bytes": 18063,
+      "sha256": "e82c61e8cc649ae613e15a90a48ea5d4c7a59fd57f69ab41d43b444e1cbc8725"
+    },
+    {
+      "arquivo": "categorias/invocacoes.json",
+      "bytes": 12197,
+      "sha256": "64171d4eed38ade0b975e497874ed6f48236559a1092d801a418902a2d554699"
+    },
+    {
+      "arquivo": "categorias/itens_magicos.json",
+      "bytes": 66440,
+      "sha256": "81d000c31010d55d4890252150e32bf149d03e3fdf4f98332e75a5130d6a51cf"
+    },
+    {
+      "arquivo": "categorias/ladino.json",
+      "bytes": 24185,
+      "sha256": "cebdc8262320421366087d07eb0d62c7bcd72f913751d9a87119f0f2e2a86649"
+    },
+    {
+      "arquivo": "categorias/lista_magias.json",
+      "bytes": 17833,
+      "sha256": "51de4d5b079e1c9d65722a8312c16ce4d7994dff8138b9259c44a6fc8abf3ffd"
+    },
+    {
+      "arquivo": "categorias/magias.json",
+      "bytes": 146308,
+      "sha256": "75fbf689f452574167e106e0256af2d54e930ea7e648422635476d6c79a8cc45"
+    },
+    {
+      "arquivo": "categorias/mago.json",
+      "bytes": 12529,
+      "sha256": "43526376421cac2c33986db33404ea229dc082bfb7b530e1ec4c268ef66949e5"
+    },
+    {
+      "arquivo": "categorias/monge.json",
+      "bytes": 29159,
+      "sha256": "d15cd64ade36ced5e73417181fc676fc773d5d897113197aa47a004bf8bf02b6"
+    },
+    {
+      "arquivo": "categorias/nomes_personagens.json",
+      "bytes": 68450,
+      "sha256": "1d5d7b2b0811403861c1df9afd572256d939057fba331f6a6adcb3b9e9d63666"
+    },
+    {
+      "arquivo": "categorias/paladino.json",
+      "bytes": 24900,
+      "sha256": "b7f76b80cc6d9e0a200182059015aed77fa0b5796af719334e7721b48dc9f1ca"
+    },
+    {
+      "arquivo": "categorias/patrulheiro.json",
+      "bytes": 27359,
+      "sha256": "c166d5c0596cc80097abeddb9f578c675e8f17d7328fa731fb2f919f112760da"
+    },
+    {
+      "arquivo": "categorias/regras_mestre.json",
+      "bytes": 16185,
+      "sha256": "a37756ed43da83622b34b137e40467e78f707116f77f80fa4147421b306ead8b"
+    },
+    {
+      "arquivo": "categorias/talentos_raciais.json",
+      "bytes": 18708,
+      "sha256": "4fc0960d01bb4b5551b50040cb1529ecd0d47ffaa067859804c89d6f8d7f5273"
+    },
+    {
+      "arquivo": "categorias/tempo_inatividade.json",
+      "bytes": 91214,
+      "sha256": "deec7de0ad29dd5ce13b0796c8ba24325261a6e6cb5e1ff6ecc6c91e227f1a9a"
+    },
+    {
+      "arquivo": "classes.json",
+      "bytes": 5362,
+      "sha256": "231588c271ae8a39da43eb2a3b951f4e2ab2dc1a89409f48ec35e12340482f85"
+    },
+    {
+      "arquivo": "encontros.json",
+      "bytes": 169778,
+      "sha256": "d26f3cb56124413dc225b72463ddd787441f6fb8b7f3857fafed2d80a0ebb853"
+    },
+    {
+      "arquivo": "forma_selvagem.json",
+      "bytes": 52708,
+      "sha256": "ffd53b68086ffb08718b01260e774f6282546475a67a973bb69e78dab3083239"
+    },
+    {
+      "arquivo": "invocacoes.json",
+      "bytes": 10108,
+      "sha256": "34a85d7160b571e88fbd617f9ab4cb59cc2eab37257e074ca12724fb43f10913"
+    },
+    {
+      "arquivo": "itens_magicos.json",
+      "bytes": 34176,
+      "sha256": "8bf17d64504243119c360c82e628546c8f5ca24a370b703cca26c51913d453a1"
+    },
+    {
+      "arquivo": "magias.json",
+      "bytes": 144479,
+      "sha256": "fb9137144ffe3a1ea833757692a0825fb371762bbb7918b9f160932c3f1d10f3"
+    },
+    {
+      "arquivo": "magias_por_classe.json",
+      "bytes": 9361,
+      "sha256": "a8f2dc67868c38fafe262f1dcc86c421b3aebb9646e7e05da71c8fcb1d151cac"
+    },
+    {
+      "arquivo": "nomes_personagens.json",
+      "bytes": 873529,
+      "sha256": "1f5e31388a0f7db31243428fc348c24c9071cfb70b7a63c40a8d59af34a6fe2a"
+    },
+    {
+      "arquivo": "paginas.json",
+      "bytes": 1156140,
+      "sha256": "0fe0a67515348e243d8041fa095a88bf63633cc024168bff34ecb05f3d886de6"
+    },
+    {
+      "arquivo": "regras_complementares.json",
+      "bytes": 169712,
+      "sha256": "dd9a21afd91a2a65dfc5c9084e5967f3958e51713aa3ca8536ae3b2847fce03e"
+    },
+    {
+      "arquivo": "schema_magia.json",
+      "bytes": 1907,
+      "sha256": "58dc92dea0a64bc4cc37062dab0ce9ab51c421a471c3a50451c09c9be6e2f7f6"
+    },
+    {
+      "arquivo": "subclasses.json",
+      "bytes": 59477,
+      "sha256": "188a23a0c1f4bf60dda18c70f053b22ead4546f5976aafccbe8aab5627330c7d"
+    },
+    {
+      "arquivo": "talentos.json",
+      "bytes": 13554,
+      "sha256": "846c347ff1e2bf7e8e773a2c2f6ce6dca9c70928298770e24e61851927440b05"
+    },
+    {
+      "arquivo": "tempo_inatividade.json",
+      "bytes": 182662,
+      "sha256": "b0220bb43417e2d8619c3e0c6c5541eb16a563318c3e683d94b5a6a4a978bec5"
+    },
+    {
+      "arquivo": "validacao.json",
+      "bytes": 2315,
+      "sha256": "5fb6130b026485ed476411c6d0562ae28358d18794ca043fade1d5fe2e46c341"
+    }
+  ]
+}

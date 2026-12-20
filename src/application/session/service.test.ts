@@ -66,6 +66,41 @@ describe("SessionService", () => {
     expect(pending.at(-1)?.payload).toMatchObject({ summary: "Resumo final", status: "ended" });
   });
 
+  it("edita número, nome e anotações; recusa número inválido e não sobrescreve anotação mudada em outro lugar", async () => {
+    const service = createSessionService({ repository: new IndexedDbSessionRepository(database, clock), authorization, clock, idGenerator: ids });
+    const { id } = unwrap(await service.create({ campaignId, accountId: master, number: 1 }));
+    // Sem nome próprio, o título padrão acompanha o número.
+    expect(unwrap(await service.updateDetails(id, master, { number: 4 }))).toMatchObject({ number: 4, title: "Sessão 4" });
+    expect(unwrap(await service.updateDetails(id, master, { title: "  A ponte  ", notes: "Início" }, ""))).toMatchObject({ number: 4, title: "A ponte", notes: "Início" });
+    expect(unwrap(await service.updateDetails(id, master, { title: "" }))).toMatchObject({ title: "Sessão 4" });
+    expect(await service.updateDetails(id, master, { number: 0 })).toMatchObject({ ok: false, error: { code: "validation-error" } });
+    expect(await service.updateDetails(id, master, { notes: "Texto velho" }, "")).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await service.updateDetails(id, player, { notes: "x" })).toMatchObject({ ok: false, error: { code: "membership-forbidden" } });
+    unwrap(await service.start(id, master)); unwrap(await service.end(id, master, "Início"));
+    // Corrigir depois de encerrar corrige também o resumo, que era cópia.
+    expect(unwrap(await service.updateDetails(id, master, { notes: "Início e fim" }, "Início"))).toMatchObject({ status: "ended", notes: "Início e fim", summary: "Início e fim" });
+  });
+
+  it("guarda cada combate no histórico, e reabrir devolve a sessão com tudo", async () => {
+    const service = createSessionService({ repository: new IndexedDbSessionRepository(database, clock), authorization, clock, idGenerator: ids });
+    const { id } = unwrap(await service.create({ campaignId, accountId: master, number: 1 }));
+    unwrap(await service.start(id, master));
+    expect(await service.reopen(id, master)).toMatchObject({ ok: false, error: { code: "validation-error" } });
+    const fight = (round: number) => ({ round, combatants: [{ entityType: "character" as const, entityId: characterId, initiative: 7, waiting: true as const }] });
+    expect(unwrap(await service.setEncounter(id, master, fight(1))).encounter).toMatchObject({ startedAt: now, combatants: [{ initiative: 0, waiting: true }] });
+    unwrap(await service.setEncounter(id, master, fight(3)));
+    expect(unwrap(await service.finishCombat(id, master))).toMatchObject({ encounter: undefined, combats: [{ round: 3, startedAt: now, endedAt: now }] });
+    // Combate sem ninguém não vira histórico.
+    unwrap(await service.setEncounter(id, master, { round: 1, combatants: [] }));
+    expect(unwrap(await service.finishCombat(id, master)).combats).toHaveLength(1);
+    // Encerrar a sessão no meio da luta guarda a luta.
+    unwrap(await service.setEncounter(id, master, fight(2)));
+    expect(unwrap(await service.end(id, master, "")).combats).toHaveLength(2);
+    const reopened = unwrap(await service.reopen(id, master));
+    expect(reopened).toMatchObject({ status: "active", endedAt: undefined, encounter: undefined });
+    expect(unwrap(await service.list(campaignId))[0]!.combats).toHaveLength(2);
+  });
+
   it("rejeita jogador antes de qualquer escrita local", async () => {
     const repository = new IndexedDbSessionRepository(database, clock);
     const service = createSessionService({ repository, authorization, clock, idGenerator: ids });
@@ -89,9 +124,9 @@ describe("SessionService", () => {
       ],
     };
     const updated = await service.setEncounter(created.id, master, encounter);
-    expect(updated.ok && updated.value.encounter).toEqual(encounter);
+    expect(updated.ok && updated.value.encounter).toMatchObject(encounter);
     expect(await service.setEncounter(created.id, player, undefined)).toMatchObject({ ok: false, error: { code: "membership-forbidden" } });
-    expect(unwrap(await service.get(created.id)).encounter).toEqual(encounter);
+    expect(unwrap(await service.get(created.id)).encounter).toMatchObject(encounter);
   });
 
   it("rejeita participantes repetidos na ordem do encontro", async () => {

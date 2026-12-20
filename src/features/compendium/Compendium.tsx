@@ -15,6 +15,7 @@ import type { CompendiumDetailProps, CompendiumProps } from "./types";
 import { CREATURE_TYPE_LABELS } from "./creature-labels";
 import { CreatureThumb, ExpandedCreatureDetailModal, ExpandedCreatureGroup } from "./ExpandedCreatureResults";
 import { ResultGroup } from "./ResultGroup";
+import { XanatharNameGenerator } from "./XanatharNameGenerator";
 import { FilterSelect } from "./FilterSelect";
 import styles from "./compendium.module.css";
 
@@ -35,10 +36,11 @@ function categoryIcon(id: string): ReactNode {
 
 function formatSource(source: CompendiumDetail["sourceRefs"][number]): string {
   const page = source.printedPage === undefined ? "" : `, p. ${source.printedPage}`;
-  return `${source.chapter}${page}`;
+  const book = String(source.sourceId) === "xanathar-guide-to-everything" ? "Guia de Xanathar · " : "";
+  return `${book}${source.chapter}${page}`;
 }
 
-const CATEGORY_NAMES: Readonly<Record<string, string>> = { adventure: "Aventura", attributes: "Atributo", background: "Antecedente", class: "Classe", combat: "Combate", condition: "Condição", creature: "Criatura", equipment: "Equipamento", feat: "Talento", feature: "Característica", language: "Linguagem", movement: "Movimentação", progression: "Progressão", race: "Raça", resource: "Recurso", rest: "Descanso", rules: "Regras", skills: "Perícia", spell: "Magia", subclass: "Subclasse", subrace: "Sub-raça", "character-template": "Modelo de personagem" };
+const CATEGORY_NAMES: Readonly<Record<string, string>> = { adventure: "Aventura", attributes: "Atributo", background: "Antecedente", class: "Classe", combat: "Combate", condition: "Condição", creature: "Criatura", "dm-tools": "Ferramentas do Mestre", equipment: "Equipamento", feat: "Talento", feature: "Característica", language: "Linguagem", movement: "Movimentação", progression: "Progressão", race: "Raça", resource: "Recurso", rest: "Descanso", rules: "Regras", skills: "Perícia", spell: "Magia", subclass: "Subclasse", subrace: "Sub-raça", "character-template": "Modelo de personagem" };
 
 // Nomes do livro em caixa-alta ("ARANHA GIGANTE") são exibidos em estilo de frase só via CSS; o texto continua o original.
 function isShouted(title: string): boolean {
@@ -51,6 +53,12 @@ function categoryName(category: string): string {
 
 function formatHumanReference(detail: CompendiumDetail): string {
   return `${categoryName(detail.category)} · ${detail.title}`;
+}
+
+function tagLabel(tag: string): string {
+  if (tag === "revisao-assistida") return "Revisão assistida · OCR";
+  if (tag === "xanathar") return "Guia de Xanathar";
+  return tag;
 }
 
 function isSpellDefinition(definition: CompendiumDetail["definition"]): definition is SpellDefinition {
@@ -147,7 +155,7 @@ export function CompendiumDetailPanel({ detail }: CompendiumDetailProps) {
   const description = definitionDescription(detail.definition);
   const body = description !== undefined && EQUIPMENT_TABLE_ROW.test(description) ? undefined : description ?? detail.summary;
   const showPrice = equipment !== undefined && (Number(equipment.valueCp) > 0 || Number(equipment.weightGrams) > 0);
-  return <article className={styles.detail} aria-labelledby="compendium-detail-title"><div className={styles.detailHeading}><h2 id="compendium-detail-title">{detail.title}</h2><span className={styles.technicalId}>{detail.origin === "campaign" ? "Item da jornada · aprovado pelo mestre" : formatHumanReference(detail)}</span></div>{detail.origin === "campaign" && detail.summary ? <p className={styles.summary}>{detail.summary}</p> : null}{bookSpell ? <p className={styles.summary}>{bookSpell.description}</p> : !bookRule && body ? <p className={styles.summary}>{body}</p> : null}{equipment && showPrice ? <EquipmentDetails item={equipment} /> : null}{isSpellDefinition(detail.definition) ? <SpellDetails spell={detail.definition} /> : bookSpell ? <BookSpellDetails spell={bookSpell} /> : null}{bookRule ? <section className={styles.bookRuleText} aria-label="Texto da regra"><h3>{bookRule.sourceHeading}</h3>{bookRule.text.split(/\n{2,}/).map((block, index) => BOOK_SUBHEADING.test(block) ? <h4 key={index} className={styles.bookSubheading}>{block}</h4> : <p key={index} className={block.startsWith("•") ? styles.bookListItem : undefined}>{block}</p>)}</section> : null}{bookSpell?.higherLevels ? <section className={styles.higherLevels}><h3>Em níveis superiores</h3><p>{bookSpell.higherLevels}</p></section> : null}{detail.sourceRefs.length > 0 ? <div className={styles.detailMeta}><span>Fonte · {detail.sourceRefs.map(formatSource).join(" · ")}</span></div> : null}{detail.tags.length > 0 ? <div className={styles.tagList}>{detail.tags.map((tag) => <Badge key={tag}>{tag}</Badge>)}</div> : null}</article>;
+  return <article className={styles.detail} aria-labelledby="compendium-detail-title"><div className={styles.detailHeading}><h2 id="compendium-detail-title">{detail.title}</h2><span className={styles.technicalId}>{detail.origin === "campaign" ? "Item da jornada · aprovado pelo mestre" : formatHumanReference(detail)}</span></div>{detail.origin === "campaign" && detail.summary ? <p className={styles.summary}>{detail.summary}</p> : null}{bookSpell ? <p className={styles.summary}>{bookSpell.description}</p> : !bookRule && body ? <p className={styles.summary}>{body}</p> : null}{equipment && showPrice ? <EquipmentDetails item={equipment} /> : null}{isSpellDefinition(detail.definition) ? <SpellDetails spell={detail.definition} /> : bookSpell ? <BookSpellDetails spell={bookSpell} /> : null}{bookRule ? <section className={styles.bookRuleText} aria-label="Texto da regra"><h3>{bookRule.sourceHeading}</h3>{bookRule.text.split(/\n{2,}/).map((block, index) => BOOK_SUBHEADING.test(block) ? <h4 key={index} className={styles.bookSubheading}>{block}</h4> : <p key={index} className={block.startsWith("•") ? styles.bookListItem : undefined}>{block}</p>)}</section> : null}{detail.ref.kind === "static" && detail.ref.entityId === "xan-name-tables" ? <XanatharNameGenerator /> : null}{bookSpell?.higherLevels ? <section className={styles.higherLevels}><h3>Em níveis superiores</h3><p>{bookSpell.higherLevels}</p></section> : null}{detail.sourceRefs.length > 0 ? <div className={styles.detailMeta}><span>Fonte · {detail.sourceRefs.map(formatSource).join(" · ")}</span></div> : null}{detail.tags.length > 0 ? <div className={styles.tagList}>{detail.tags.map((tag) => <Badge key={tag}>{tagLabel(tag)}</Badge>)}</div> : null}</article>;
 }
 
 /**

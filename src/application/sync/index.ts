@@ -20,6 +20,7 @@ export * from "./worker";
 export * from "./runtime";
 export * from "./pull";
 export * from "./campaign-cleanup";
+export * from "./changed-fields";
 
 export interface NewSyncOperation {
   readonly operationId: CommandId;
@@ -29,6 +30,8 @@ export interface NewSyncOperation {
   readonly baseRevision: Revision;
   readonly scope?: SyncScope;
   readonly payload?: JsonValue;
+  readonly changedFields?: readonly string[];
+  readonly textBase?: Readonly<Record<string, string>>;
   readonly createdAt: IsoTimestamp;
 }
 

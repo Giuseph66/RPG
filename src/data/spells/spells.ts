@@ -3,6 +3,7 @@ import { asCentimeters, asCopperPieces } from "@domain/contracts/primitives";
 import { isEntityId, type EntityId } from "@domain/contracts/ids";
 import { RULESET_ID, spellId, spellSource } from "./common";
 import { EXTRACTED_PHB_SPELLS, type ExtractedBookSpell } from "./spells-book-catalog";
+import { xanatharSpells } from "./xanathar";
 
 const classes = (...ids: string[]): readonly EntityId[] => ids.map(spellId);
 const instant = { kind: "instantaneous" as const, endTriggers: [] as const };
@@ -138,7 +139,7 @@ function withClassCantripTags(spell: SpellDefinition): SpellDefinition {
   return { ...spell, tags: [...new Set([...spell.tags, ...spell.classes.map((classId) => `${String(classId)}-cantrip`)])] };
 }
 
-export const SPELL_DEFINITIONS: readonly SpellDefinition[] = [...spells, ...assistedBookSpells].map(withClassCantripTags);
+export const SPELL_DEFINITIONS: readonly SpellDefinition[] = [...spells, ...assistedBookSpells, ...xanatharSpells].map(withClassCantripTags);
 export const spellsById: ReadonlyMap<EntityId, SpellDefinition> = new Map(SPELL_DEFINITIONS.map((spell) => [spell.id, spell]));
 
 export function findSpell(spellIdValue: string): SpellDefinition | undefined {
@@ -153,7 +154,8 @@ export const SPELL_CATALOG_COVERAGE = {
   status: "partial" as const,
   sourceId: RULESET_ID,
   includedIds: SPELL_DEFINITIONS.map((spell) => spell.id),
-  unresolved: "As demais magias e listas do capítulo 11 ainda aguardam catalogação campo a campo a partir do PDF local.",
+  unresolved: "Descrições e efeitos de Xanathar aguardam revisão semântica; metadados e listas de classe estão disponíveis no catálogo privado.",
+  supplementalSourceIds: ["xanathar-guide-to-everything"],
 } as const;
 
 /** Atributos da fonte de classe; origem racial/característica é resolvida por SPELL-002. */

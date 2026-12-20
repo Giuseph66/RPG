@@ -4,8 +4,8 @@ import type { FormEvent } from "react";
 import { CampaignSigil } from "@components/ui";
 import { ArrowsClockwise, Check, Gear, User, WifiSlash } from "@assets/icons";
 import { Button, InlineStatus, Input, SectionCard } from "@components/ui";
-import { Eye, EyeSlash } from "@phosphor-icons/react";
-import type { AuthError, AuthSession } from "@application/ports/auth-port";
+import { CaretRight, Eye, EyeSlash } from "@phosphor-icons/react";
+import type { AuthError, AuthPort, AuthSession } from "@application/ports/auth-port";
 import type { CampaignRole } from "@domain/contracts/cloud-sync";
 import { asAccountId } from "@domain/contracts/ids";
 import type { AccountCampaign, AccountPanelProps, AccountSessionState } from "./types";
@@ -57,11 +57,17 @@ function initials(displayName: string, email: string | null | undefined): string
   return source.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("") || "A";
 }
 
+/** Conta salva neste aparelho já vale: nada de "verificando" nem formulário de login enquanto ela é conferida. */
+function initialState(auth: AuthPort): AccountSessionState {
+  const session = auth.currentSession();
+  return session ? { status: "signed-in", session } : { status: "loading", session: null };
+}
+
 export function AccountPanel({ auth, availability, onBackToLocal, membership, syncState = "local", campaigns = [], onOpenCollaboration, onOpenSession, onOpenSettings, onPublishLocalCharacters }: AccountPanelProps) {
   const localActor = membership?.localActor?.();
   const [sessionState, setSessionState] = useState<AccountSessionState>(() => {
     if (!auth) return { status: "unavailable", session: null };
-    return { status: "loading", session: auth.currentSession() };
+    return initialState(auth);
   });
   const [mode, setMode] = useState<FormMode>("sign-in");
   const [email, setEmail] = useState("");
@@ -78,7 +84,7 @@ export function AccountPanel({ auth, availability, onBackToLocal, membership, sy
       setSessionState({ status: "unavailable", session: null });
       return;
     }
-    setSessionState({ status: "loading", session: auth.currentSession() });
+    setSessionState(initialState(auth));
     try {
       return auth.observeSession((session) => {
         setSessionState(session ? { status: "signed-in", session } : { status: "signed-out", session: null });
@@ -151,6 +157,10 @@ export function AccountPanel({ auth, availability, onBackToLocal, membership, sy
   const missing = availability?.missingKeys?.join(", ");
   const session: AuthSession | null = sessionState.status === "signed-in" ? sessionState.session : null;
 
+  const mustSignIn = session?.access === "rejected";
+  const savedEmail = session?.email;
+  useEffect(() => { if (mustSignIn && savedEmail) { setMode("sign-in"); setEmail((current) => current || savedEmail); } }, [mustSignIn, savedEmail]);
+
   useEffect(() => {
     if (!session || !membership) return;
     void membership.ensureAccount({ actorId: asAccountId(session.uid), email: session.email }).then((result) => {
@@ -185,7 +195,7 @@ export function AccountPanel({ auth, availability, onBackToLocal, membership, sy
   const sync = syncCopy(syncState);
   const isLocal = !session && Boolean(localActor);
   const profileName = displayName.trim() || localActor?.displayName || session?.email?.split("@")[0] || "Aventureiro";
-  const authStage = sessionState.status === "unavailable" || !configured ? "Modo local" : sessionState.status === "loading" ? "Verificando sessão" : session ? "Sessão autenticada" : "Sessão encerrada";
+  const authStage = sessionState.status === "unavailable" || !configured ? "Modo local" : sessionState.status === "loading" ? "Verificando sessão" : mustSignIn ? "Entre novamente" : session?.access === "recovering" ? "Reconectando" : session ? "Sessão autenticada" : "Sessão encerrada";
 
   return (
     <section className={styles.panel} aria-labelledby="account-title">
@@ -210,6 +220,10 @@ export function AccountPanel({ auth, availability, onBackToLocal, membership, sy
         {membership && session ? <Button className={styles.profileEdit} variant="secondary" onClick={() => document.getElementById("account-name")?.focus()}><User size={17} aria-hidden="true" /> Editar perfil</Button> : null}
       </section>
 
+      {onOpenSettings ? <button type="button" className={styles.settingsEntry} onClick={onOpenSettings}>
+        <Gear size={22} weight="duotone" aria-hidden="true" /><span><strong>Configurações</strong><small>Preferências do app neste aparelho</small></span><CaretRight size={18} aria-hidden="true" />
+      </button> : null}
+
       <p className={styles.syncDescription}>{sync.description}</p>
 
       <div className={styles.dashboardGrid}>
@@ -223,7 +237,7 @@ export function AccountPanel({ auth, availability, onBackToLocal, membership, sy
             </SectionCard>
           ) : sessionState.status === "loading" ? (
             <InlineStatus tone="info">Verificando a sessão…</InlineStatus>
-          ) : session ? (
+          ) : session && !mustSignIn ? (
             <SectionCard heading="Sessão ativa" headingLevel={2}>
               <div className={styles.session}>
                 <p className={styles.sessionEmail}>{session.email ?? "Conta sem email"}</p>
@@ -238,8 +252,9 @@ export function AccountPanel({ auth, availability, onBackToLocal, membership, sy
               </div>
             </SectionCard>
           ) : (
-            <SectionCard heading={mode === "sign-in" ? "Entrar" : "Criar conta"} headingLevel={2}>
+            <SectionCard heading={mustSignIn ? "Entrar novamente" : mode === "sign-in" ? "Entrar" : "Criar conta"} headingLevel={2}>
               <form className={styles.form} onSubmit={(event) => void submit(event)} noValidate>
+                {mustSignIn ? <InlineStatus tone="info">O servidor pediu um novo login. Seus dados continuam neste aparelho e voltam a sincronizar depois que você entrar.</InlineStatus> : null}
                 <Input label="Email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required error={formError?.includes("email") ? formError : undefined} />
                 <div className={styles.passwordField}>
                   <Input className={styles.passwordInput} label="Senha" type={passwordVisible ? "text" : "password"} autoComplete={mode === "register" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} required error={formError?.includes("senha") ? formError : undefined} />
@@ -268,7 +283,7 @@ export function AccountPanel({ auth, availability, onBackToLocal, membership, sy
                 {formError && !formError.includes("email") && !formError.includes("senha") ? <InlineStatus tone="error" assertive>{formError}</InlineStatus> : null}
                 <div className={styles.actions}>
                   <Button type="submit" busy={busy} disabled={busy}>{mode === "sign-in" ? "Entrar" : "Criar conta"}</Button>
-                  <Button type="button" variant="ghost" disabled={busy} onClick={() => { setMode(mode === "sign-in" ? "register" : "sign-in"); setFormError(undefined); }}>{mode === "sign-in" ? "Criar uma conta" : "Já tenho uma conta"}</Button>
+                  {mustSignIn ? <Button type="button" variant="ghost" disabled={busy} onClick={() => void signOut()}>Sair da conta</Button> : <Button type="button" variant="ghost" disabled={busy} onClick={() => { setMode(mode === "sign-in" ? "register" : "sign-in"); setFormError(undefined); }}>{mode === "sign-in" ? "Criar uma conta" : "Já tenho uma conta"}</Button>}
                 </div>
               </form>
             </SectionCard>
@@ -295,7 +310,7 @@ export function AccountPanel({ auth, availability, onBackToLocal, membership, sy
           </SectionCard>
           <SectionCard heading="Configurações da conta" headingLevel={2}>
             <div className={styles.settingsList}>
-              <div className={styles.settingRow}><Gear size={21} aria-hidden="true" /><div><strong>Preferências</strong><span>Opções da aplicação ficam neste dispositivo.</span></div>{onOpenSettings ? <Button size="sm" variant="ghost" onClick={onOpenSettings}>Abrir</Button> : null}</div>
+              <div className={[styles.settingRow, styles.preferencesRow].join(" ")}><Gear size={21} aria-hidden="true" /><div><strong>Preferências</strong><span>Opções da aplicação ficam neste dispositivo.</span></div>{onOpenSettings ? <Button size="sm" variant="ghost" onClick={onOpenSettings}>Abrir</Button> : null}</div>
               <div className={styles.settingRow}><ArrowsClockwise size={21} aria-hidden="true" /><div><strong>Sincronização de dados</strong><span>{sync.description}</span></div></div>
               <details className={styles.credits}><summary>Créditos e licenças</summary><div><p>Ícones funcionais: Phosphor Icons, MIT.</p><p>Ícones de fantasia: Game-icons via <code>react-icons/gi</code>, CC BY 3.0.</p><a href="https://phosphoricons.com/">Phosphor Icons</a><a href="https://game-icons.net/">Game-icons.net</a><a href="https://creativecommons.org/licenses/by/3.0/">Licença CC BY 3.0</a><p>Registro completo: <code>src/assets/icons/ATTRIBUTION.md</code>.</p></div></details>
               {session ? <div className={styles.settingRow}><Check size={21} aria-hidden="true" /><div><strong>Conta autenticada</strong><span>Identidade: {session.uid}</span></div></div> : <div className={styles.settingRow}><WifiSlash size={21} aria-hidden="true" /><div><strong>Modo local</strong><span>Sem sessão remota; nada é apresentado como sincronizado.</span></div></div>}

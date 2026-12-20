@@ -18,6 +18,7 @@ import {
   validateCharacterCreation,
 } from "@domain/character/creation";
 import { asCreationCatalog, CREATION_STEPS } from "@domain/character/creation/model";
+import { racePrerequisitesMet } from "@domain/character/race-prerequisite";
 import { bonusCantripListOf, expandedSpellIds, level1BonusCantripChoice } from "@domain/character/evolution/spell-rules";
 import type { CreationDecision, CreationCatalogInput, CreationIssue } from "@domain/character/creation";
 
@@ -220,11 +221,12 @@ function ChoiceEditor({
     // Talento (Humano variante): sem este ramo a lista vinha vazia e a escolha ficava impossível.
     if (selector.kind === "any-entity-of-type" && selector.entityType === "feat") {
       return Array.from(pack.feats.values())
+        .filter((feat) => racePrerequisitesMet(feat.prerequisites, draft.partial, pack))
         .map((feat) => ({ value: String(feat.id), label: feat.prerequisites.length ? `${feat.name} (tem pré-requisito)` : feat.name }))
         .sort((left, right) => left.label.localeCompare(right.label, "pt-BR"));
     }
     return [];
-  }, [catalog, choice, owner, pack, value, draft.partial.classes]);
+  }, [catalog, choice, owner, pack, value, draft.partial.classes, draft.partial.raceRef, draft.partial.subraceRef]);
   const isSpell = choice.kind === "spell" || choice.kind === "cantrip";
   const isLanguageChoice = choice.optionSet.kind === "selector" && choice.optionSet.selector.kind === "any-language";
   const limit = creationChoiceLimit(pack, draft.partial, choice);

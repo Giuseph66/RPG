@@ -56,6 +56,7 @@ export interface SheetSpellOption {
   readonly concentration: boolean;
   /** Listas de classe que incluem a magia (ids de classe); o gerenciador de Mago filtra por "wizard". */
   readonly classes?: readonly string[];
+  readonly bonusKnownClassIds?: readonly string[];
 }
 
 export type PortraitUploadResult =

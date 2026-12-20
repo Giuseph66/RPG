@@ -130,5 +130,15 @@ describe("protectOwnCharacters", () => {
     expect((await run()).ok).toBe(true);
     expect(cleared).toEqual(["syncing:character-private-copy:a", "acked:character-private-copy:a"]);
   });
-});
 
+  it("dá baixa no conflito antigo que uma gravação posterior da mesma ficha já superou", async () => {
+    const at = (minute: number) => asIsoTimestamp(`2026-12-16T12:0${minute}:00.000Z`);
+    const upsert = (id: string, minute: number, baseRevision: number, status: SyncOperation["status"]) => ({
+      operationId: id, ownerUid: player, aggregateType: "character", aggregateId: linked.id, mutation: "upsert", baseRevision: asRevision(baseRevision),
+      payload: { id: linked.id, campaignId, revision: baseRevision + 1 }, status, attempts: 1, createdAt: at(minute), updatedAt: at(minute), dedupeKey: id,
+    }) as unknown as SyncOperation;
+    const { cleared, run } = setup([linked], "active", [upsert("antigo", 1, 2, "conflict"), upsert("depois", 2, 3, "acked"), upsert("atual", 3, 4, "conflict")]);
+    expect((await run()).ok).toBe(true);
+    expect(cleared).toEqual(["syncing:antigo", "acked:antigo"]);
+  });
+});

@@ -1,3 +1,5 @@
+import { xanatharInvocationOptions } from "@data/invocations";
+
 /**
  * Opções escolhidas ao evoluir (Livro do Jogador, cap. 3). Cada opção vira uma característica
  * publicada no pack (`<grupo>.<id>`), para que as escolhas referenciem entidades que existem.
@@ -120,6 +122,7 @@ export const OPTION_GROUPS: readonly OptionGroup[] = [
       o("voice-of-the-chain-master", "Voz do Mestre das Correntes", { descKey: "the-great-old-one.voz-do-mestre-das-correntes", prerequisites: { pact: "chain" } }),
       o("whispers-of-the-grave", "Sussurros da Sepultura", { descKey: "the-great-old-one.sussurros-da-sepultura", prerequisites: { classLevel: 9 } }),
       o("witch-sight", "Visão da Bruxa", { descKey: "the-great-old-one.visao-da-bruxa", prerequisites: { classLevel: 15 } }),
+      ...xanatharInvocationOptions.map((option) => o(option.id, option.name, { prerequisites: option.prerequisites })),
     ],
   },
   {
@@ -205,6 +208,7 @@ export const FIGHTING_STYLES_BY_CLASS: Readonly<Record<string, readonly string[]
 };
 
 export function optionFeatureId(groupId: OptionGroupId, optionId: string): string {
+  if (groupId === "invocation" && xanatharInvocationOptions.some((option) => option.id === optionId)) return `invocacao-${optionId}`;
   return `${groupId}.${optionId}`;
 }
 

@@ -45,6 +45,8 @@ Firestore Security Rules devem exigir usuário autenticado, verificar `ownerUid`
 
 Cada comando remoto envia `expectedRevision`/`baseRevision` e usa transação ou precondition equivalente. Revisão divergente é conflito; o sincronizador não sobrescreve silenciosamente a versão remota nem faz merge semântico de ficha. Ele preserva a operação e o snapshot remoto/local, marca `conflict` e oferece revisão explícita, cópia ou descarte após backup. Operações idempotentes usam `operationId`/`commandId`; reenvio não duplica consumo, rolagem ou entrada.
 
+**Exceção — ficha de personagem (20/12/2026).** Mestre e jogador editam a mesma ficha ao vivo, então parar em conflito travava a mesa. A operação de ficha leva `changedFields` (campos de primeiro nível alterados) e, em revisão divergente, é reaplicada na transação sobre a versão remota, com revisão acima das duas. Campos diferentes são preservados dos dois lados; no mesmo campo vale a última gravação. Continuam como conflito: operação sem `changedFields`, mudança de vínculo com campanha e Forma Selvagem iniciada ou encerrada do outro lado. O mesmo critério vale no aparelho quando o sync grava durante uma edição (`CharacterStore.mergeConflict`). O registro de sessão segue o mesmo critério (o mestre usa celular e computador); nas anotações, se os dois aparelhos escreveram, os dois textos são guardados (`textBase`, `mergeText`). Os demais agregados seguem a regra acima.
+
 Outbox não contém senha, token de Authentication ou bytes secretos. Backoff é limitado e persistente; falhas permanentes exigem ação visível. Escrita local bem-sucedida continua disponível mesmo se Firebase estiver indisponível.
 
 ## Migração, exclusão e limites
