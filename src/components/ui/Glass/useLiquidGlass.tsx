@@ -29,12 +29,18 @@ export interface LiquidGlass {
 }
 
 /** Superfície de vidro líquido: vidro fosco em qualquer aparelho, com refração na borda onde o navegador permite. */
-export function useLiquidGlass(ref: RefObject<HTMLElement | null>, radius = 20): LiquidGlass {
+/** Tela de toque: a refração pesa demais no celular (a página parece travar); lá fica só o vidro fosco. */
+export function isTouchDevice(): boolean {
+  return typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse)").matches);
+}
+
+export function useLiquidGlass(ref: RefObject<HTMLElement | null>, radius = 20, options: { readonly refraction?: boolean } = {}): LiquidGlass {
+  const refraction = options.refraction ?? true;
   const id = `glass-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const [size, setSize] = useState<{ readonly width: number; readonly height: number }>();
   useLayoutEffect(() => {
     const element = ref.current;
-    if (!element || typeof ResizeObserver === "undefined" || !supportsRefraction(navigator.userAgent)) return undefined;
+    if (!refraction || !element || typeof ResizeObserver === "undefined" || !supportsRefraction(navigator.userAgent)) return undefined;
     const measure = () => {
       const width = element.offsetWidth;
       const height = element.offsetHeight;
@@ -44,8 +50,8 @@ export function useLiquidGlass(ref: RefObject<HTMLElement | null>, radius = 20):
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [ref]);
-  if (!size?.width || !size.height) return { className: styles.glass!, style: {}, filter: null };
+  }, [ref, refraction]);
+  if (!refraction || !size?.width || !size.height) return { className: styles.glass!, style: {}, filter: null };
   return {
     className: styles.glass!,
     style: { backdropFilter: `url(#${id}) blur(5px) saturate(1.7) brightness(.62)` },

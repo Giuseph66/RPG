@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type RefObject, type TouchEvent as ReactTouchEvent } from "react";
 import { createPortal } from "react-dom";
 import { X } from "@phosphor-icons/react";
 
 import { useEscapeKey } from "../feedback/internal/useEscapeKey";
 import { useFocusTrap } from "../feedback/internal/useFocusTrap";
-import { useLiquidGlass } from "./useLiquidGlass";
+import { isTouchDevice, useLiquidGlass } from "./useLiquidGlass";
 import styles from "./GlassSheet.module.css";
 
 /** Raio do cartão em px; o mesmo do CSS, para a refração acompanhar a curva. */
@@ -68,9 +68,25 @@ export function GlassSheet({ open, animateExit = true, ...rest }: GlassSheetProp
 function SheetSurface({ phase, onClose, eyebrow, title, closeLabel = "Fechar", returnFocusRef, width, initialFocusSelector, footer, className, style, panelRef, bodyRef, children }: Omit<GlassSheetProps, "open"> & { readonly phase: Phase }) {
   const ownRef = useRef<HTMLDivElement>(null);
   const ref = panelRef ?? ownRef;
-  const glass = useLiquidGlass(ref, SHEET_RADIUS);
+  const glass = useLiquidGlass(ref, SHEET_RADIUS, { refraction: !isTouchDevice() });
   const titleId = useId();
   const active = phase === "open";
+  // Arrastar o cartão para a direita (de volta à borda) fecha.
+  const swipe = useRef<{ x: number; y: number } | undefined>(undefined);
+  const onTouchStart = (event: ReactTouchEvent) => {
+    const touch = event.touches[0];
+    const field = (event.target as HTMLElement).closest("input, textarea, select");
+    swipe.current = touch && event.touches.length === 1 && !field ? { x: touch.clientX, y: touch.clientY } : undefined;
+  };
+  const onTouchMove = (event: ReactTouchEvent) => {
+    const start = swipe.current;
+    const touch = event.touches[0];
+    if (!start || !touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = Math.abs(touch.clientY - start.y);
+    if (dy > 36 && dy > dx) swipe.current = undefined;
+    else if (dx > 72) { swipe.current = undefined; onClose(); }
+  };
   useFocusTrap(ref, active);
   const close = useCallback(() => onClose(), [onClose]);
   useEscapeKey(active, close);
@@ -94,6 +110,8 @@ function SheetSurface({ phase, onClose, eyebrow, title, closeLabel = "Fechar", r
       aria-modal="true"
       aria-labelledby={titleId}
       tabIndex={-1}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
       data-state={phase}
       className={[glass.className, styles.sheet, className].filter(Boolean).join(" ")}
       style={{ ...glass.style, ...(width ? { "--sheet-width": width } : {}), ...style } as CSSProperties}

@@ -61,7 +61,7 @@ export function Header({ session, campaign, campaignRole, connection, route, nav
           {campaign?.value && campaignRole ? <span className={styles.roleBadge} data-role={campaignRole} data-connection={connection} aria-label={`${campaignRole === "master" ? "Mestre da campanha" : "Jogador"}${connectionLabel ? ` · ${connectionLabel}` : ""}`} title={`${campaignRole === "master" ? "Mestre da campanha" : "Jogador"}${connectionLabel ? ` · ${connectionLabel}` : ""}`}>{campaignRole === "master" ? <Crown size={15} weight="duotone" aria-hidden="true" /> : <UsersThree size={15} weight="duotone" aria-hidden="true" />}</span> : null}
           {notices}
           <IconButton label="Abrir chat da campanha" icon={<Robot size={20} weight="duotone" />} variant="ghost" className={styles.headerSettingsButton} onClick={() => navigate("/chat")} />
-          <IconButton label="Abrir ajustes" icon={<Gear size={20} weight="duotone" />} variant="ghost" className={[styles.headerSettingsButton, styles.desktopOnly].join(" ")} onClick={() => navigate("/settings")} />
+          <IconButton label="Abrir ajustes" icon={<Gear size={20} weight="duotone" />} variant="ghost" className={[styles.headerSettingsButton, styles.headerGear].join(" ")} onClick={() => navigate("/settings")} />
         </div>
       </div>
     </header>

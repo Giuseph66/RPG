@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  ALERT_PREFS_KEY, DEFAULT_ALERT_PREFS, SOUND_OPTIONS, deliverAlert, parseAlertPrefs, playSound, readAlertPrefs, writeAlertPrefs,
+  ALERT_PREFS_KEY, DEFAULT_ALERT_PREFS, SOUND_OPTIONS, deliverAlert, mergeAlert, parseAlertPrefs, playSound, readAlertPrefs, writeAlertPrefs,
   type AlertEnvironment, type AlertPermission, type AlertPrefs,
 } from "./alerts";
 
@@ -93,5 +93,44 @@ describe("som", () => {
       expect(await playSound(option.value), option.label).toBe(true);
       expect(starts.mock.calls.length, option.label).toBeGreaterThanOrEqual(2);
     }
+  });
+});
+
+describe("notificações do sistema: ícone e junção", () => {
+  const stored = (title: string, body: string, data?: unknown) => ({ title, body, data });
+
+  it("o ícone pequeno da barra é o badge monocromático, não o ícone colorido", async () => {
+    const env = environment({ visible: false });
+    await deliverAlert(message, prefs(), env);
+    expect(env.show.mock.calls[0]![1]).toMatchObject({ icon: "/icons/icon-192.png", badge: "/icons/badge-96.png" });
+  });
+
+  it("aviso sozinho é a notificação simples; com outro já aberto, soma na mesma notificação", () => {
+    const solo = mergeAlert({ ...message, tag: "rpg-reveal" });
+    expect(solo).toMatchObject({ title: "Lobo atroz", body: "Nova criatura: Nome", data: { url: "/journey/notices", creatureId: "1" } });
+
+    const second = mergeAlert({ title: "Bruxa", body: "Novo: aparência", tag: "rpg-reveal", url: "/journey/notices", data: { creatureId: "2" }, groupTitle: (n) => `${n} novidades do mestre` }, stored(solo.title, solo.body, solo.data));
+    expect(second.title).toBe("2 novidades do mestre");
+    expect(second.body).toBe("Bruxa · Novo: aparência\nLobo atroz · Nova criatura: Nome");
+    // Com várias, o toque leva à lista: nada de apontar para uma criatura só.
+    expect(second.data).toEqual({ url: "/journey/notices", count: 2, lines: ["Bruxa · Novo: aparência", "Lobo atroz · Nova criatura: Nome"] });
+  });
+
+  it("junta uma entrega em lote e limita as linhas, contando o resto", () => {
+    const lines = Array.from({ length: 4 }, (_, index) => `Criatura ${index + 1} · Novo`);
+    const first = mergeAlert({ title: "Criatura 1", body: "Novo", tag: "rpg-reveal", url: "/journey/notices", count: 4, lines });
+    expect(first.title).toBe("4 novidades");
+    const more = mergeAlert({ title: "Criatura 5", body: "Novo", tag: "rpg-reveal", url: "/journey/notices", count: 3, lines: ["A · x", "B · x", "C · x"] }, stored(first.title, first.body, first.data));
+    expect(more.body.split("\n")).toHaveLength(6);
+    expect(more.body.endsWith("… e mais 2")).toBe(true);
+    expect(more.data).toMatchObject({ count: 7 });
+  });
+
+  it("deliverAlert usa a notificação aberta com a mesma tag para somar o aviso", async () => {
+    const env = { ...environment({ visible: false }), existing: vi.fn(async () => stored("Lobo atroz", "Nova criatura: Nome")) };
+    await deliverAlert({ ...message, title: "Bruxa", body: "Novo: raça", tag: "rpg-reveal" }, prefs(), env);
+    expect(env.existing).toHaveBeenCalledWith("rpg-reveal");
+    expect(env.show.mock.calls[0]![0]).toBe("2 novidades");
+    expect(env.show.mock.calls[0]![1]).toMatchObject({ tag: "rpg-reveal", renotify: true });
   });
 });

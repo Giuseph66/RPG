@@ -9,6 +9,7 @@ import { equipmentBundles } from "@data/equipment/bundles";
 import { createCharacterDraft, materializeCharacter } from "@domain/character/creation";
 import { deriveCharacter } from "@domain/rules/derived";
 import { buildLevelUpPreview } from "@domain/character/progression";
+import { reconcileMonkSpells } from "./spell-state";
 import { evolveCharacter } from "./apply";
 
 const rulesetRef = { id: asRulesetId("phb-ptbr-local-2017"), version: asPackVersion("1.0.0") };
@@ -121,6 +122,27 @@ describe("evolução: escolhas específicas de cada classe", () => {
     expect(cast.nextState.spellSlots).toEqual(legacy.spellSlots);
     expect(actions(cast.nextState).capabilities.find((item) => item.id === paid.id)?.status).toBe("blocked");
     expect(actions(cast.nextState).executions.has(paid.id)).toBe(false);
+  });
+
+  it("Monge das Sombras: Chi com dono ou referência antigos e fonte duplicada voltam a ser ligados às magias", () => {
+    const monk = create("monk", [], { str: 10, dex: 16, con: 14, int: 10, wis: 14, cha: 8 });
+    const level3 = advance(monk, "monk", 3, { 3: { subclassId: "way-of-shadow", choices: [] } });
+    const [source] = level3.castingSources;
+    // Ficha antiga: Chi de outro dono e de outro pacote, e uma cópia da fonte sem vínculo com o Chi.
+    const stray = {
+      ...level3,
+      resources: level3.resources.map((item) => item.definitionRef.entityId === "monk.ki"
+        ? { ...item, ownerInstanceId: "00000000-0000-4000-8000-0000000000aa" as never, definitionRef: { rulesetId: "pacote-antigo" as never, entityId: item.definitionRef.entityId } } : item),
+      castingSources: [source!, { ...source!, id: "00000000-0000-4000-8000-0000000000bb" as never, grantingRef: { rulesetId: "pacote-antigo" as never, entityId: source!.grantingRef.entityId }, featureSpellResources: [] }],
+    } as Character;
+    const fixed = reconcileMonkSpells(stray, pack);
+    const kis = fixed.resources.filter((item) => item.definitionRef.entityId === "monk.ki");
+    expect(kis).toHaveLength(1);
+    expect(kis[0]).toMatchObject({ ownerInstanceId: fixed.id, definitionRef: { rulesetId: pack.manifest.id } });
+    expect(fixed.castingSources).toHaveLength(1);
+    expect(fixed.castingSources[0]!.featureSpellResources?.map((item) => [item.spellRef.entityId, item.amount, item.resourceId === kis[0]!.id])).toEqual([
+      ["escuridao", 2, true], ["visao-no-escuro", 2, true], ["passos-sem-pegadas", 2, true], ["silencio", 2, true],
+    ]);
   });
 
   it("Monge dos Quatro Elementos: disciplina avançada exige o nível da classe", () => {

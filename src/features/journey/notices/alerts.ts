@@ -196,11 +196,55 @@ export async function requestNotificationPermission(): Promise<AlertPermission> 
 export interface AlertMessage {
   readonly title: string;
   readonly body: string;
-  /** Mesma tag substitui a notificação anterior em vez de empilhar. */
+  /**
+   * Mesma tag substitui a notificação anterior em vez de empilhar: use uma tag fixa por tipo de aviso e o
+   * conteúdo novo é somado ao que ainda está na barra (como o WhatsApp faz com as conversas).
+   */
   readonly tag: string;
   /** Para onde o toque na notificação leva. */
   readonly url: string;
   readonly data?: Readonly<Record<string, string>>;
+  /** Quantas novidades esta entrega traz; padrão 1. */
+  readonly count?: number;
+  /** Uma linha por novidade desta entrega; padrão "título · resumo". */
+  readonly lines?: readonly string[];
+  /** Título quando há mais de uma novidade na barra; padrão "N novidades". */
+  readonly groupTitle?: (count: number) => string;
+}
+
+/** O que a notificação já aberta com a mesma tag guardou. */
+export interface StoredAlert {
+  readonly title: string;
+  readonly body: string;
+  readonly data?: unknown;
+}
+
+const MAX_ALERT_LINES = 5;
+const alertLine = (title: string, body: string): string => body ? `${title} · ${body}` : title;
+
+function readStored(previous: StoredAlert | undefined): { readonly count: number; readonly lines: readonly string[] } {
+  if (!previous) return { count: 0, lines: [] };
+  const data = (typeof previous.data === "object" && previous.data !== null ? previous.data : {}) as { count?: unknown; lines?: unknown };
+  const lines = Array.isArray(data.lines) ? data.lines.filter((line): line is string => typeof line === "string") : [alertLine(previous.title, previous.body)];
+  return { count: typeof data.count === "number" && data.count >= 1 ? data.count : 1, lines };
+}
+
+/**
+ * Junta o aviso novo ao que já está na barra com a mesma tag. Sozinho, é a notificação simples; com outros,
+ * vira "N novidades" com as últimas linhas, e o toque leva para a lista (sem apontar para uma criatura só).
+ */
+export function mergeAlert(message: AlertMessage, previous?: StoredAlert): { readonly title: string; readonly body: string; readonly data: Readonly<Record<string, unknown>> } {
+  const before = readStored(previous);
+  const count = before.count + Math.max(1, message.count ?? 1);
+  if (count === 1) return { title: message.title, body: message.body, data: { url: message.url, ...message.data } };
+  const own = message.lines ?? [alertLine(message.title, message.body)];
+  const lines = [...own, ...before.lines].slice(0, MAX_ALERT_LINES);
+  const rest = count - lines.length;
+  return {
+    title: (message.groupTitle ?? ((total: number) => `${total} novidades`))(count),
+    body: lines.join("\n") + (rest > 0 ? `\n… e mais ${rest}` : ""),
+    data: { url: message.url, count, lines },
+  };
 }
 
 type SystemOptions = NotificationOptions & { vibrate?: number[]; renotify?: boolean };
@@ -211,6 +255,19 @@ export interface AlertEnvironment {
   readonly playSound: (id: SoundId) => Promise<boolean>;
   readonly vibrate: (id: VibrationId) => boolean;
   readonly show: (title: string, options: SystemOptions) => Promise<boolean>;
+  /** Notificação já aberta com esta tag, se houver. */
+  readonly existing?: (tag: string) => Promise<StoredAlert | undefined>;
+}
+
+async function existingNotification(tag: string): Promise<StoredAlert | undefined> {
+  try {
+    const registration = await navigator.serviceWorker?.getRegistration?.();
+    const open = await registration?.getNotifications?.({ tag });
+    const found = open?.[0];
+    return found ? { title: found.title, body: found.body, data: found.data } : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 async function showSystemNotification(title: string, options: SystemOptions): Promise<boolean> {
@@ -234,9 +291,12 @@ export const browserAlertEnvironment: AlertEnvironment = {
   playSound,
   vibrate,
   show: showSystemNotification,
+  existing: existingNotification,
 };
 
 const ICON = "/icons/icon-192.png";
+/** Ícone pequeno da barra de status: o Android usa só a transparência, então precisa ser branco sobre fundo transparente. */
+const BADGE = "/icons/badge-96.png";
 
 /**
  * Entrega um alerta.
@@ -252,16 +312,17 @@ export async function deliverAlert(message: AlertMessage, prefs: AlertPrefs, env
   if (prefs.system && env.permission() === "granted") {
     const pattern = VIBRATION_PATTERNS[prefs.vibration];
     const silent = visible || (prefs.sound === "none" && pattern.length === 0);
-    system = await env.show(message.title, {
-      body: message.body,
+    const merged = mergeAlert(message, await env.existing?.(message.tag));
+    system = await env.show(merged.title, {
+      body: merged.body,
       tag: message.tag,
       icon: ICON,
-      badge: ICON,
+      badge: BADGE,
       lang: "pt-BR",
       renotify: true,
       silent,
       ...(!silent && pattern.length ? { vibrate: [...pattern] } : {}),
-      data: { url: message.url, ...message.data },
+      data: merged.data,
     });
   }
   return { sound, vibration, system };

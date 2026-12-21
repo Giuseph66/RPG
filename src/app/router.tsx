@@ -1959,9 +1959,14 @@ export function AppRouter({ renderRoute, registry, character, campaign, actionCa
   const alertArrival = useCallback((arrived: readonly RevealNoticeView[]) => {
     const [first] = arrived;
     if (!first) return;
-    void deliverAlert(arrived.length === 1
-      ? { title: first.title, body: noticeSummary(first), tag: `reveal-${first.creatureId}`, url: "/journey/notices", data: { creatureId: first.creatureId, at: first.at } }
-      : { title: `${arrived.length} novidades do mestre`, body: arrived.map((notice) => notice.title).join(", "), tag: "reveal-group", url: "/journey/notices" }, alertPrefsRef.current);
+    // Tag fixa: novidades seguintes se somam à mesma notificação, em vez de empilhar várias na barra.
+    void deliverAlert({
+      title: first.title, body: noticeSummary(first), tag: "rpg-reveal", url: "/journey/notices",
+      data: arrived.length === 1 ? { creatureId: first.creatureId, at: first.at } : {},
+      count: arrived.length,
+      lines: arrived.map((notice) => `${notice.title} · ${noticeSummary(notice)}`),
+      groupTitle: (total) => `${total} novidades do mestre`,
+    }, alertPrefsRef.current);
   }, []);
   const reveals = useRevealNotices({
     creatures: registry?.journey.creatures, campaignId: activeCampaignId, viewerId: actorId, enabled: isCampaignPlayer,
@@ -1971,9 +1976,13 @@ export function AppRouter({ renderRoute, registry, character, campaign, actionCa
   const activityArrival = useCallback((arrived: readonly ActivityNoticeView[]) => {
     const [first] = arrived;
     if (!first) return;
-    void deliverAlert(arrived.length === 1
-      ? { title: first.actorName, body: activitySummary(first), tag: `activity-${first.key}`, url: "/journey/notices", data: { activityKey: first.key, at: first.at } }
-      : { title: `${arrived.length} novidades dos jogadores`, body: [...new Set(arrived.map((notice) => notice.actorName))].join(", "), tag: "activity-group", url: "/journey/notices" }, alertPrefsRef.current);
+    void deliverAlert({
+      title: first.actorName, body: activitySummary(first), tag: "rpg-activity", url: "/journey/notices",
+      data: arrived.length === 1 ? { activityKey: first.key, at: first.at } : {},
+      count: arrived.length,
+      lines: arrived.map((notice) => `${notice.actorName} · ${activitySummary(notice)}`),
+      groupTitle: (total) => `${total} novidades dos jogadores`,
+    }, alertPrefsRef.current);
   }, []);
   const activity = useActivityNotices({
     registry, campaignId: activeCampaignId, viewerId: actorId, enabled: isCampaignMaster,

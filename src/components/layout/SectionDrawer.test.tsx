@@ -92,4 +92,38 @@ describe("índice da tela", () => {
       container.remove();
     }
   });
+
+  it("no celular, arrastar da borda direita para a esquerda abre o índice; no meio da tela não abre", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const originalRects = Element.prototype.getClientRects;
+    Element.prototype.getClientRects = () => [{}] as unknown as DOMRectList;
+    const originalMatch = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: query.includes("max-width: 767px"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+    const { container, unmount } = await mount(<Screen />);
+    const touch = (type: string, x: number, y: number) => {
+      const event = new Event(type, { bubbles: true });
+      Object.assign(event, { touches: type === "touchend" ? [] : [{ clientX: x, clientY: y }] });
+      window.dispatchEvent(event);
+    };
+    try {
+      await vi.waitFor(() => expect(document.body.querySelector('button[aria-label^="Abrir índice desta tela"]')).toBeTruthy());
+      // Começa no meio da tela: nada acontece.
+      touch("touchstart", 200, 400); touch("touchmove", 120, 402); touch("touchend", 120, 402);
+      expect(document.body.querySelector('[role="dialog"][aria-modal="true"]')).toBeNull();
+      // Rolar a página na vertical, perto da borda, também não abre.
+      touch("touchstart", 380, 300); touch("touchmove", 376, 420); touch("touchend", 376, 420);
+      expect(document.body.querySelector('[role="dialog"][aria-modal="true"]')).toBeNull();
+      // Da borda direita para a esquerda: abre.
+      touch("touchstart", 382, 400); touch("touchmove", 330, 404);
+      await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"][aria-modal="true"]')).toBeTruthy());
+    } finally {
+      window.matchMedia = originalMatch;
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
+      Element.prototype.getClientRects = originalRects;
+      await unmount();
+      container.remove();
+    }
+  });
 });

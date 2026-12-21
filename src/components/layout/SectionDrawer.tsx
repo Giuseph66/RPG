@@ -34,6 +34,8 @@ export interface SectionDrawerProps {
 type Screen = { readonly sections: readonly ScreenEntry[]; readonly tabs: readonly ScreenEntry[]; readonly activeTab?: string; readonly title?: string };
 
 const MIN_SECTIONS = 2;
+/** Faixa da borda direita onde o arrasto começa; fora dos ~24px que o gesto de voltar do Android costuma reservar. */
+const EDGE_SWIPE_PX = 64;
 const REST_MS = 1400;
 
 const isVisible = (element: HTMLElement): boolean =>
@@ -143,6 +145,7 @@ export function SectionDrawer({ mainRef, routeKey, extras = [], topOffsetPx = 88
   const panelRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef(0);
+  const paintedProgress = useRef(-1);
 
   const rescan = useCallback(() => {
     const main = mainRef.current;
@@ -171,8 +174,12 @@ export function SectionDrawer({ mainRef, routeKey, extras = [], topOffsetPx = 88
       const scrollable = document.documentElement.scrollHeight - window.innerHeight;
       const progress = scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0;
       progressRef.current = progress;
-      handleRef.current?.style.setProperty("--read", String(progress));
-      panelRef.current?.style.setProperty("--read", String(progress));
+      // Só escreve quando o progresso muda de fato: cada escrita refaz o estilo da alça durante a rolagem.
+      if (progress !== paintedProgress.current && (Math.abs(progress - paintedProgress.current) >= 0.01 || progress === 0 || progress === 1)) {
+        paintedProgress.current = progress;
+        handleRef.current?.style.setProperty("--read", String(progress));
+        panelRef.current?.style.setProperty("--read", String(progress));
+      }
       if (screen.sections.length === 0) { setCurrent(undefined); return; }
       let active: string | undefined;
       for (const entry of screen.sections) if (entry.element.getBoundingClientRect().top <= topOffsetPx + 24) active = entry.id;
@@ -194,6 +201,41 @@ export function SectionDrawer({ mainRef, routeKey, extras = [], topOffsetPx = 88
   // Escolher algo fecha na hora (a página vai rolar); Esc, fundo e X fecham com a saída animada.
   const [animateExit, setAnimateExit] = useState(true);
   const close = useCallback(() => { setAnimateExit(false); setOpen(false); }, []);
+
+  // Arrastar da borda direita para a esquerda abre o índice. Só no celular e só com algo para mostrar.
+  const hasIndex = screen.sections.length + screen.tabs.length >= MIN_SECTIONS || extras.length > 0;
+  useEffect(() => {
+    if (open || !hasIndex || !window.matchMedia?.("(max-width: 767px)").matches) return undefined;
+    let start: { readonly x: number; readonly y: number } | undefined;
+    const onStart = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      const target = event.target as Element | null;
+      // Começa na faixa da borda direita ou na própria alça; campos de texto e listas que rolam de lado ficam de fora.
+      const inEdge = touch !== undefined && touch.clientX >= window.innerWidth - EDGE_SWIPE_PX;
+      const onHandle = Boolean(target?.closest?.("[data-section-handle]"));
+      const blocked = Boolean(target?.closest?.("input, textarea, select, [role='tablist'], [role='slider']"));
+      start = touch && event.touches.length === 1 && (inEdge || onHandle) && !blocked ? { x: touch.clientX, y: touch.clientY } : undefined;
+    };
+    const onMove = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (!start || !touch) return;
+      const dx = start.x - touch.clientX;
+      const dy = Math.abs(touch.clientY - start.y);
+      if (dy > 36 && dy > dx) { start = undefined; return; }
+      if (dx > 40) { start = undefined; setAnimateExit(true); setOpen(true); }
+    };
+    const onEnd = () => { start = undefined; };
+    window.addEventListener("touchstart", onStart, { passive: true });
+    window.addEventListener("touchmove", onMove, { passive: true });
+    window.addEventListener("touchend", onEnd, { passive: true });
+    window.addEventListener("touchcancel", onEnd, { passive: true });
+    return () => {
+      window.removeEventListener("touchstart", onStart);
+      window.removeEventListener("touchmove", onMove);
+      window.removeEventListener("touchend", onEnd);
+      window.removeEventListener("touchcancel", onEnd);
+    };
+  }, [open, hasIndex]);
   const dismiss = useCallback(() => { setAnimateExit(true); setOpen(false); }, []);
 
   const goTo = (entry: ScreenEntry) => {
@@ -202,7 +244,9 @@ export function SectionDrawer({ mainRef, routeKey, extras = [], topOffsetPx = 88
     requestAnimationFrame(() => {
       const element = entry.element;
       element.style.scrollMarginTop = `${topOffsetPx}px`;
-      element.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+      // Rolar suave por várias telas de uma ficha longa pesa e parece travado: acima de ~2 telas, pula direto.
+      const far = Math.abs(element.getBoundingClientRect().top - topOffsetPx) > window.innerHeight * 2;
+      element.scrollIntoView({ behavior: reduced || far ? "auto" : "smooth", block: "start" });
       if (!reduced) element.animate?.([{ backgroundColor: "color-mix(in srgb, var(--color-secondary) 28%, transparent)" }, { backgroundColor: "transparent" }], { duration: 1200, easing: "ease-out" });
     });
   };
@@ -217,6 +261,7 @@ export function SectionDrawer({ mainRef, routeKey, extras = [], topOffsetPx = 88
     {createPortal(<button
       ref={handleRef}
       type="button"
+      data-section-handle=""
       className={`${glassStyles.glass} ${styles.handle}`}
       aria-haspopup="dialog"
       aria-expanded={open}

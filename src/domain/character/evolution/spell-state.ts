@@ -169,8 +169,18 @@ export function reconcileMonkSpells(character: Character, pack: RulePack, select
   const shadow = tradition === "way-of-shadow";
   const featureId = asEntityId(`${tradition}-feature-level-3`);
   const ref = (id: string): DefinitionRef => ({ rulesetId: pack.manifest.id, entityId: asEntityId(id) });
-  const prior = character.castingSources.find((source) => source.sourceKind === "feature" && sameRef(source.grantingRef, ref(featureId)));
-  const ki = character.resources.find((resource) => sameRef(resource.definitionRef, ref("monk.ki")) && resource.ownerInstanceId === character.id);
+  // A fonte da tradição é totalmente derivada: se houver cópias antigas (outra referência de pacote), a primeira vale
+  // e as demais saem, para a lista de Ações não mostrar a mesma magia numa cópia sem vínculo com o Chi.
+  const traditionSources = character.castingSources.filter((source) => source.sourceKind === "feature" && String(source.grantingRef.entityId) === String(featureId));
+  const prior = traditionSources.find((source) => sameRef(source.grantingRef, ref(featureId))) ?? traditionSources[0];
+  // O Chi é do personagem e usa a referência do pacote ativo. Fichas antigas podem trazê-lo com outro dono ou outra
+  // referência: a ficha mostra o saldo (casa só pelo nome), mas sem isto as magias não achariam o recurso e ficariam
+  // com "custo 1, saldo 0". Aqui ele é reconhecido e normalizado.
+  const kiRef = ref("monk.ki");
+  const exactKi = character.resources.find((resource) => sameRef(resource.definitionRef, kiRef) && resource.ownerInstanceId === character.id);
+  const strayKi = exactKi ? undefined : character.resources.find((resource) => String(resource.definitionRef.entityId) === "monk.ki");
+  const ki = exactKi ?? (strayKi ? { ...strayKi, definitionRef: kiRef, ownerInstanceId: character.id } : undefined);
+  const resources = strayKi && ki ? character.resources.map((resource) => resource === strayKi ? ki : resource) : character.resources;
   const disciplines: Readonly<Record<string, readonly [string, number]>> = {
     "sweeping-cinder-strike": ["maos-flamejantes", 3],
     "rush-of-the-gale-spirits": ["lufada-de-vento", 3],
@@ -209,7 +219,10 @@ export function reconcileMonkSpells(character: Character, pack: RulePack, select
     }) : [],
     featureSpellOverrides: paid.map((spellRef) => ({ spellRef, ignoreMaterialComponents: true })),
   };
-  return { ...character, castingSources: prior ? character.castingSources.map((entry) => entry === prior ? source : entry) : [...character.castingSources, source] };
+  const castingSources = prior
+    ? character.castingSources.flatMap((entry) => entry === prior ? [source] : traditionSources.includes(entry) ? [] : [entry])
+    : [...character.castingSources, source];
+  return { ...character, resources, castingSources };
 }
 
 /** Reconciles choices whose grants are conditional, so changing a pact does not leave stale spells. */
