@@ -80,7 +80,8 @@
 .card[data-kind="animal"] { --accent: var(--color-xp); }
 .card[data-kind="unknown"] { --accent: var(--color-magic); }
 .cardTop { display: flex; align-items: center; gap: var(--spacing-sm); }
-.cardIcon { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--color-background)); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 50%; }
+/* Não encolhe na linha: rótulo longo ("NÃO CATEGORIZADO") quebrava e achatava o círculo na horizontal. */
+.cardIcon { display: grid; place-items: center; flex: 0 0 auto; aspect-ratio: 1 / 1; width: 2.25rem; height: 2.25rem; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--color-background)); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 50%; }
 .cardKind { color: var(--color-text-muted); font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .cardName { overflow: hidden; font: 700 1.08rem/1.2 var(--typography-heading-font-family); text-overflow: ellipsis; }
 .cardName small { color: var(--color-text-muted); font: italic 400 .78rem var(--typography-body-font-family); }

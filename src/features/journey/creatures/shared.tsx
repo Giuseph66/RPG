@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ArrowsDownUp, MagnifyingGlass, PawPrint, Question, Skull, UserCircle } from "@phosphor-icons/react";
+import { ArrowsDownUp, MagnifyingGlass, PawPrint, QuestionMark, Skull, UserCircle } from "@phosphor-icons/react";
 import { CREATURE_KIND_LABELS, CREATURE_KINDS, type CreatureImage, type CreatureKind } from "@domain/campaign/creatures";
 
 import { SortMenu } from "./SortMenu";
@@ -11,7 +11,8 @@ export function CreatureKindIcon({ kind, size = 20 }: { readonly kind: CreatureK
   if (kind === "enemy") return <Skull size={size} weight="duotone" aria-hidden="true" />;
   if (kind === "animal") return <PawPrint size={size} weight="duotone" aria-hidden="true" />;
   if (kind === "npc") return <UserCircle size={size} weight="duotone" aria-hidden="true" />;
-  return <Question size={size} weight="duotone" aria-hidden="true" />;
+  // Só o símbolo, sem círculo: junto do crânio e da pata, o círculo do ícone antigo ficava dentro do círculo do avatar.
+  return <QuestionMark size={size} weight="regular" aria-hidden="true" />;
 }
 
 export const FILTER_LABELS: Readonly<Record<CreatureFilter, string>> = {
