@@ -225,7 +225,8 @@ export type RuleModifierTarget =
   | { readonly kind: "ability-score"; readonly ability: Ability }
   | { readonly kind: "ability-modifier"; readonly ability: Ability }
   | { readonly kind: "ability-check"; readonly ability?: Ability }
-  | { readonly kind: "attack-roll" }
+  /** Sem `weapon`, vale para toda jogada de ataque; com `weapon`, só para ataques com arma desse tipo (ex.: Arquearia: "ranged"). */
+  | { readonly kind: "attack-roll"; readonly weapon?: "melee" | "ranged" }
   | { readonly kind: "skill"; readonly skill: Skill }
   | { readonly kind: "saving-throw"; readonly ability: Ability }
   | { readonly kind: "armor-class" }

@@ -46,6 +46,24 @@ export type Alignment =
   | "chaotic-evil"
   | "unaligned";
 
+/** Rótulos em português das tendências (Livro do Jogador, cap. 4). */
+export const ALIGNMENT_LABELS: Readonly<Record<Alignment, string>> = {
+  "lawful-good": "Leal e bom",
+  "neutral-good": "Neutro e bom",
+  "chaotic-good": "Caótico e bom",
+  "lawful-neutral": "Leal e neutro",
+  "true-neutral": "Neutro",
+  "chaotic-neutral": "Caótico e neutro",
+  "lawful-evil": "Leal e mau",
+  "neutral-evil": "Neutro e mau",
+  "chaotic-evil": "Caótico e mau",
+  unaligned: "Sem alinhamento",
+};
+
+export function isAlignment(value: unknown): value is Alignment {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(ALIGNMENT_LABELS, value);
+}
+
 // ---------------------------------------------------------------------------
 // Formação
 // ---------------------------------------------------------------------------

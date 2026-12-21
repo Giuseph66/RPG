@@ -1,8 +1,9 @@
-import { useMemo, useRef, useState } from "react";
+import { ALIGNMENT_LABELS, type Alignment } from "@domain/contracts/character";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { AppModal, Button, IconButton, InlineStatus, Input, ProgressBar, Select, SectionCard } from "@components/ui";
-import { Info } from "@phosphor-icons/react";
+import { CaretRight, Check, Info } from "@phosphor-icons/react";
 import type { Character, CharacterDraft, CharacterDraftStep, OptionalRuleSelection } from "@domain/contracts/character";
 import type { ChoiceDefinition, ChoiceSelection } from "@domain/contracts/primitives";
 import type { DefinitionRef, EntityId } from "@domain/contracts/ids";
@@ -14,6 +15,7 @@ import {
   backgroundOverview,
   buildCreationSummary,
   composeOptionalRuleContent,
+  createCharacterDraft,
   materializeCharacter,
   validateCharacterCreation,
 } from "@domain/character/creation";
@@ -25,6 +27,12 @@ import type { CreationDecision, CreationCatalogInput, CreationIssue } from "@dom
 import { ABILITY_LABELS, formatRef, LANGUAGE_LABELS, LANGUAGE_OPTIONS, PROFICIENCY_GROUP_LABELS, PROFICIENCY_LABELS, SKILL_LABELS, TOOL_PROFICIENCY_OPTIONS } from "./mapping";
 import { BackgroundPicker } from "./BackgroundPicker";
 import { CreationSummaryPanel } from "./CreationSummaryPanel";
+import { ImportCharacterButton } from "./ImportCharacterButton";
+import { draftPartialFromCharacter } from "./from-character";
+import { CreationGuide, MobileStepBar, StepNotes, useIsMobile, type GuideStepInfo } from "./CreationMobile";
+import { buildStepNotes, stepOfIssue, stepTone, type GuideStep, type OpenChoice } from "./step-status";
+import { grantedElsewhere } from "./granted";
+import { signed, skillValues } from "./skills";
 import { AbilityScoresStep } from "./AbilityScoresStep";
 import { SpellInfoDetails, spellBrief as brief, spellMeta } from "../spell-info";
 import { artworkForClass } from "../../../assets/art/fantasy";
@@ -169,6 +177,11 @@ function choiceOwnerRef(draft: CharacterDraft, choice: ChoiceDefinition, owner: 
 }
 
 
+/** Celular: o que a ficha já recebe de outra fonte, por escolha (evita marcar a mesma perícia/idioma duas vezes). */
+const GrantedContext = createContext<((choiceId: string) => ReadonlyMap<string, string>) | undefined>(undefined);
+/** Celular: valor atual de cada perícia, mostrado ao lado da opção. */
+const SkillValuesContext = createContext<ReadonlyMap<string, string> | undefined>(undefined);
+
 function ChoiceEditor({
   draft,
   choice,
@@ -230,6 +243,9 @@ function ChoiceEditor({
   const isSpell = choice.kind === "spell" || choice.kind === "cantrip";
   const isLanguageChoice = choice.optionSet.kind === "selector" && choice.optionSet.selector.kind === "any-language";
   const limit = creationChoiceLimit(pack, draft.partial, choice);
+  const grantedFor = useContext(GrantedContext);
+  const skillNow = useContext(SkillValuesContext);
+  const granted = choice.kind === "expertise" ? undefined : grantedFor?.(choice.id);
   const multiple = limit.max > 1 || isSpell;
   const update = (ids: readonly string[]) => onChange({
     choiceId: choice.id,
@@ -248,10 +264,10 @@ function ChoiceEditor({
     const info = isSpell ? spellInfo?.(option.value) : undefined;
     const input = <input type="checkbox" value={option.value} checked={checked} disabled={!checked && current.length >= limit.max} onChange={(event) => update(event.currentTarget.checked ? [...current, option.value] : current.filter((id) => id !== option.value))} />;
     const className = [styles.choiceOption, checked ? styles.choiceOptionSelected : ""].filter(Boolean).join(" ");
-    if (!info) return <label className={className} key={option.value}>{input}<span>{option.label}</span></label>;
+    if (!info) return <label className={className} key={option.value}>{input}<span>{option.label}{granted?.has(option.value) ? <small className={styles.grantedTag}>já vem de {granted.get(option.value)}</small> : null}</span>{skillNow?.has(option.value) ? <strong className={styles.skillNow}>{skillNow.get(option.value)}</strong> : null}</label>;
     return <div className={[className, styles.spellOption].join(" ")} key={option.value}><label className={styles.spellOptionLabel}>{input}<span className={styles.spellOptionText}><span className={styles.spellOptionName}>{option.label}</span><small className={styles.spellMeta}>{spellMeta(info)}</small><span className={styles.spellBrief}>{brief(info.description.join(" "))}</span>{info.higherLevels ? <small className={styles.spellScaling}>Evolui: {brief(info.higherLevels)}</small> : null}</span></label><IconButton className={styles.spellInfoButton} variant="ghost" label={`Descrição de ${option.label}`} icon={<Info size={20} />} onClick={() => setDetail(info)} /></div>;
   })}</div><p className={styles.choiceCount} aria-live="polite">{current.length} de {limit.max} selecionada(s)</p>{detail ? <SpellDetailModal info={detail} onClose={() => setDetail(undefined)} /> : null}</fieldset>;
-  return <div className={styles.choice}><Select label={choiceLabel(choice.id, pack)} hint={hint} required={requiredChoice} value={current[0] ?? ""} onChange={(event) => update(event.currentTarget.value ? [event.currentTarget.value] : [])}><option value="">{requiredChoice ? "Selecione uma opção" : "Nenhuma"}</option>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</Select></div>;
+  return <div className={styles.choice}><Select label={choiceLabel(choice.id, pack)} hint={hint} required={requiredChoice} value={current[0] ?? ""} onChange={(event) => update(event.currentTarget.value ? [event.currentTarget.value] : [])}><option value="">{requiredChoice ? "Selecione uma opção" : "Nenhuma"}</option>{options.map((option) => <option key={option.value} value={option.value}>{`${option.label}${skillNow?.has(option.value) ? ` ${skillNow.get(option.value)}` : ""}${granted?.has(option.value) ? ` (já vem de ${granted.get(option.value)})` : ""}`}</option>)}</Select></div>;
 }
 
 /**
@@ -452,13 +468,14 @@ function SupplementalClassChoices({ draft, basePack, packs, hiddenOptionIds, onC
   </section>;
 }
 
-export function CharacterCreationWizard({ draft: initialDraft, catalog, service, spellInfo, onDraftChange, onDraftSaved, onCreated, onCancel }: CharacterCreationWizardProps) {
+export function CharacterCreationWizard({ draft: initialDraft, catalog, service, spellInfo, onDraftChange, onDraftSaved, onCreated, onCancel, importer }: CharacterCreationWizardProps) {
   const [draft, setDraft] = useState(initialDraft);
   const [step, setStep] = useState<PresentationStep>(initialDraft.partial.name?.trim() && initialDraft.completedSteps.length > 0 ? (initialDraft.currentStep === "review" ? "review" : initialDraft.currentStep) : "identity");
   const [status, setStatus] = useState<"idle" | "saving-draft" | "draft-saved" | "confirming" | "confirmed" | "error">("idle");
   const [message, setMessage] = useState<string>();
   const [reviewIssues, setReviewIssues] = useState<readonly CreationIssue[]>([]);
-  const [savedDraft, setSavedDraft] = useState(false);
+  // O rascunho salva sozinho a cada mudança; o rodapé só mostra o estado.
+  const [autosave, setAutosave] = useState<"idle" | "saving" | "saved">("idle");
   const confirming = useRef(false);
   const draftSaveQueue = useRef<Promise<Awaited<ReturnType<CreationWizardService["saveDraft"]>>>>(Promise.resolve({ ok: true, value: initialDraft }));
 
@@ -523,43 +540,43 @@ export function CharacterCreationWizard({ draft: initialDraft, catalog, service,
     }
     const result = { value: nextDraft };
     setDraft(result.value);
-    setSavedDraft(false);
     setMessage(undefined);
     setStatus("idle");
     onDraftChange?.(result.value);
     const saved = queueDraftSave(result.value);
     if (saved) {
+      setAutosave("saving");
       void saved.then((persisted) => {
         if (!persisted.ok) {
+          setAutosave("idle");
           setStatus("error");
           setMessage(persisted.error.message);
           return;
         }
+        setAutosave("saved");
         onDraftSaved?.(persisted.value);
       });
     }
+  };
+
+  /** Ficha importada: vira o conteúdo deste rascunho (mesmo id) e a pessoa revisa desde a primeira etapa. */
+  const loadImported = (character: Character) => {
+    const built = createCharacterDraft({ id: draft.id, rulesetRef: draft.rulesetRef, createdAt: draft.createdAt, updatedAt: draft.updatedAt, partial: draftPartialFromCharacter(character, pack) });
+    if (!built.ok) { setStatus("error"); setMessage(built.error.message); return; }
+    setDraft(built.value);
+    onDraftChange?.(built.value);
+    setStep("identity");
+    setVisited(new Set(STEPS));
+    setStatus("idle");
+    setMessage(`Ficha de ${character.name || "personagem"} importada. Confira cada etapa e confirme na Revisão.`);
+    const saved = queueDraftSave(built.value);
+    if (saved) { setAutosave("saving"); void saved.then((persisted) => { setAutosave(persisted.ok ? "saved" : "idle"); if (persisted.ok) onDraftSaved?.(persisted.value); }); }
   };
 
   // Navegação livre: pendências aparecem nas etapas e só bloqueiam a confirmação final.
   const goTo = (next: PresentationStep) => {
     setMessage(undefined);
     setStep(next);
-  };
-
-  const saveDraft = async () => {
-    if (!service || savedDraft || status === "saving-draft") return;
-    setStatus("saving-draft");
-    const result = await queueDraftSave(draft);
-    if (!result) return;
-    if (!result.ok) {
-      setStatus("error");
-      setMessage(result.error.message);
-      return;
-    }
-    setSavedDraft(true);
-    setStatus("draft-saved");
-    setMessage("Rascunho salvo. Você pode retomar esta criação depois.");
-    onDraftSaved?.(result.value);
   };
 
   const confirm = async () => {
@@ -670,8 +687,45 @@ export function CharacterCreationWizard({ draft: initialDraft, catalog, service,
     .filter((replacement) => activeSelections.some((selection) => selection.supplementId === supplement.id && selection.optionId === replacement.id))
     .flatMap((replacement) => (replacement.replacesChoiceIds ?? []).filter((id) => !choiceReplacements.has(id)))));
   const classOptionChoices = [...level1ClassChoices, ...subclassChoices].filter((choice) => !["equipment-pack", "spell", "cantrip", "ability-score-increase", "feat"].includes(choice.kind) && !replacedChoiceIds.has(choice.id));
-  const heroArtwork = classArtwork(String(classDefinition?.id ?? ""));
-  const characterName = draft.partial.name?.trim() || "Aventureiro sem nome";
+
+  // ── Celular: situação de cada etapa, guia lateral e "você já tem". O desktop continua como estava. ──
+  const isMobile = useIsMobile();
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set(["identity", step, ...initialDraft.completedSteps]));
+  const contentRef = useRef<HTMLDivElement>(null);
+  const firstStep = useRef(true);
+  useEffect(() => {
+    setVisited((known) => (known.has(step) ? known : new Set([...known, step])));
+    if (firstStep.current) { firstStep.current = false; return; }
+    // "Continuar" fica no fim de uma etapa longa: sem isto, a próxima abriria já no rodapé.
+    if (isMobile) contentRef.current?.scrollIntoView?.({ block: "start" });
+  }, [step, isMobile]);
+  const listedChoices: readonly (readonly [GuideStep, readonly ChoiceDefinition[]])[] = [
+    ["race", raceChoices],
+    ["class", [...(classDefinition?.skillChoices ? [classDefinition.skillChoices] : []), ...classOptionChoices]],
+    ["background", backgroundChoices],
+    ["equipment", equipmentChoices.map((entry) => entry.choice)],
+    ["spells", spellChoices.map((entry) => entry.choice)],
+  ];
+  const choiceSteps = new Map(listedChoices.flatMap(([target, list]) => list.map((choice) => [choice.id, target] as const)));
+  const openChoices: OpenChoice[] = listedChoices.flatMap(([target, list]) => list.flatMap((choice) => {
+    const have = selectedChoices.get(choice.id)?.selectedIds.length ?? 0;
+    const replaced = choiceReplacements.get(choice.id);
+    const swapped = replaced && activeSelections.some((selection) => selection.supplementId === replaced.supplement.id && selection.optionId === replaced.replacement.id);
+    return !swapped && have < choice.count.min ? [{ id: choice.id, step: target, label: choiceLabel(choice.id, pack), have, need: choice.count.min }] : [];
+  }));
+  if (!draft.partial.backgroundRef) openChoices.push({ id: "background", step: "background", label: "antecedente", have: 0, need: 1 });
+  const notes = buildStepNotes({ issues: report.issues, conflicts: summary.conflicts, openChoices, choiceSteps, labelOf: (id) => (choiceSteps.has(id) ? choiceLabel(id, pack) : undefined),
+    terms: { ...SKILL_LABELS, ...LANGUAGE_LABELS },
+    pickedIn: new Map(listedChoices.flatMap(([target, list]) => list.flatMap((choice) => (selectedChoices.get(choice.id)?.selectedIds ?? []).map((ref) => [String(ref.entityId), target] as const)))),
+  });
+  const guideSteps: readonly GuideStepInfo[] = STEPS.map((entry) => ({ step: entry, label: STEP_LABELS[entry], tone: stepTone(notes.get(entry), visited.has(entry)), notes: notes.get(entry) ?? [] }));
+  const attention = guideSteps.filter((entry) => entry.tone === "conflict" || entry.tone === "missing").length;
+  // A revisão não pode parecer pronta enquanto outra etapa pede atenção.
+  const reviewedSteps = attention === 0 ? guideSteps : guideSteps.map((entry) => (entry.step === "review" && entry.tone === "done" ? { ...entry, tone: "missing" as const } : entry));
+  const skills = skillValues(summary);
+  const skillNow = isMobile ? new Map(skills.map((entry) => [entry.id as string, signed(entry.value)])) : undefined;
+  const grantedFor = isMobile ? (choiceId: string) => grantedElsewhere({ ...asCreationCatalog(catalog), rulePack: composedPack }, draft, choiceId, summaryLabels) : undefined;
 
   const renderStep = (): ReactNode => {
     switch (step) {
@@ -682,10 +736,10 @@ export function CharacterCreationWizard({ draft: initialDraft, catalog, service,
       case "ability-scores": return <AbilityScoresStep draft={draft} pack={composedPack} classDefinition={classDefinition} issues={stepIssues} onChange={(method) => commitDraft({ kind: "ability-scores", method })} />;
       case "equipment": return <SectionCard heading="Escolha o equipamento" headingLevel={2}>{equipmentChoices.length ? equipmentChoices.map(({ choice, owner }) => <ChoiceEditor key={choice.id} draft={draft} choice={choice} owner={owner} catalog={catalog} value={selectedChoices.get(choice.id)} onChange={(selection) => commitDraft({ kind: "equipment", selections: [selection] })} />) : <p className={styles.muted}>O catálogo atual não publicou escolhas de equipamento para esta combinação.</p>}</SectionCard>;
       case "spells": return <SectionCard heading="Escolha as magias iniciais" headingLevel={2}>{spellChoices.length ? spellChoices.map(({ choice, owner }) => <ChoiceEditor key={choice.id} draft={draft} choice={choice} owner={owner} catalog={catalog} value={selectedChoices.get(choice.id)} spellInfo={spellInfo} onChange={(selection) => commitDraft({ kind: "spells", selections: [selection] })} />) : <p className={styles.muted}>Esta combinação não possui escolhas de magia publicadas no catálogo atual.</p>}</SectionCard>;
-      case "details": return <SectionCard heading="Conte a história" headingLevel={2}><div className={styles.formGrid}>{(["appearance", "personalityTraits", "ideals", "bonds", "flaws", "history"] as const).map((field) => <label className={styles.textareaField} key={field}><span>{DETAIL_LABELS[field]}</span><textarea value={field === "appearance" || field === "history" ? draft.partial[field] ?? "" : (draft.partial[field] ?? []).join("\n")} onChange={(event) => { const value = field === "appearance" || field === "history" ? event.currentTarget.value : event.currentTarget.value.split("\n").filter(Boolean); commitDraft({ kind: "details", details: { [field]: value } as never }); }} /></label>)}</div></SectionCard>;
-      case "review": return <SectionCard heading="Revise antes de confirmar" headingLevel={2}><div className={styles.summary}><p><strong>Nome:</strong> {draft.partial.name?.trim() || "Aventureiro sem nome"}</p><p><strong>Raça:</strong> {race?.name ?? "Pendente"}</p><p><strong>Classe:</strong> {classDefinition?.name ?? "Pendente"}</p><p><strong>Antecedente:</strong> {background?.name ?? "Nenhum"}</p><p><strong>Atributos:</strong> {ABILITIES.map((ability) => `${ABILITY_LABELS[ability]} ${draft.partial.abilityGeneration?.baseScores[ability] || (draft.partial.abilityGeneration?.method === "point-buy" ? 8 : 10)}`).join(" · ")}</p><p><strong>Escolhas resolvidas:</strong> {draft.partial.choices?.length ?? 0}</p>{selectedPacks.length ? <p><strong>Complementos:</strong> {selectedPacks.map(supplementLabel).join(", ")}</p> : null}{(draft.partial.optionalRuleSelections?.length ?? 0) > 0 ? <p><strong>Opções de classe escolhidas:</strong> {draft.partial.optionalRuleSelections?.length}</p> : null}</div>{summary.conflicts.length ? <div className={styles.issues} role="alert"><strong>Conflitos entre fontes</strong><ul>{summary.conflicts.map((entry) => <li key={entry.id}>{entry.message} <Button variant="ghost" onClick={() => setStep(entry.step)}>Corrigir</Button></li>)}</ul></div> : null}{(reviewIssues.length || !report.valid) ? <div className={styles.issues} role="alert"><strong>Pendências</strong><ul>{(reviewIssues.length ? reviewIssues : report.issues).map((issue, index) => <li key={`${issue.field}-${index}`}>{issue.message} <small>({issue.field})</small></li>)}</ul></div> : <InlineStatus tone="success">Tudo pronto para criar o personagem.</InlineStatus>}</SectionCard>;
+      case "details": return <SectionCard heading="Conte a história" headingLevel={2}><div className={styles.formGrid}><label className={styles.textareaField}><span>Tendência</span><select value={draft.partial.alignment ?? ""} onChange={(event) => commitDraft({ kind: "details", details: { alignment: (event.currentTarget.value || undefined) as Alignment | undefined } })}><option value="">Escolher depois</option>{(Object.keys(ALIGNMENT_LABELS) as Alignment[]).map((value) => <option key={value} value={value}>{ALIGNMENT_LABELS[value]}</option>)}</select></label>{(["appearance", "personalityTraits", "ideals", "bonds", "flaws", "history"] as const).map((field) => <label className={styles.textareaField} key={field}><span>{DETAIL_LABELS[field]}</span><textarea value={field === "appearance" || field === "history" ? draft.partial[field] ?? "" : (draft.partial[field] ?? []).join("\n")} onChange={(event) => { const value = field === "appearance" || field === "history" ? event.currentTarget.value : event.currentTarget.value.split("\n").filter(Boolean); commitDraft({ kind: "details", details: { [field]: value } as never }); }} /></label>)}</div></SectionCard>;
+      case "review": return <SectionCard heading="Revise antes de confirmar" headingLevel={2}><div className={styles.summary}><p><strong>Nome:</strong> {draft.partial.name?.trim() || "Aventureiro sem nome"}</p><p><strong>Raça:</strong> {race?.name ?? "Pendente"}</p><p><strong>Classe:</strong> {classDefinition?.name ?? "Pendente"}</p><p><strong>Antecedente:</strong> {background?.name ?? "Nenhum"}</p><p><strong>Atributos:</strong> {ABILITIES.map((ability) => `${ABILITY_LABELS[ability]} ${draft.partial.abilityGeneration?.baseScores[ability] || (draft.partial.abilityGeneration?.method === "point-buy" ? 8 : 10)}`).join(" · ")}</p><p><strong>Escolhas resolvidas:</strong> {draft.partial.choices?.length ?? 0}</p>{selectedPacks.length ? <p><strong>Complementos:</strong> {selectedPacks.map(supplementLabel).join(", ")}</p> : null}{(draft.partial.optionalRuleSelections?.length ?? 0) > 0 ? <p><strong>Opções de classe escolhidas:</strong> {draft.partial.optionalRuleSelections?.length}</p> : null}</div>{summary.conflicts.length ? <div className={styles.issues} role="alert"><strong>Conflitos entre fontes</strong><ul>{summary.conflicts.map((entry) => <li key={entry.id}>{entry.message} <Button variant="ghost" onClick={() => setStep(entry.step)}>Corrigir</Button></li>)}</ul></div> : null}{(reviewIssues.length || !report.valid) ? <div className={styles.issues} role="alert"><strong>Pendências</strong><ul>{(reviewIssues.length ? reviewIssues : report.issues).map((issue, index) => { const target = stepOfIssue(issue.field, choiceSteps); return <li key={`${issue.field}-${index}`}>{issue.message} {isMobile ? (target === "review" ? null : <Button variant="ghost" onClick={() => goTo(target)}>Ir para {STEP_LABELS[target]}</Button>) : <small>({issue.field})</small>}</li>; })}</ul></div> : <InlineStatus tone="success">Tudo pronto para criar o personagem.</InlineStatus>}</SectionCard>;
     }
   };
 
-  return <section className={styles.wizard} aria-labelledby="creation-title"><header className={styles.header}><div><p className={styles.eyebrow}>NOVA FICHA</p><h1 id="creation-title">Criação de personagem</h1><p className={styles.subtitle}>Etapa {index + 1} de {STEPS.length}: {STEP_LABELS[step]}</p></div><Button variant="ghost" onClick={onCancel}>Cancelar</Button></header><aside className={styles.dossier} aria-label="Resumo da ficha em criação"><div className={styles.portrait}><img src={heroArtwork.src} alt={heroArtwork.alt} /></div><div className={styles.dossierCopy}><p>Crônica em construção</p><h2>{characterName}</h2><span>{race?.name ?? "Origem pendente"} · {classDefinition?.name ?? "Vocação pendente"}</span></div><dl className={styles.dossierStats}><div><dt>Etapa</dt><dd>{index + 1}/{STEPS.length}</dd></div><div><dt>Origem</dt><dd>{race?.name ?? "—"}</dd></div><div><dt>Vocação</dt><dd>{classDefinition?.name ?? "—"}</dd></div></dl></aside><div className={styles.progress}><ProgressBar value={index + 1} max={STEPS.length} label={`Progresso: etapa ${index + 1} de ${STEPS.length}`} /></div><StepNavigation current={step} onStep={goTo} />{message ? <InlineStatus tone={status === "error" ? "error" : status === "confirmed" ? "success" : "info"} assertive={status === "error"}>{message}</InlineStatus> : null}{summary.conflicts.some((entry) => entry.severity === "warning") && step !== "review" ? <InlineStatus tone="warning">{summary.conflicts.filter((entry) => entry.severity === "warning").length} conflito(s) entre as fontes da ficha. Veja o resumo e use "Ir para" para corrigir.</InlineStatus> : null}<div className={styles.workspace}><div className={styles.content}>{renderStep()}</div><aside className={styles.summaryAside} aria-label="Resumo da ficha"><CreationSummaryPanel summary={summary} showConflicts={step !== "review"} onFix={(target) => { setMessage(undefined); setStep(target); }} /></aside></div><footer className={styles.footer}><div className={styles.footerLeft}>{service ? <Button variant="ghost" busy={status === "saving-draft"} disabled={savedDraft || status === "confirming" || status === "confirmed"} onClick={() => void saveDraft()}>{savedDraft ? "Rascunho salvo" : "Salvar rascunho"}</Button> : null}</div><div className={styles.footerActions}>{index > 0 ? <Button variant="ghost" onClick={() => setStep(STEPS[index - 1])}>Voltar</Button> : null}{index < STEPS.length - 1 ? <Button onClick={() => goTo(STEPS[index + 1])}>Continuar</Button> : <Button busy={status === "confirming"} disabled={!service || !report.valid || status === "confirmed"} disabledReason={!service ? "Serviço de persistência indisponível." : !report.valid ? "Resolva as pendências da revisão." : undefined} onClick={() => void confirm()}>{status === "confirmed" ? "Personagem criado" : "Confirmar personagem"}</Button>}</div></footer></section>;
+  return <section className={styles.wizard} aria-labelledby="creation-title"><header className={styles.header}><div><p className={styles.eyebrow}>NOVA FICHA</p><h1 id="creation-title">Criação de personagem</h1><p className={styles.subtitle}>Etapa {index + 1} de {STEPS.length}: {STEP_LABELS[step]}</p></div><div className={styles.headerActions}>{importer ? <ImportCharacterButton importer={importer} onLoad={loadImported} /> : null}<Button variant="ghost" onClick={onCancel}>Cancelar</Button></div></header><div className={styles.progress}><ProgressBar value={index + 1} max={STEPS.length} label={`Progresso: etapa ${index + 1} de ${STEPS.length}`} /></div>{isMobile ? <><MobileStepBar steps={reviewedSteps} current={step} attention={attention} onStep={goTo} onOpenGuide={() => setGuideOpen(true)} /><CreationGuide skills={skills} abilitiesPending={summary.abilities.every((entry) => entry.isDefault)} open={guideOpen} onOpenChange={setGuideOpen} steps={reviewedSteps} current={step} attention={attention} onStep={goTo} summary={<CreationSummaryPanel summary={summary} showConflicts={false} onFix={(target) => { setGuideOpen(false); goTo(target); }} />} /></> : <StepNavigation current={step} onStep={goTo} />}{message ? <InlineStatus tone={status === "error" ? "error" : status === "confirmed" ? "success" : "info"} assertive={status === "error"}>{message}</InlineStatus> : null}{!isMobile && summary.conflicts.some((entry) => entry.severity === "warning") && step !== "review" ? <InlineStatus tone="warning">{summary.conflicts.filter((entry) => entry.severity === "warning").length} conflito(s) entre as fontes da ficha. Veja o resumo e use "Ir para" para corrigir.</InlineStatus> : null}<div className={styles.workspace}><div className={styles.content} ref={contentRef}>{isMobile && step !== "review" ? <StepNotes notes={notes.get(step) ?? []} /> : null}<GrantedContext.Provider value={grantedFor}><SkillValuesContext.Provider value={skillNow}>{renderStep()}</SkillValuesContext.Provider></GrantedContext.Provider></div>{isMobile ? null : <aside className={styles.summaryAside} aria-label="Resumo da ficha"><CreationSummaryPanel summary={summary} showConflicts={step !== "review"} onFix={(target) => { setMessage(undefined); setStep(target); }} /></aside>}</div><footer className={styles.footer}><div className={styles.footerLeft}>{service ? <p className={styles.autosave} role="status" data-state={autosave}>{autosave === "saving" ? "Salvando…" : autosave === "saved" ? <><Check size={14} weight="bold" aria-hidden="true" /> Rascunho salvo</> : "Salva sozinho a cada mudança"}</p> : null}</div><div className={styles.footerActions}>{index > 0 ? <Button variant="ghost" onClick={() => setStep(STEPS[index - 1])}>Voltar</Button> : null}{index < STEPS.length - 1 ? <Button className={styles.nextButton} onClick={() => goTo(STEPS[index + 1])}>Continuar <CaretRight size={16} weight="bold" aria-hidden="true" /></Button> : <Button busy={status === "confirming"} disabled={!service || !report.valid || status === "confirmed"} disabledReason={!service ? "Serviço de persistência indisponível." : !report.valid ? "Resolva as pendências da revisão." : undefined} onClick={() => void confirm()}>{status === "confirmed" ? "Personagem criado" : "Confirmar personagem"}</Button>}</div></footer></section>;
 }

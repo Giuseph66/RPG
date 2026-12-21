@@ -93,7 +93,10 @@ const martialRanged: readonly WeaponSpec[] = [
 ];
 
 /** As 37 linhas da tabela de armas descritas em equipamento/armas.md. */
-export const weapons: readonly EquipmentDefinition[] = [...simpleMelee, ...simpleRanged, ...martialMelee, ...martialRanged].map(weapon);
+/** Arma à distância usa Destreza (Livro do Jogador, "Modificador de Habilidade"); acuidade e regras próprias continuam valendo. */
+const usesDexterity = (spec: WeaponSpec): WeaponSpec => spec.ability ? spec : { ...spec, ability: { kind: "fixed", ability: "dex" } };
+
+export const weapons: readonly EquipmentDefinition[] = [...simpleMelee, ...simpleRanged.map(usesDexterity), ...martialMelee, ...martialRanged.map(usesDexterity)].map(weapon);
 export const WEAPON_DEFINITIONS = weapons;
 export const weaponsById: ReadonlyMap<string, EquipmentDefinition> = new Map(weapons.map((entry) => [entry.id, entry]));
 export function findWeapon(weaponId: string): EquipmentDefinition | undefined { return weaponsById.get(weaponId); }

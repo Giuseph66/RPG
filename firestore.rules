@@ -362,11 +362,13 @@ service cloud.firestore {
           hasCampaignRecordIdentity(resource.data, campaignId, characterId) &&
           hasCampaignRecordIdentity(request.resource.data, campaignId, characterId) &&
           protectedFieldsUnchanged(resource.data, request.resource.data) && revisionAdvances(resource.data, request.resource.data) &&
-          // O dono edita a ficha inteira; o mestre só ajusta PV, condições e ajustes manuais.
+          // O dono edita a ficha inteira; o mestre só ajusta PV, condições, ajustes manuais e a tendência.
           (resource.data.ownerUid == request.auth.uid ||
             (campaignOwner(campaignId) &&
-              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'conditions', 'manualAdjustments', 'transformation', 'updatedAt', 'revision', 'operationId']) &&
-              validMasterSheetState(resource.data, request.resource.data)));
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'conditions', 'manualAdjustments', 'transformation', 'alignment', 'updatedAt', 'revision', 'operationId']) &&
+              validMasterSheetState(resource.data, request.resource.data) &&
+              // Tendência: o mestre pode mudar (ex.: influência de um plano), só para um valor conhecido ou limpar.
+              (!('alignment' in request.resource.data) || request.resource.data.alignment in ['lawful-good', 'neutral-good', 'chaotic-good', 'lawful-neutral', 'true-neutral', 'chaotic-neutral', 'lawful-evil', 'neutral-evil', 'chaotic-evil', 'unaligned'])));
         // O dono tira a própria ficha da mesa; o mestre pode desvincular qualquer ficha da
         // campanha dele. A ficha do jogador continua no aparelho dele, só sai da mesa.
         // A ficha do jogador nunca se perde: o mestre só tira a cópia da mesa quando a conta do dono já tem

@@ -3,10 +3,14 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { AppShell, type AppShellProps } from "@components/layout/AppShell";
 import { Button, InlineStatus, ScreenSkeleton } from "@components/ui";
-import type { Character, CharacterDraft, EquipmentDisposition, ManualAdjustment } from "@domain/contracts/character";
+import type { Character, CharacterDraft, ConditionInstance, EquipmentDisposition, ManualAdjustment } from "@domain/contracts/character";
+import { EXHAUSTION_MAX_LEVEL, applyMasterConditions, exhaustionLevelField, exhaustionLevelOf, isExhaustion, isValidExhaustionLevel } from "@domain/character/master-conditions";
+import { activeHitPoints } from "@domain/character/active-hit-points";
+import { rememberJourneyPath, resolveJourneyTarget } from "./journey-last-tab";
 import { appError, err, ok } from "@domain/contracts/errors";
 import type { AppError, Result } from "@domain/contracts/errors";
 import type { CharacterSummary } from "@domain/contracts/character";
+import { isAlignment } from "@domain/contracts/character";
 import type { DraftSummary } from "@features/character/selection";
 import type { Campaign, JournalEntry, MapRecord } from "@domain/contracts/campaign";
 import { CREATURE_KIND_LABELS, playerView, type CreatureContent, type CreatureGuess, type CreatureProposal, type CreatureRecord, type CreatureSighting } from "@domain/campaign/creatures";
@@ -178,6 +182,41 @@ function CreateCharacterRoute({
   const [existingCharacter, setExistingCharacter] = useState<Character>();
   const [copying, setCopying] = useState(false);
   const spellInfo = useMemo(() => spellInfoFor(pack), [pack]);
+  // "Importar ficha": confere o JSON exportado de uma ficha e cria um personagem novo com tudo (nunca sobrescreve).
+  const inspectedCharacter = useRef<import("@domain/contracts/backup").BackupEnvelope | undefined>(undefined);
+  const dataManagement = registry.dataManagement;
+  const importer = useMemo<import("@features/character/creation").CharacterImportPort | undefined>(() => dataManagement ? {
+    inspect: async (json) => {
+      inspectedCharacter.current = undefined;
+      const parsed = parseBackupJson(json);
+      if (!parsed.ok) return { ok: false, message: parsed.error.message === "JSON inválido." ? "Este arquivo não é um JSON válido." : parsed.error.message };
+      if (parsed.value.kind !== "character") return { ok: false, message: "Este arquivo é de uma campanha. Para ele, use Nova campanha → Importar backup, na Jornada." };
+      const preview = await dataManagement.previewImport(parsed.value);
+      if (!preview.ok) return { ok: false, message: preview.error.message };
+      if (preview.value.conflicts.some((conflict) => conflict.kind === "missing-ruleset")) return { ok: false, message: "Esta ficha usa um conjunto de regras que não está neste app." };
+      const sheet = parsed.value.records.characters.find((record) => record.id === parsed.value.rootId);
+      const detail = sheet ? [pack.races.get(sheet.raceRef.entityId)?.name, sheet.classes.map((entry) => `${pack.classes.get(entry.classId)?.name ?? String(entry.classId)} ${entry.level}`).join(" / ")].filter(Boolean).join(" · ") : "";
+      inspectedCharacter.current = parsed.value;
+      const level = sheet?.classes.reduce((total, entry) => total + entry.level, 0);
+      return { ok: true, value: { name: sheet?.name || preview.value.rootName, ...(detail ? { detail } : {}), ...(level ? { level } : {}), ...(sheet?.classes[0] ? { classId: String(sheet.classes[0].classId) } : {}) } };
+    },
+    importInspected: async () => {
+      const envelope = inspectedCharacter.current;
+      if (!envelope) return { ok: false, message: "Escolha o arquivo da ficha primeiro." };
+      // Não grava nada: a criação recebe a ficha e a pessoa confere etapa por etapa antes de confirmar.
+      const sheet = envelope.records.characters.find((record) => record.id === envelope.rootId);
+      if (!sheet) return { ok: false, message: "O arquivo não tem a ficha principal." };
+      inspectedCharacter.current = undefined;
+      return { ok: true, value: { character: sheet } };
+    },
+  } : undefined, [dataManagement, pack]);
+  // A tela da criação não remonta entre `/create` e `/create/:id` (ver AppShell). Voltar de um rascunho para
+  // `/create` (criar outro) precisa, então, começar um rascunho novo aqui.
+  const openedDraftId = useRef(draftId);
+  useEffect(() => {
+    if (openedDraftId.current && !draftId) { setDraft(createDraft()); setExistingCharacter(undefined); setLoadError(undefined); }
+    openedDraftId.current = draftId;
+  }, [draftId, createDraft]);
   useEffect(() => {
     if (!draftId) return;
     if (!isUuid(draftId)) {
@@ -208,7 +247,7 @@ function CreateCharacterRoute({
   if (!draft) {
     return loadError
       ? <section aria-live="assertive"><h1>Não foi possível abrir o rascunho</h1><InlineStatus tone="error">{loadError}</InlineStatus></section>
-      : <section aria-live="polite" aria-busy="true"><h1>Abrindo rascunho</h1><InlineStatus tone="info">Recuperando a ficha salva neste dispositivo.</InlineStatus></section>;
+      : <ScreenSkeleton label="Abrindo rascunho: recuperando a ficha salva neste dispositivo" />;
   }
   const Creation = LazyCharacterCreation;
   const handleCreated = (character: Character, revision: Revision) => {
@@ -235,6 +274,7 @@ function CreateCharacterRoute({
   }
   return (
     <Creation
+      key={draft.id}
       {...registry.character.bindCreationProps({
         draft,
         catalog: pack,
@@ -246,6 +286,7 @@ function CreateCharacterRoute({
         },
         onCancel: () => navigate("/character"),
       })}
+      {...(importer ? { importer } : {})}
     />
   );
 }
@@ -611,6 +652,13 @@ function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerI
     spellOptions: spellOptionsFor(currentCharacter, pack),
     spellInfo: spellInfoFor(pack),
     onLevelUp: () => navigate(`/character/${currentCharacter.id}/evolve`),
+    // Ficha completa em JSON (o mesmo envelope do backup), para importar ao criar um personagem.
+    ...(registry.dataManagement ? { exportJson: async () => {
+      const exported = await registry.dataManagement!.service.exportCharacter(currentCharacter.id);
+      if (!exported.ok) return exported.error.message;
+      downloadBackup(exported.value);
+      return undefined;
+    } } : {}),
     conditionOptions: conditionOptionsFor(pack),
     // Forma Selvagem é do Druida a partir do nível 2; para os outros personagens o painel nem é montado.
     ...(wildShape && hasDruidLevelTwo(currentCharacter, pack) ? { wildShape: {
@@ -830,9 +878,11 @@ function JourneyStatus({ campaign, error }: { readonly campaign: AppRouterProps[
 
 /** Campanha leva o nome dela no arquivo (fácil de achar na pasta); o resto mantém o nome técnico. */
 function backupFileName(envelope: Parameters<typeof serializeBackup>[0]): string {
-  const name = envelope.kind === "campaign" ? envelope.records.campaigns.find((record) => record.id === envelope.rootId)?.name : undefined;
+  const name = envelope.kind === "campaign"
+    ? envelope.records.campaigns.find((record) => record.id === envelope.rootId)?.name
+    : envelope.records.characters.find((record) => record.id === envelope.rootId)?.name;
   const slug = name?.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
-  return slug ? `rpg-campanha-${slug}.json` : `rpg-backup-${envelope.kind}-${envelope.rootId}.json`;
+  return slug ? `rpg-${envelope.kind === "campaign" ? "campanha" : "ficha"}-${slug}.json` : `rpg-backup-${envelope.kind}-${envelope.rootId}.json`;
 }
 
 function downloadBackup(envelope: Parameters<typeof serializeBackup>[0]): void {
@@ -1010,11 +1060,13 @@ function CollaborationRoute({ registry, campaign, navigate, view, playerOnly = f
           classId: summary.classSummary[0]?.classId,
           ...(active && portraitUrl ? { portraitUrl } : {}),
           totalLevel: summary.totalLevel,
-          hitPoints: { current: character.transformation?.formHp.current ?? character.hp.current, temporary: character.transformation?.formHp.temp ?? character.hp.temp, ...(derived ? { maximum: derived.hitPointsMax.value } : {}) },
+          hitPoints: activeHitPoints(character, derived?.hitPointsMax.value),
           ...(derived ? { armorClass: derived.armorClass.value, initiative: derived.initiative.value } : {}),
-          conditions: character.conditions.map((condition) => displayDefinition("condition", condition.definitionRef.entityId)),
+          conditions: character.conditions.map((condition) => conditionChipLabel(displayDefinition("condition", condition.definitionRef.entityId), condition)),
           conditionIds: character.conditions.map((condition) => String(condition.definitionRef.entityId)),
+          ...exhaustionLevelField(character.conditions),
           adjustments,
+          ...(character.alignment ? { alignment: character.alignment } : {}),
           concentration: Boolean(character.concentration),
           inspiration: character.inspiration,
           deathSaves: { successes: character.deathSaves.successes, failures: character.deathSaves.failures },
@@ -1028,7 +1080,7 @@ function CollaborationRoute({ registry, campaign, navigate, view, playerOnly = f
   }, [registry.character.bindSheetProps, registry.character.list, registry.character.service, syncHydration]);
   const Component = LazyCollaborationPanel;
   const session = registry.account.auth?.currentSession() ?? null;
-  return <Component
+  return <RuleLookupBoundary registry={registry}><Component
     membership={registry.membership}
     session={session}
     syncState={syncState}
@@ -1082,18 +1134,22 @@ function CollaborationRoute({ registry, campaign, navigate, view, playerOnly = f
         hp: currentHp.current,
         tempHp: currentHp.temp,
         conditionIds: current.conditions.map((condition) => String(condition.definitionRef.entityId)),
+        alignment: current.alignment,
+        ...exhaustionLevelField(current.conditions),
         adjustments: current.manualAdjustments.flatMap((adjustment) => ["armor-class", "initiative", "attack-roll", "ability-check"].includes(adjustment.target.kind) && adjustment.value.kind === "number" ? [{ id: adjustment.id, target: adjustment.target.kind as CampaignAdjustmentTarget, amount: adjustment.value.amount, reason: adjustment.reason }] : []),
       });
-      const maximumHp = registry.character.bindSheetProps({ character: current }).derived?.hitPointsMax.value;
-      if (!Number.isInteger(values.hp) || values.hp < 0 || (maximumHp !== undefined && values.hp > maximumHp)) return err(appError.validation("hp", `Informe PV entre 0 e ${maximumHp ?? "o máximo da ficha"}.`));
+      if (!Number.isInteger(values.hp) || values.hp < 0) return err(appError.validation("hp", "Pontos de vida devem ser um número inteiro, zero ou mais."));
       if (!Number.isInteger(values.tempHp) || values.tempHp < 0) return err(appError.validation("tempHp", "PV temporários devem ser um número inteiro positivo."));
+      if (values.alignment !== undefined && !isAlignment(values.alignment)) return err(appError.validation("alignment", "Tendência inválida."));
+      if (values.exhaustionLevel !== undefined && !isValidExhaustionLevel(values.exhaustionLevel)) return err(appError.validation("exhaustionLevel", `Nível de exaustão deve ser de 1 a ${EXHAUSTION_MAX_LEVEL}.`));
       if (values.adjustments.some((adjustment) => !["armor-class", "initiative", "attack-roll", "ability-check"].includes(adjustment.target) || !Number.isInteger(adjustment.amount) || adjustment.amount === 0 || Math.abs(adjustment.amount) > 20 || !adjustment.reason.trim())) return err(appError.validation("adjustments", "Confira o destino, o valor e o motivo de cada ajuste."));
-      const existing = current.conditions.filter((condition) => values.conditionIds.includes(String(condition.definitionRef.entityId)));
       const conditionOptions = conditionOptionsFor(pack);
-      const added = values.conditionIds.filter((id) => !existing.some((condition) => String(condition.definitionRef.entityId) === id)).flatMap((id) => {
-        const option = conditionOptions.find((entry) => String(entry.ref.entityId) === id);
-        return option ? [{ id: asUuid(crypto.randomUUID()), definitionRef: option.ref, origin: { kind: "table-decision" as const, description: "Aplicada pelo mestre" } }] : [];
-      });
+      const nextConditions = applyMasterConditions(current.conditions, values, (id) => conditionOptions.find((entry) => String(entry.ref.entityId) === id)?.ref, () => asUuid(crypto.randomUUID()));
+      // O máximo vale para as condições que serão salvas (exaustão reduz o máximo na mesma gravação).
+      const nextCharacter = { ...current, conditions: nextConditions };
+      const maximumHp = activeHitPoints(nextCharacter, registry.character.bindSheetProps({ character: nextCharacter }).derived?.hitPointsMax.value).maximum;
+      // PV acima do máximo novo cai até o máximo (regra usual: PV atual não passa do máximo); não é erro.
+      const clampedHp = maximumHp === undefined ? values.hp : Math.min(values.hp, maximumHp);
       const managedIds = new Set(values.adjustments.map((adjustment) => String(adjustment.id)));
       const retained = current.manualAdjustments.filter((adjustment) => (!(["armor-class", "initiative", "attack-roll", "ability-check"].includes(adjustment.target.kind) && adjustment.value.kind === "number")) && !managedIds.has(String(adjustment.id)));
       const manualAdjustments: ManualAdjustment[] = [...retained, ...values.adjustments.map((adjustment) => {
@@ -1101,9 +1157,11 @@ function CollaborationRoute({ registry, campaign, navigate, view, playerOnly = f
         return { id: adjustment.id, target: { kind: adjustment.target }, value: { kind: "number" as const, amount: adjustment.amount }, reason: adjustment.reason.trim(), createdAt: previous?.createdAt ?? asIsoTimestamp(new Date().toISOString()), ...(previous?.sourceRef ? { sourceRef: previous.sourceRef } : {}) };
       })];
       const saved = await registry.character.service.saveSheetState(characterId, expectedRevision, {
-        hp: { current: values.hp, temp: values.tempHp },
-        conditions: [...existing, ...added],
+        hp: { current: clampedHp, temp: values.tempHp },
+        conditions: [...nextConditions],
         manualAdjustments,
+        // Tendência só vai junto quando muda, para não reescrever a ficha à toa.
+        ...(values.alignment !== current.alignment ? { alignment: values.alignment } : {}),
       });
       if (!saved.ok) return saved;
       const persisted = await registry.character.service.get(characterId);
@@ -1116,15 +1174,22 @@ function CollaborationRoute({ registry, campaign, navigate, view, playerOnly = f
       const adjustments = character.manualAdjustments.flatMap((adjustment) => supportedTargets.includes(adjustment.target.kind as CampaignAdjustmentTarget) && adjustment.value.kind === "number" ? [{ id: adjustment.id, target: adjustment.target.kind as CampaignAdjustmentTarget, amount: adjustment.value.amount, reason: adjustment.reason }] : []);
       return ok({
         revision: character.revision,
-        hitPoints: { current: character.transformation?.formHp.current ?? character.hp.current, temporary: character.transformation?.formHp.temp ?? character.hp.temp, ...(derived ? { maximum: derived.hitPointsMax.value } : {}) },
+        hitPoints: activeHitPoints(character, derived?.hitPointsMax.value),
         armorClass: derived?.armorClass.value,
         initiative: derived?.initiative.value,
         conditionIds: character.conditions.map((condition) => String(condition.definitionRef.entityId)),
-        conditions: character.conditions.map((condition) => displayCondition(condition.definitionRef.entityId)),
+        conditions: character.conditions.map((condition) => conditionChipLabel(displayCondition(condition.definitionRef.entityId), condition)),
+        ...exhaustionLevelField(character.conditions),
         adjustments,
+        ...(character.alignment ? { alignment: character.alignment } : {}),
       });
     }}
-  />;
+  /></RuleLookupBoundary>;
+}
+
+/** Rótulo do chip no Elenco: exaustão mostra o nível (ex.: "Exaustão 3/6"). */
+function conditionChipLabel(name: string, condition: ConditionInstance): string {
+  return isExhaustion(condition) ? `${name} ${exhaustionLevelOf(condition)}/${EXHAUSTION_MAX_LEVEL}` : name;
 }
 
 type JourneyRole = "master" | "player";
@@ -1547,7 +1612,8 @@ function SessionRoute({ registry, match, campaign, canManage = false, syncState,
         const playerId = summary.ownerUid ? asAccountId(String(summary.ownerUid)) : fallbackPlayerId;
         if (!loaded.ok) return { id: summary.id, name: summary.name, playerId };
         const derived = registry.character.bindSheetProps({ character: loaded.value }).derived;
-        return { id: summary.id, name: summary.name, playerId, initiative: derived?.initiative.value, hitPoints: { current: loaded.value.transformation?.formHp.current ?? loaded.value.hp.current, maximum: derived?.hitPointsMax.value } };
+        const pool = activeHitPoints(loaded.value, derived?.hitPointsMax.value);
+        return { id: summary.id, name: summary.name, playerId, initiative: derived?.initiative.value, hitPoints: { current: pool.current, maximum: pool.maximum } };
       }));
       if (active) setCharacters(options);
     });
@@ -1781,8 +1847,13 @@ export function useAppNavigation(initialPath?: string): AppNavigation {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
+  // A navegação principal leva a "/journey"; vindo de fora, a Jornada reabre na última aba usada.
+  const pathRef = useRef(path);
+  pathRef.current = path;
+  useEffect(() => { rememberJourneyPath(path); }, [path]);
+
   const navigate = useCallback((to: string) => {
-    const next = to || "/";
+    const next = resolveJourneyTarget(to || "/", pathRef.current);
     if (next === window.location.pathname) {
       setPath(next);
       return;

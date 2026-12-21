@@ -239,6 +239,7 @@ export class CharacterApplicationService {
       readonly hp?: HitPointsState;
       readonly conditions?: Character["conditions"];
       readonly manualAdjustments?: Character["manualAdjustments"];
+      readonly alignment?: Character["alignment"];
     },
   ): Promise<Result<Revision, AppError>> {
     const current = await this.repository.get(id);

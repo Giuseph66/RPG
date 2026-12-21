@@ -191,6 +191,15 @@ function collectClassFeatures(character: Character, pack: RulePack): Result<Feat
       }
     }
   }
+  // Estilo de Luta escolhido (Guerreiro, Paladino, Patrulheiro, Talento) também é característica ativa: sem isto o
+  // efeito dele (ex.: Arquearia +2 à distância) nunca entra no cálculo. Só estilos; outras opções seguem pela mesa.
+  for (const selection of character.choices) {
+    for (const selected of selection.selectedIds) {
+      const feature = pack.features.get(selected.entityId);
+      if (!feature || !feature.tags.includes("fighting-style") || features.includes(feature)) continue;
+      features.push(feature);
+    }
+  }
   return ok(features);
 }
 
@@ -325,6 +334,13 @@ export function collectRules(
     }, `raça ${race.id}: aumento de ${ability}`);
   }
   for (const trait of race.traits) for (const modifier of trait.modifiers) add(modifier, `raça ${race.id} / ${trait.id}`);
+  // Proficiências da própria raça (Elfo: Percepção; Meio-orc: Intimidação; Anão: machados e martelos). Sem isto a
+  // ficha calculada não as contava, e o Astuto do Tasha não aceitava dobrar a Percepção do Elfo.
+  for (const proficiency of race.proficiencies) {
+    proficiencyRefs.push(proficiency);
+    const skill = refId(proficiency).replace(/^proficiency\./, "");
+    if (isSkill(skill)) skills.add(skill);
+  }
 
   if (character.subraceRef) {
     const subraceRefCheck = ensureLocalRef(character.subraceRef, pack, "subraceRef");
@@ -382,6 +398,11 @@ export function collectRules(
       const feat = pack.feats.get(selected.entityId);
       if (feat) for (const modifier of feat.grants) add(modifier, `talento ${feat.id}`);
     }
+  }
+  // Perícias dadas por raça, sub-raça, característica ou talento (ex.: Sentidos Aguçados do Elfo → Percepção) também
+  // contam antes da especialização: o Astuto do Tasha pode dobrar justamente essa perícia.
+  for (const applied of modifiers) {
+    if (applied.modifier.operator === "grant-proficiency" && applied.modifier.target.kind === "skill") skills.add(applied.modifier.target.skill);
   }
   for (const selection of selections) {
     if (activeChoiceDefinitions.get(selection.choiceId)?.kind !== "expertise" && !selection.choiceId.toLowerCase().includes("expertise")) continue;
@@ -489,6 +510,8 @@ export function matchingModifiers(
       case "speed": return actual.kind === target.kind && actual.speedKind === target.speedKind;
       case "speed-copy": return actual.kind === target.kind && actual.speedKind === target.speedKind && actual.from === target.from;
       case "resource-capacity": return actual.kind === target.kind && sameRef(actual.resourceRef, target.resourceRef);
+      // Modificador restrito a um tipo de arma só vale quando o ataque é com arma desse tipo.
+      case "attack-roll": return actual.kind === target.kind && (actual.weapon === undefined || actual.weapon === target.weapon);
       case "spell-save-dc": case "spell-attack-modifier": return actual.kind === target.kind && sameRef(actual.castingSourceRef, target.castingSourceRef);
       default: return true;
     }

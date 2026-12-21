@@ -66,3 +66,4 @@
   .actions { flex-direction: column-reverse; align-items: stretch; }
   .actions :global(button) { justify-content: center; width: 100%; }
 }
+.actions :global(button) > span, .backupCard :global(button) > span { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }

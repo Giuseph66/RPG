@@ -22,4 +22,10 @@ describe("rebaseSheetEdit", () => {
     const opened = { hp: 10, tempHp: 0, conditionIds: [], adjustments: [] };
     expect(rebaseSheetEdit(opened, { ...opened, conditionIds: ["prone"] }, { ...opened, hp: 2 })).toMatchObject({ hp: 2, conditionIds: ["prone"] });
   });
+
+  it("aplica o nível de exaustão escolhido pelo mestre e mantém o da ficha quando ele não mexeu", () => {
+    const opened = { hp: 10, tempHp: 0, conditionIds: ["exhaustion"], adjustments: [], exhaustionLevel: 2 };
+    expect(rebaseSheetEdit(opened, { ...opened, exhaustionLevel: 4 }, { ...opened, exhaustionLevel: 1 })).toMatchObject({ exhaustionLevel: 4 });
+    expect(rebaseSheetEdit(opened, opened, { ...opened, exhaustionLevel: 3 })).toMatchObject({ exhaustionLevel: 3 });
+  });
 });

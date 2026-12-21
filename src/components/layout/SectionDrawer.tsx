@@ -5,6 +5,7 @@ import { CaretRight, Lightning, ListNumbers, SquaresFour } from "@phosphor-icons
 import { GlassSheet } from "@components/ui/Glass/GlassSheet";
 import glassStyles from "@components/ui/Glass/Glass.module.css";
 import styles from "./section-drawer.module.css";
+import { useEdgeSwipe } from "./useEdgeSwipe";
 
 /** Parte da tela atual: um título de seção ou uma aba. */
 interface ScreenEntry {
@@ -34,8 +35,6 @@ export interface SectionDrawerProps {
 type Screen = { readonly sections: readonly ScreenEntry[]; readonly tabs: readonly ScreenEntry[]; readonly activeTab?: string; readonly title?: string };
 
 const MIN_SECTIONS = 2;
-/** Faixa da borda direita onde o arrasto começa; fora dos ~24px que o gesto de voltar do Android costuma reservar. */
-const EDGE_SWIPE_PX = 64;
 const REST_MS = 1400;
 
 const isVisible = (element: HTMLElement): boolean =>
@@ -204,38 +203,7 @@ export function SectionDrawer({ mainRef, routeKey, extras = [], topOffsetPx = 88
 
   // Arrastar da borda direita para a esquerda abre o índice. Só no celular e só com algo para mostrar.
   const hasIndex = screen.sections.length + screen.tabs.length >= MIN_SECTIONS || extras.length > 0;
-  useEffect(() => {
-    if (open || !hasIndex || !window.matchMedia?.("(max-width: 767px)").matches) return undefined;
-    let start: { readonly x: number; readonly y: number } | undefined;
-    const onStart = (event: TouchEvent) => {
-      const touch = event.touches[0];
-      const target = event.target as Element | null;
-      // Começa na faixa da borda direita ou na própria alça; campos de texto e listas que rolam de lado ficam de fora.
-      const inEdge = touch !== undefined && touch.clientX >= window.innerWidth - EDGE_SWIPE_PX;
-      const onHandle = Boolean(target?.closest?.("[data-section-handle]"));
-      const blocked = Boolean(target?.closest?.("input, textarea, select, [role='tablist'], [role='slider']"));
-      start = touch && event.touches.length === 1 && (inEdge || onHandle) && !blocked ? { x: touch.clientX, y: touch.clientY } : undefined;
-    };
-    const onMove = (event: TouchEvent) => {
-      const touch = event.touches[0];
-      if (!start || !touch) return;
-      const dx = start.x - touch.clientX;
-      const dy = Math.abs(touch.clientY - start.y);
-      if (dy > 36 && dy > dx) { start = undefined; return; }
-      if (dx > 40) { start = undefined; setAnimateExit(true); setOpen(true); }
-    };
-    const onEnd = () => { start = undefined; };
-    window.addEventListener("touchstart", onStart, { passive: true });
-    window.addEventListener("touchmove", onMove, { passive: true });
-    window.addEventListener("touchend", onEnd, { passive: true });
-    window.addEventListener("touchcancel", onEnd, { passive: true });
-    return () => {
-      window.removeEventListener("touchstart", onStart);
-      window.removeEventListener("touchmove", onMove);
-      window.removeEventListener("touchend", onEnd);
-      window.removeEventListener("touchcancel", onEnd);
-    };
-  }, [open, hasIndex]);
+  useEdgeSwipe(!open && hasIndex, () => { setAnimateExit(true); setOpen(true); });
   const dismiss = useCallback(() => { setAnimateExit(true); setOpen(false); }, []);
 
   const goTo = (entry: ScreenEntry) => {

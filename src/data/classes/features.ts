@@ -111,6 +111,18 @@ function optionSource(group: (typeof OPTION_GROUPS)[number]): ReturnType<typeof 
   return source(printedPage, pdfPage, group.label);
 }
 
+/**
+ * Efeito mecânico das opções que o motor já calcula. As demais ficam só no texto (narrativas) e são resolvidas na mesa.
+ * Arquearia: +2 nas jogadas de ataque com armas à distância (Livro do Jogador, Estilo de Luta).
+ */
+function optionModifiers(featureId: string, sourceRef: ReturnType<typeof source>): FeatureDefinition["effects"] {
+  if (featureId === "fighting-style.archery") return [{ kind: "modifier", modifier: {
+    id: "fighting-style.archery.attack", sourceRef, target: { kind: "attack-roll", weapon: "ranged" },
+    operator: "add", value: { kind: "number", amount: 2 }, predicate: { kind: "always" },
+  } }];
+  return [];
+}
+
 /** Opções que o jogador escolhe ao evoluir (estilos de luta, metamagia, invocações…) viram características do pack. */
 const optionFeatures: readonly FeatureDefinition[] = OPTION_GROUPS.flatMap((group) => group.options.filter((option) =>
   !xanatharInvocationFeatures.some((feature) => feature.id === optionFeatureId(group.id, option.id)),
@@ -121,7 +133,7 @@ const optionFeatures: readonly FeatureDefinition[] = OPTION_GROUPS.flatMap((grou
   sourceRefs: [optionSource(group)],
   activation: { kind: "passive" as const },
   eligibility: optionEligibility(group.ownerId, option.prerequisites),
-  effects: [{ kind: "narrative" as const, description: option.summary ?? "Regra detalhada no texto da característica." }],
+  effects: [...optionModifiers(optionFeatureId(group.id, option.id), optionSource(group)), { kind: "narrative" as const, description: option.summary ?? "Regra detalhada no texto da característica." }],
   resourceCosts: [],
   choices: [],
   automationStatus: "assisted" as const,

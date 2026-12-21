@@ -42,7 +42,10 @@ export function AppShell({
 }: AppShellProps) {
   const mainRef = useRef<HTMLElement>(null);
   const hasMountedRef = useRef(false);
-  const routeKey = `${route.path}:${route.kind}`;
+  // Na criação, o primeiro salvamento troca `/character/create` por `/character/create/:id`. Se a chave seguisse o
+  // endereço, a tela seria destruída e recriada ali: o campo perdia o foco e o teclado do celular fechava.
+  const creating = route.kind === "character" && route.params.mode === "create";
+  const routeKey = creating ? "character-create" : `${route.path}:${route.kind}`;
   /** The chat is immersive: on small screens the app bar and bottom nav fold away until the user asks for them. */
   const immersiveRoute = route.kind === "chat";
   // Índice lateral só nas telas compridas: a ficha aberta e Ações. Jornada já tem abas à vista e telas curtas.

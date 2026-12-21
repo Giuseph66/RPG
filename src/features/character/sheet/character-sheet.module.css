@@ -289,12 +289,8 @@ button.skillRow:focus-visible { outline: 2px solid var(--color-focus); outline-o
 .provenance { color: var(--color-primary); font-size: .7rem; }
 .provenance summary { cursor: pointer; min-height: 1.4rem; }
 .provenance ul { margin: .25rem 0 0; padding-left: 1.2rem; color: var(--color-text-muted); font-size: .76rem; }
-.conditionLayout { display: grid; grid-template-columns: 1.5fr 1fr; gap: var(--spacing-xl); }
-@media (max-width: 560px) {
-  /* Two narrow mobile columns force "Salvamentos contra morte" onto three lines;
-   * stack the condition list above the death-save tally instead. */
-  .conditionLayout { grid-template-columns: 1fr; gap: var(--spacing-lg); }
-}
+/* Empilha sozinho quando o painel é estreito (celular ou coluna lateral). */
+.conditionLayout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--spacing-lg); align-items: start; }
 .conditionLayout h3, .deathSaves h3 { margin: 0 0 var(--spacing-sm); font-family: var(--typography-heading-font-family); font-size: 1rem; }
 .condition { border-bottom: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent); }
 .condition summary { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-sm); min-height: var(--size-touch-target); cursor: pointer; list-style: none; }
@@ -402,14 +398,6 @@ button.moreLink:disabled { color: var(--color-text-muted); background: linear-gr
 .school_transmutation { color: #FFE2A8; background: radial-gradient(circle at 50% 40%, rgba(140, 100, 40, .95), rgba(34, 24, 8, .98)); border-color: rgba(230, 180, 90, .5); }
 
 /* Condições */
-.conditionChips { display: grid; gap: .4rem; margin: 0 0 .6rem; padding: 0; list-style: none; }
-.conditionChip { display: flex; align-items: center; gap: .5rem; padding: .35rem .4rem .35rem .5rem; background: rgba(208, 171, 114, .07); border: 1px solid rgba(208, 171, 114, .3); border-radius: 4px; }
-.conditionOrigin { flex: 1; min-width: 0; overflow: hidden; color: var(--color-text-muted); font-size: .78rem; text-overflow: ellipsis; white-space: nowrap; }
-.chipRemove { display: grid; place-items: center; width: var(--size-touch-target); height: var(--size-touch-target); color: var(--color-text-muted); background: none; border: 1px solid transparent; border-radius: 50%; cursor: pointer; }
-.chipRemove:hover { color: #FF8A8A; border-color: rgba(194, 72, 77, .6); }
-.conditionAdd { display: flex; gap: .4rem; }
-.conditionAdd select { flex: 1; min-width: 0; min-height: 2.3rem; padding: 0 .5rem; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-background); color: var(--color-text); }
-
 /* Salvamentos contra morte: caixas verdes (sucesso) e vermelhas (falha) */
 .saveMarkGroup { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 0 .5rem; padding: 0; border: 0; }
 .saveMarkGroup legend { float: left; color: var(--color-text-muted); font-size: .9rem; }
@@ -424,7 +412,7 @@ button.moreLink:disabled { color: var(--color-text-muted); background: linear-gr
 .saveMarkFailure input:checked + span { background: #C12E2E; box-shadow: 0 0 10px rgba(220, 50, 50, .55), inset 0 0 0 3px rgba(0, 0, 0, .35); }
 .saveMark input:focus-visible + span { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .saveMark input:disabled { cursor: default; }
-.deathStatus { margin: .25rem 0 0; color: var(--color-text); font-size: .9rem; }
+.deathStatus { margin: .35rem 0 0; }
 
 /* Modais */
 .editModal { max-width: 46rem; }
@@ -582,3 +570,20 @@ button.moreLink:disabled { color: var(--color-text-muted); background: linear-gr
 .panelCaret { transform: rotate(-90deg); }
 .panelCaretOpen { transform: none; }
 
+
+/* Cabeçalho da ficha em tela estreita: a coluna de texto nunca passa do cartão (antes, nome + lápis alargavam a
+   coluna e "Subir de nível" saía cortado pela borda). O lápis vai para o canto, e o nome fica com a largura toda. */
+.heroText { grid-template-columns: minmax(0, 1fr); }
+.heroNameRow, .heroNameRow h1 { min-width: 0; }
+.heroNameRow h1 { overflow-wrap: break-word; }
+@media (max-width: 560px) {
+  .heroText { padding-top: 2.6rem; }
+  .heroNameRow .heroEdit { position: absolute; top: .15rem; right: .15rem; }
+  .heroNameRow h1 { font-size: clamp(1.45rem, 7.4vw, 1.85rem); }
+}
+.exportAction :global(button) > span { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
+
+/* Sem tendência ainda: atalho discreto para o editor, no lugar da linha. */
+.heroAlignmentEmpty { justify-self: start; min-height: 2rem; padding: 0; color: #BCAE99; background: none; border: 0; font: inherit; font-size: .9rem; text-decoration: underline dotted; text-underline-offset: .25em; cursor: pointer; text-shadow: 0 1px 4px rgba(0, 0, 0, .8); }
+.heroAlignmentEmpty:hover { color: #F6DFAE; }
+.heroAlignmentEmpty:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }

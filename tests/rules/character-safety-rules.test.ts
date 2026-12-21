@@ -137,6 +137,24 @@ describe.skipIf(!enabled)("regras Firestore: a ficha do jogador nunca se perde",
     await expect(getDoc(doc(player.db, personal)).then((snapshot) => snapshot.data()?.name)).resolves.toBe("Heroína");
   });
 
+  it("o mestre muda a tendência da ficha do jogador na mesa, só para um valor conhecido e sem mexer no resto", async () => {
+    const master = await newUser("align-master");
+    const player = await newUser("align-player");
+    const campaignId = await createCampaign(master, player);
+    const characterId = "00000000-0000-4000-8000-00000000f101";
+    const onTable = doc(master.db, `campaigns/${campaignId}/characters/${characterId}`);
+    await setDoc(doc(player.db, `campaigns/${campaignId}/characters/${characterId}`), { ...sheet(player.uid, characterId, campaignId), hp: { current: 10, temp: 0 }, alignment: "chaotic-good" });
+    const next = (revision: number) => ({ revision, updatedAt: serverTimestamp(), operationId: `align-${revision}` });
+
+    // Influência de um plano: o mestre troca a tendência.
+    await expect(updateDoc(onTable, { alignment: "chaotic-neutral", ...next(2) })).resolves.toBeUndefined();
+    await expect(getDoc(onTable).then((snapshot) => snapshot.data()?.alignment)).resolves.toBe("chaotic-neutral");
+    // Valor desconhecido é recusado.
+    await expectDenied(updateDoc(onTable, { alignment: "muito-bom", ...next(3) }));
+    // O mestre continua sem poder mudar o resto da ficha (ex.: nome).
+    await expectDenied(updateDoc(onTable, { alignment: "lawful-good", name: "Outro", ...next(3) }));
+  });
+
   it("o dono apaga a própria ficha da mesa mesmo sem cópia pessoal", async () => {
     const master = await newUser("master-own");
     const player = await newUser("player-own");

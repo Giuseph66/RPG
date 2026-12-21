@@ -189,3 +189,31 @@ CAMPANHA — excluir exige marcar a confirmação ("já guardei o backup, ou ace
 ELENCO (revisão, 20/12/2026) — **todo marcador de jogador é visível ao mestre**: o jogador não tem mais "Só eu" (`scope` dele é sempre `master`); marcadores `self` antigos de jogador viram `master` ao abrir o Elenco. Marcador do mestre: "Só eu" (`self`) ou liberado para jogadores com `visibleTo` (`["*"]` = todos, ou contas escolhidas). O jogador lê os da mesa por `visibleTo array-contains` (uid e "*"), como os mapas; quem perde o acesso sai da consulta, então não há mais apagar-e-recriar ao mudar quem vê. Regras: listagem em `allow list` separados por consulta (um erro de avaliação numa ramificação não derruba as outras). Marcador sem criatura visível não aparece no filtro; "Limpar filtros" fica na barra, ao lado de Favoritos e Marcadores.
 
 ELENCO (revisão 2, 20/12/2026) — **marcador do mestre é revelado por criatura**, como qualquer campo: "Marcadores" virou um `CreatureField` com o mesmo olho de Nome, Categoria etc. (Todos ou um jogador). A criatura guarda uma cópia (`markers`: id, nome, cor) dos marcadores do mestre que a contêm; o jogador recebe essa cópia no avistamento só com o olho aberto, e o filtro "Do mestre" dele é montado a partir desses avistamentos. O editor de marcador ficou só com nome e cor (saiu "Só eu / Todos / Escolher"); marcador novo aparece no filtro de quem criou na hora, mesmo vazio. O suporte a `table`/`visibleTo` continua nas regras, mas a interface não cria mais esse tipo.
+
+# Regras: Astuto, armas à distância e Arquearia — 21/12/2026
+
+REGRAS — Astuto (Hábil, Tasha) é especialização: dobra a proficiência de uma perícia que o personagem já tem. O resumo da criação reconhece especialização pelo tipo da escolha (`kind: "expertise"`), não pelo nome do id; escolher no Astuto a Percepção do Elfo não é conflito. Escolher a mesma perícia na lista da classe continua sendo conflito.
+
+REGRAS — armas à distância usam Destreza por padrão (antes caíam em Força). O alvo `attack-roll` aceita `weapon: "melee" | "ranged"` (sem o campo, vale para todo ataque). Arquearia aplica +2 só em arma à distância (munição, dardo, rede; adaga/azagaia arremessadas seguem corpo a corpo). Estilos de Luta escolhidos entram como características ativas no cálculo. Checksums `feature` e `equipment` do manifesto atualizados. Defesa, Duelismo e demais estilos continuam só no texto.
+
+FICHA — tendência entra na criação (etapa "Conte a história", opcional) e o mestre pode alterá-la na janela de estado do personagem da mesa (ex.: influência de um plano). Mesmo caminho do PV/condições: grava na cópia da mesa, o jogador recebe pela sincronização. Regras do Firestore: `alignment` entrou na lista de campos que o mestre altera, só com valor conhecido.
+
+# Criação de personagem no celular: guia e status por etapa — 21/12/2026
+
+CRIAÇÃO (só abaixo de 768px; desktop sem mudança) — barra fixa com a etapa atual, faixa de etapas com ícone de situação (conflito, falta escolher, ok) e **guia próprio na borda direita** (não é o índice "Nesta tela": lista etapas, pendências e "O que você já definiu", que no celular saiu do fim da página). Conflito aparece sempre; "falta escolher" só em etapa já visitada. O conflito é mostrado na etapa da escolha que o causou. Opções de perícia/idioma/ferramenta dizem "já vem de …" (calculado sem contar a própria escolha). Rodapé fixo com o meio livre para o botão de dados; "Voltar" fica na barra do topo.
+
+CRIAÇÃO — a tela **não remonta** quando o primeiro salvamento troca a rota para `/character/create/:id` (chave fixa no `AppShell`; antes o campo perdia o foco, o teclado fechava na primeira letra e, sem nome, voltava para "Identidade"). Ir de um rascunho para `/character/create` começa um rascunho novo na própria rota.
+
+CRIAÇÃO (celular) — o guia tem três partes: Etapas, **Perícias** (as 18 com o valor atual: modificador do atributo + proficiência de 1º nível, em dobro na especialização; proficientes primeiro, com a origem; repetidas marcadas) e Resumo. Cada opção de perícia mostra o valor ao lado. Sem atributos definidos, a aba avisa que conta 10 em todos.
+
+FICHA (celular) — a coluna de texto do cabeçalho não passa do cartão (`minmax(0, 1fr)`); o lápis de editar vai para o canto superior. Antes, nome + lápis alargavam a coluna e "Subir de nível" saía cortado.
+
+REGRAS — proficiências da raça (`race.proficiencies`: Elfo → Percepção, Meio-orc → Intimidação, Anão → machados/martelos) entram na ficha calculada; antes só o resumo da criação as via. Perícias dadas por efeitos (`grant-proficiency`) são contadas antes de validar especialização, para o Astuto poder dobrar a Percepção do Elfo. Teste: `src/domain/rules/core/race-proficiencies.test.ts`.
+
+# Ficha: exportar (PDF ou JSON) e importar na criação — 21/12/2026
+
+FICHA — "Exportar ficha" abre um modal: formato PDF ou JSON. No PDF, a prévia mostra a ficha em partes (identidade, atributos e perícias, combate, magias, equipamento e moedas, proficiências e idiomas, características, personalidade e história, retrato); tocar numa parte tira ou põe no PDF, e a escolha fica guardada no aparelho. O nome vai sempre; campo do formulário que não pertence a nenhuma parte também vai. JSON = envelope de backup `kind: "character"` (ficha inteira, com o retrato), arquivo `rpg-ficha-<nome>.json`.
+
+CRIAÇÃO — "Importar ficha" no cabeçalho (ao lado de Cancelar) lê esse JSON, mostra quem é e **preenche a criação** (mesmo rascunho) para conferir etapa por etapa; só vira personagem ao confirmar na Revisão. Entra o 1º nível: identidade, raça, primeira classe (subclasse só se escolhida no 1º nível), antecedente, atributos, escolhas com `grantedAtLevel <= 1`, complementos e história. Níveis acima, inventário, PV, recursos e retrato não entram (o modal avisa). Arquivo de campanha é recusado com o caminho certo (Jornada → Nova campanha → Importar backup).
+
+CRIAÇÃO — sem botão "Salvar rascunho": o rascunho já salvava a cada mudança; o rodapé só mostra o estado. Saiu o cartão "Aventureiro sem nome / Origem pendente". Cantos arredondados e Continuar em pílula com seta.

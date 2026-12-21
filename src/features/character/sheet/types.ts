@@ -122,6 +122,8 @@ export interface ExpandedBeastPage {
 
 export interface CharacterSheetProps {
   readonly pdfExportTarget?: HTMLElement | null;
+  /** Baixa a ficha completa em JSON (para importar ao criar). Devolve a mensagem de erro, ou nada se deu certo. */
+  readonly exportJson?: () => Promise<string | undefined>;
   readonly pdfProficiencies?: readonly string[];
   readonly pdfCastingLabel?: (entityId: string) => string | undefined;
   /** The selected aggregate. Omitting it renders the explicit empty state. */

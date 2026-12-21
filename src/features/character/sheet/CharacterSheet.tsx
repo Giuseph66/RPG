@@ -1,9 +1,12 @@
 import { useEffect, useId, useState } from "react";
+import type { CharacterPdfData } from "./export-character-pdf";
+import type { ExportGroup } from "./export-groups";
+import { ExportSheetModal } from "./ExportSheetModal";
 import type { ElementType, ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { Badge, Button, InlineStatus, VisuallyHidden } from "@components/ui";
-import { CaretRight, PencilSimple, X } from "@phosphor-icons/react";
+import { CaretRight, DownloadSimple, PencilSimple } from "@phosphor-icons/react";
 import {
   GiAngryEyes,
   GiBackpack,
@@ -77,6 +80,7 @@ import type { CharacterRollIntent, CharacterSheetPatch, CharacterSheetProps, Cha
 import { WildShapePanel } from "./WildShapePanel";
 import styles from "./character-sheet.module.css";
 import { Panel } from "./SheetPanel";
+import { ConditionList } from "./ConditionList";
 
 const ABILITIES: readonly Ability[] = ["str", "dex", "con", "int", "wis", "cha"];
 const CLASS_ALIASES: Readonly<Record<string, string>> = {
@@ -226,7 +230,7 @@ const WIZARD_OPERATION_DONE: Readonly<Record<WizardBookOperationKind, string>> =
   unprepare: "Preparação removida; a magia segue no grimório.",
 };
 
-export function CharacterSheet({ character: storedCharacter, effectiveCharacter, wildShape, derived, service, status = "clean", error, initialView = "quick", onViewChange, onRoll, onDraftChange, pdfExportTarget, pdfProficiencies, pdfCastingLabel, resolveName, equipmentInfo, spellOptions, spellInfo, onLevelUp, conditionOptions, traitRows, portrait }: CharacterSheetProps) {
+export function CharacterSheet({ exportJson, character: storedCharacter, effectiveCharacter, wildShape, derived, service, status = "clean", error, initialView = "quick", onViewChange, onRoll, onDraftChange, pdfExportTarget, pdfProficiencies, pdfCastingLabel, resolveName, equipmentInfo, spellOptions, spellInfo, onLevelUp, conditionOptions, traitRows, portrait }: CharacterSheetProps) {
   const character = effectiveCharacter ?? storedCharacter;
   const rule = useRuleHint();
   const [view, setView] = useState<CharacterSheetView>(initialView);
@@ -240,7 +244,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
   const [hpAmount, setHpAmount] = useState("");
   const [conditionToAdd, setConditionToAdd] = useState("");
   const [exportingPdf, setExportingPdf] = useState(false);
-  const [exportError, setExportError] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [portraitUrl, setPortraitUrl] = useState<string>();
   const draftPortraitId = "portraitAssetId" in draft ? draft.portraitAssetId : character?.portraitAssetId;
   const portraitCampaignId = character?.campaignId ? String(character.campaignId) : undefined;
@@ -337,6 +341,11 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
   const deathSaves = valueOr(draft, "deathSaves", character.deathSaves);
   const conditions = valueOr(draft, "conditions", character.conditions);
   const unconscious = conditions.some((condition) => String(condition.definitionRef.entityId) === "unconscious");
+  /** Texto e tom do estado de morte: a cor sempre vem junto do texto. */
+  const deathStatus = deathSaves.failures >= 3 ? { text: "Morto.", tone: "neutral" as const }
+    : deathSaves.stable || deathSaves.successes >= 3 ? (unconscious ? { text: "Estável e inconsciente.", tone: "magic" as const } : { text: "Estável.", tone: "magic" as const })
+    : hp.current === 0 ? { text: "Morrendo — role um salvamento a cada turno.", tone: "danger" as const }
+    : unconscious ? { text: "Inconsciente.", tone: "warning" as const } : { text: "Consciente.", tone: "xp" as const };
   const castingSources = valueOr(draft, "castingSources", character.castingSources);
   const preparedSelections = valueOr(draft, "preparedSelections", character.preparedSelections);
   const sheetDisplay = valueOr(draft, "sheetDisplay", character.sheetDisplay ?? {});
@@ -363,6 +372,9 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
     ...(sheetDisplay.hideRace ? [] : [{ label: name("race", character.raceRef), query: { category: "race" as const, title: name("race", character.raceRef) } }]),
     ...(sheetDisplay.hideClass || character.classes.length === 0 ? [] : character.classes.map((entry) => ({ label: name("class", entry.classId), query: { category: "class" as const, title: name("class", entry.classId) } }))),
   ];
+
+  const alignment = valueOr(draft, "alignment", character.alignment);
+  const alignmentLabel = alignment ? ALIGNMENT_LABELS[alignment] ?? alignment : undefined;
 
   const intentFor = (kind: CharacterRollIntent["kind"], id: Ability | Skill, modifier: number): CharacterRollIntent => {
     if (kind === "ability") return { kind, characterId: character.id, ability: id as Ability, modifier };
@@ -651,11 +663,8 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
     setConditionToAdd("");
   };
 
-  const exportPdf = async () => {
-    setExportingPdf(true);
-    setExportError(false);
-    try {
-      const { downloadCharacterPdf } = await import("./export-character-pdf");
+  /** Os dados do PDF (mesmos da prévia do modal de exportação). */
+  const buildPdfData = (): CharacterPdfData => {
       const original = storedCharacter ?? character;
       const fields: Record<string, string | number | boolean | undefined> = {
         "Classe e Nível": sheetDisplay.hideClass ? undefined : original.classes.map((entry) => `${name("class", entry.classId)} ${entry.level}`).join(" / "),
@@ -777,7 +786,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
         ...conditions.map((condition) => `Condição: ${name("condition", condition.definitionRef)}`),
       ].filter(Boolean).join("\n");
 
-      await downloadCharacterPdf({
+      return {
         name: displayName,
         fields,
         spells: [...spells.values()],
@@ -789,9 +798,16 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
             [label, ability, dc === undefined ? "" : `CD ${dc}`, bonus ? `Ataque ${bonus}` : ""].filter(Boolean).join(" · "),
           ),
         }] : [],
-      });
+      };
+  };
+  const exportPdf = async (groups: ReadonlySet<ExportGroup>): Promise<boolean> => {
+    setExportingPdf(true);
+    try {
+      const [{ downloadCharacterPdf }, { filterPdfData }] = await Promise.all([import("./export-character-pdf"), import("./export-groups")]);
+      await downloadCharacterPdf(filterPdfData(buildPdfData(), groups));
+      return true;
     } catch {
-      setExportError(true);
+      return false;
     } finally {
       setExportingPdf(false);
     }
@@ -817,6 +833,8 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
             </div>
             {identityParts.length > 0 ? <p className={styles.heroLine}>{identityParts.map((part, index) => <span key={part.label}>{index > 0 ? <span aria-hidden="true"> • </span> : null}<span {...rule(part.query)} className={styles.ruleText}>{part.label}</span></span>)}</p> : null}
             <p className={styles.heroLine}>Nível {totalLevel}</p>
+            {alignmentLabel ? <p className={styles.heroLine}>{alignmentLabel}</p>
+              : canEdit ? <button type="button" className={styles.heroAlignmentEmpty} onClick={() => setSheetView("expanded")}>Definir tendência</button> : null}
             {onLevelUp && canEdit ? <button type="button" className={styles.levelUp} onClick={onLevelUp}>Subir de nível</button> : null}
             <div className={styles.heroDivider} aria-hidden="true"><span className={styles.heroDividerRule} /><span className={styles.heroDividerMark}><GiSparkles /></span><span className={styles.heroDividerRule} /></div>
           </div>
@@ -984,32 +1002,21 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
 
       <Panel heading="Condições e morte" headingLevel={2} anchorId="condicoes">
         <div className={styles.conditionLayout}>
-          <div>
-            <h3>Condições ativas</h3>
-            {conditions.length === 0 ? <p className={styles.muted}>Nenhuma condição ativa.</p> : (
-              <ul className={styles.conditionChips}>{conditions.map((condition) => (
-                <li key={condition.id} className={styles.conditionChip}>
-                  <span {...rule({ category: "condition", title: name("condition", condition.definitionRef) })}><Badge tone="warning">{name("condition", condition.definitionRef)}</Badge></span>
-                  <span className={styles.conditionOrigin}>{formatConditionOrigin(condition.origin, name)}</span>
-                  {canEdit ? <button type="button" className={styles.chipRemove} aria-label={`Remover ${name("condition", condition.definitionRef)}`} onClick={() => updatePatch({ conditions: conditions.filter((entry) => entry.id !== condition.id) })}><X aria-hidden="true" /></button> : null}
-                </li>
-              ))}</ul>
-            )}
-            {canEdit && conditionOptions && conditionOptions.length > 0 ? (
-              <div className={styles.conditionAdd}>
-                <select aria-label="Condição para adicionar" value={conditionToAdd} onChange={(event) => setConditionToAdd(event.target.value)}>
-                  <option value="">Adicionar condição…</option>
-                  {conditionOptions.filter((option) => !conditions.some((entry) => entry.definitionRef.entityId === option.ref.entityId)).map((option) => <option key={String(option.ref.entityId)} value={String(option.ref.entityId)}>{option.name}</option>)}
-                </select>
-                <Button size="sm" variant="secondary" disabled={!conditionToAdd} onClick={addCondition}>Adicionar</Button>
-              </div>
-            ) : null}
-          </div>
+          <ConditionList
+            conditions={conditions}
+            {...(conditionOptions ? { options: conditionOptions } : {})}
+            canEdit={canEdit}
+            nameOf={(ref) => name("condition", ref)}
+            originOf={(condition) => formatConditionOrigin(condition.origin, name)}
+            hintFor={(title) => rule({ category: "condition", title })}
+            onChange={(next) => updatePatch({ conditions: next })}
+            createCondition={(ref) => ({ id: newConditionId(), definitionRef: ref, origin: TABLE_ORIGIN })}
+          />
           <div className={styles.deathSaves}>
             <h3 {...rule({ category: "combat", title: "Teste contra a morte" })}>Salvamentos contra morte</h3>
             <SaveMarks label="Sucessos" tone="success" count={deathSaves.successes} onChange={canEdit ? (next) => updatePatch({ deathSaves: { ...deathSaves, successes: next, stable: next >= 3 ? true : deathSaves.stable && next >= 3 } }) : undefined} />
             <SaveMarks label="Falhas" tone="failure" count={deathSaves.failures} onChange={canEdit ? (next) => updatePatch({ deathSaves: { ...deathSaves, failures: next, stable: false } }) : undefined} />
-            <p className={styles.deathStatus}>{deathSaves.failures >= 3 ? "Morto." : deathSaves.stable || deathSaves.successes >= 3 ? unconscious ? "Estável e inconsciente." : "Estável." : hp.current === 0 ? "Morrendo — role um salvamento a cada turno." : unconscious ? "Inconsciente." : "Consciente."}</p>
+            <p className={styles.deathStatus}><Badge tone={deathStatus.tone}>{deathStatus.text}</Badge></p>
             {canEdit && (deathSaves.successes > 0 || deathSaves.failures > 0) ? <button type="button" className={styles.moreLink} onClick={() => updatePatch({ deathSaves: { successes: 0, failures: 0, stable: false } })}>Zerar marcas</button> : null}
           </div>
         </div>
@@ -1029,10 +1036,10 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
 
       {pdfExportTarget ? createPortal(
         <div className={styles.exportAction}>
-          <Button type="button" variant="secondary" disabled={exportingPdf} onClick={() => void exportPdf()}>
-            {exportingPdf ? "Gerando PDF…" : "Exportar ficha como PDF"}
+          <Button type="button" variant="secondary" disabled={exportingPdf} onClick={() => setExportOpen(true)}>
+            <DownloadSimple size={16} aria-hidden="true" /> {exportingPdf ? "Gerando PDF…" : "Exportar ficha"}
           </Button>
-          {exportError ? <InlineStatus tone="error">Não foi possível exportar a ficha. Tente novamente.</InlineStatus> : null}
+          <ExportSheetModal open={exportOpen} onClose={() => setExportOpen(false)} buildData={buildPdfData} onExportPdf={exportPdf} {...(exportJson ? { onExportJson: exportJson } : {})} />
         </div>,
         pdfExportTarget,
       ) : null}

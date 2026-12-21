@@ -381,6 +381,14 @@ function deriveAttacks(
   const martialArtsFeature = worn.armor || worn.shield ? undefined : rules.features.find((feature) => feature.effects.some((effect) => effect.kind === "martial-arts"));
   const martialArts = martialArtsFeature?.effects.find((effect): effect is Extract<typeof effect, { kind: "martial-arts" }> => effect.kind === "martial-arts");
   const bestOf = (first: Ability, second: Ability): Ability => modifierByAbility(scores, first).value >= modifierByAbility(scores, second).value ? first : second;
+  /**
+   * Arma à distância (Livro do Jogador, tabela de armas): as de munição (arcos, bestas, funda, zarabatana) e as
+   * de arremesso que não são de combate corpo a corpo (dardo, rede). Adaga, azagaia, lança etc. arremessadas
+   * continuam sendo armas corpo a corpo, então Arquearia não vale para elas.
+   */
+  const RANGED_WITHOUT_AMMUNITION = new Set(["dart", "net"]);
+  const isRangedWeapon = (definition: EquipmentDefinition): boolean =>
+    Boolean(definition.weapon?.properties.includes("ammunition")) || RANGED_WITHOUT_AMMUNITION.has(String(definition.id));
   const isMonkWeapon = (definition: EquipmentDefinition): boolean => {
     if (!martialArts || !definition.weapon) return false;
     if (martialArts.extraMonkWeaponIds.includes(String(definition.id))) return true;
@@ -412,7 +420,7 @@ function deriveAttacks(
     });
     const attack = numeric(
       abilityValue.value + (categoryProficient ? rules.proficiencyBonus : 0),
-      matchingModifiers(rules.modifiers, { kind: "attack-roll" }),
+      matchingModifiers(rules.modifiers, { kind: "attack-roll", weapon: isRangedWeapon(definition) ? "ranged" : "melee" }),
       [...abilityValue.contributions, contribution(rules.proficiencySource, categoryProficient ? rules.proficiencyBonus : 0, categoryProficient ? "proficiência com a arma" : "sem proficiência com a arma")],
     );
     if (!attack.ok) return attack;
@@ -434,7 +442,7 @@ function deriveAttacks(
     const ability = modifierByAbility(scores, bestOf("str", "dex"));
     const attack = numeric(
       ability.value + rules.proficiencyBonus,
-      matchingModifiers(rules.modifiers, { kind: "attack-roll" }),
+      matchingModifiers(rules.modifiers, { kind: "attack-roll", weapon: "melee" }),
       [...ability.contributions, contribution(rules.proficiencySource, rules.proficiencyBonus, "proficiência com ataque desarmado")],
     );
     if (!attack.ok) return attack;

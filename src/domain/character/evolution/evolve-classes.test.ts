@@ -145,6 +145,28 @@ describe("evolução: escolhas específicas de cada classe", () => {
     ]);
   });
 
+  it("Patrulheiro com Arquearia: +2 só no ataque com arma à distância (arco: Des +3, prof +2, estilo +2 = +7)", () => {
+    const ranger = create("ranger", [], { str: 10, dex: 16, con: 14, int: 10, wis: 14, cha: 8 });
+    const level2 = mustEvolve(ranger, "ranger", 2, { choices: [pick("ranger.fighting-style.2", ["fighting-style.archery"], 2)] });
+    const item = (id: string, entityId: string) => ({ id: asUuid(id), equipmentRef: ref(entityId), quantity: 1, equippedState: "equipped" as const, notes: "" });
+    const armed: Character = { ...level2, inventory: [
+      item("00000000-0000-4000-8000-00000000a001", "longbow"),
+      item("00000000-0000-4000-8000-00000000a002", "shortsword"),
+      item("00000000-0000-4000-8000-00000000a003", "dagger"),
+    ] };
+    const derived = deriveCharacter(armed, pack, { gameTime: { day: 0, hour: 0, minute: 0 }, availableActions: [], tablePolicies: [] });
+    if (!derived.ok) throw new Error(derived.error.message);
+    const bonus = (entityId: string) => derived.value.attacks.find((attack) => String(attack.sourceRef.entityId) === entityId)?.attackModifier.value;
+    expect(bonus("longbow")).toBe(7);
+    // Espada curta (acuidade) e adaga (arremesso, mas arma corpo a corpo) não recebem a Arquearia.
+    expect(bonus("shortsword")).toBe(5);
+    expect(bonus("dagger")).toBe(5);
+    // Sem o estilo, o arco fica em +5.
+    const plain = deriveCharacter({ ...armed, choices: armed.choices.filter((choice) => choice.choiceId !== "ranger.fighting-style.2") }, pack, { gameTime: { day: 0, hour: 0, minute: 0 }, availableActions: [], tablePolicies: [] });
+    if (!plain.ok) throw new Error(plain.error.message);
+    expect(plain.value.attacks.find((attack) => String(attack.sourceRef.entityId) === "longbow")?.attackModifier.value).toBe(5);
+  });
+
   it("Monge dos Quatro Elementos: disciplina avançada exige o nível da classe", () => {
     const monk = create("monk", [], { str: 10, dex: 16, con: 14, int: 10, wis: 14, cha: 8 });
     const level3 = advance(monk, "monk", 3, { 3: { subclassId: "way-of-the-four-elements", choices: [pick("way-of-the-four-elements.disciplines.3", ["elemental-discipline.water-whip"], 3)] } });
