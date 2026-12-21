@@ -534,7 +534,7 @@ export function CreatureBoard(props: CreatureBoardProps) {
       <div className={styles.filterBox}>
         {favorites ? <button type="button" className={styles.favoriteFilter} aria-pressed={onlyFavorites} onClick={() => setOnlyFavorites((current) => !current)}><Star size={16} weight={onlyFavorites ? "fill" : "regular"} aria-hidden="true" /> Favoritos{favoriteCount > 0 ? <small>{favoriteCount}</small> : null}</button> : null}
         {cast ? <MarkerFilterButton count={markerFilter.selected.size} buttonRef={markerButtonRef} onOpen={() => markerFilter.setOpen(true)} /> : null}
-        <ClearFiltersButton onClear={() => { markerFilter.clear(); setOnlyFavorites(false); }} />
+        <ClearFiltersButton onClear={() => { setFilter([]); setQuery(""); markerFilter.clear(); setOnlyFavorites(false); }} />
       </div>
       {onCreate ? <Button size="sm" className={styles.createButton} onClick={beginCreate}><Plus size={16} aria-hidden="true" /> Nova criatura</Button> : null}
     </>} />
