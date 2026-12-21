@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AppModal, Button, InlineStatus, Input } from "@components/ui";
-import { asAccountId } from "@domain/contracts/ids";
+import { asAccountId, type Uuid } from "@domain/contracts/ids";
 import type { CampaignSession } from "@domain/session";
 import { Plus } from "@phosphor-icons/react";
 
@@ -60,6 +60,12 @@ export function SessionPanel({ session, authSession, campaignId, characters = []
     setSessions((known) => known?.map((item) => item.id === saved.id && item.revision <= saved.revision ? saved : item));
   }, []);
 
+  const onDeleted = useCallback((id: Uuid) => {
+    setSessions((known) => known?.filter((item) => item.id !== id));
+    // A aberta foi apagada: volta a abrir sozinha a em andamento (ou a mais recente).
+    setOpenId((current) => current === String(id) ? undefined : current);
+  }, []);
+
   function beginCreate() {
     setNumber(String(Math.max(0, ...(sessions ?? []).map((item) => item.number)) + 1));
     setTitle(""); setCreateError(undefined); setCreateOpen(true);
@@ -101,7 +107,7 @@ export function SessionPanel({ session, authSession, campaignId, characters = []
     {sessions === undefined ? null : sorted.length === 0
       ? <div className={styles.emptyState}><strong>Nenhuma sessão ainda</strong><p>{canManage ? "Crie a primeira para anotar o que planeja e marcar quem vai jogar." : "Quando o mestre criar uma sessão, ela aparece aqui."}</p></div>
       : <ul className={styles.sessionList}>{sorted.map((item) => <SessionCard key={String(item.id)} item={item} open={opened === String(item.id)} onToggle={() => setOpenId(opened === String(item.id) ? null : String(item.id))}
-        service={session} accountId={accountId} characters={characters} npcs={npcs} npcLabels={npcLabels} canManage={canManage} queue={queue} onSaved={onSaved} />)}</ul>}
+        service={session} accountId={accountId} characters={characters} npcs={npcs} npcLabels={npcLabels} canManage={canManage} queue={queue} onSaved={onSaved} onDeleted={onDeleted} />)}</ul>}
 
     <AppModal open={canManage && createOpen} title="Nova sessão" onClose={() => setCreateOpen(false)}>
       <form className={styles.createForm} onSubmit={(event) => { event.preventDefault(); void create(); }}>

@@ -48,6 +48,8 @@ import type { FeatureRegistry } from "./feature-registry";
 import { matchRoute, type RouteMatch } from "./routes";
 import { createRuleLookup } from "./rule-lookup";
 import { useCastFavorites } from "./cast-favorites";
+import type { CreatureMarker } from "@domain/campaign/creatures/markers";
+import type { CastMarkers } from "@features/journey/creatures";
 import { ActivityFocusContext, useActivityFocus, useActivityNotices, type ActivityNoticeView } from "./activity-notices";
 import { RevealNoticesContext, useAlertPrefs, useNotificationPermission, useRevealNotices, useRevealNoticesContext, useSystemNotice } from "./reveal-notices";
 import { ACTIVITY_ROUTES, activityItem, activitySummary, canVibrate, deliverAlert, NoticesScreen, noticeSummary, playSound, RevealBell, revealItem, RevealToasts, vibrate, type NoticeItem, type RevealNoticeView } from "@features/journey/notices";
@@ -826,6 +828,13 @@ function JourneyStatus({ campaign, error }: { readonly campaign: AppRouterProps[
   return null;
 }
 
+/** Campanha leva o nome dela no arquivo (fácil de achar na pasta); o resto mantém o nome técnico. */
+function backupFileName(envelope: Parameters<typeof serializeBackup>[0]): string {
+  const name = envelope.kind === "campaign" ? envelope.records.campaigns.find((record) => record.id === envelope.rootId)?.name : undefined;
+  const slug = name?.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+  return slug ? `rpg-campanha-${slug}.json` : `rpg-backup-${envelope.kind}-${envelope.rootId}.json`;
+}
+
 function downloadBackup(envelope: Parameters<typeof serializeBackup>[0]): void {
   const serialized = serializeBackup(envelope);
   if (!serialized.ok || typeof window === "undefined") return;
@@ -833,7 +842,7 @@ function downloadBackup(envelope: Parameters<typeof serializeBackup>[0]): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = `rpg-backup-${envelope.kind}-${envelope.rootId}.json`;
+  anchor.download = backupFileName(envelope);
   anchor.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
@@ -1153,6 +1162,24 @@ function JourneyRoute({ registry, campaign, campaignRole, isAccountMaster, match
   const reveals = useRevealNoticesContext();
   const activityFocus = useActivityFocus();
   const castFavorites = useCastFavorites(viewerId ? String(viewerId) : undefined, campaignId ? String(campaignId) : undefined);
+  // Marcadores do Elenco: relidos a cada chegada da nuvem (syncHydration) e depois das próprias mudanças (version).
+  const markersService = registry.journey.markers;
+  // Declarado antes do efeito abaixo: ele usa `version` nas dependências (usar antes de declarar quebra a tela).
+  const [version, setVersion] = useState(0);
+  const [markerList, setMarkerList] = useState<{ readonly items: readonly CreatureMarker[]; readonly loaded: boolean }>({ items: [], loaded: false });
+  useEffect(() => {
+    if (!campaignId || !markersService) { setMarkerList({ items: [], loaded: true }); return undefined; }
+    let active = true;
+    void markersService.list(campaignId).then((result) => {
+      if (!active) return;
+      setMarkerList({ items: result.ok ? result.value : [], loaded: true });
+      // Marcador de jogador criado como "só eu" (opção que saiu): vira "mestre vê", para o mestre enxergar.
+      const leftovers = result.ok && !master && viewerId ? result.value.filter((item) => item.accountId === viewerId && item.scope === "self") : [];
+      if (leftovers.length === 0) return;
+      void Promise.all(leftovers.map((item) => markersService.update({ id: item.id, accountId: viewerId!, isMaster: false, content: { name: item.name, color: item.color, scope: "master" } }))).then(() => setVersion((value) => value + 1));
+    });
+    return () => { active = false; };
+  }, [campaignId, markersService, syncHydration, version]);
   // Aba Itens: só o mestre lê as sugestões dos jogadores; para o jogador nada é carregado.
   const itemsBoard = useCampaignItemsBoardData(registry, campaignId, viewerId, master && Boolean(registry.journey.items), syncHydration);
   const publishedCreatureCatalog = registry.creatures?.wildShape.listCatalog({});
@@ -1166,7 +1193,6 @@ function JourneyRoute({ registry, campaign, campaignRole, isAccountMaster, match
   const [campaigns, setCampaigns] = useState<readonly Campaign[]>(activeCampaign ? [activeCampaign] : []);
   const [availableCharacters, setAvailableCharacters] = useState<readonly CharacterSummary[]>([]);
   const [data, setData] = useState<JourneyData>(EMPTY_JOURNEY);
-  const [version, setVersion] = useState(0);
   const [journalAuthor, setJournalAuthor] = useState<string>();
   // Aviso do mestre sobre o diário de um jogador: abre o diário filtrado por ele.
   const focusedActivity = activityFocus.focused;
@@ -1349,10 +1375,51 @@ function JourneyRoute({ registry, campaign, campaignRole, isAccountMaster, match
     suggestionReasons: readonly string[],
   ) => mutate(creaturesService.submitProposal({ campaignId, proposedBy: viewerId, statBlock, suggestionReasons }))
     : undefined;
+  /**
+   * Marcadores do mestre ficam copiados na criatura (nome e cor) para a projeção do jogador: o olho de
+   * "Marcadores" no "Quem descobre o quê" revela essa cópia. Relê do disco para não gravar sobre revisão velha.
+   */
+  const syncCreatureMarkers = async (creatureIds: readonly string[]) => {
+    if (!master || !campaignId || !markersService || !creaturesService || !viewerId || creatureIds.length === 0) return;
+    const [markers, creatures] = await Promise.all([markersService.list(campaignId), creaturesService.listCreatures(campaignId)]);
+    if (!markers.ok || !creatures.ok) return;
+    const mine = markers.value.filter((item) => item.accountId === viewerId).sort((left, right) => left.name.localeCompare(right.name, "pt-BR"));
+    for (const id of new Set(creatureIds)) {
+      const creature = creatures.value.find((item) => item.id === id);
+      if (!creature) continue;
+      const tags = mine.filter((item) => item.creatureIds.includes(creature.id)).map(({ id: tagId, name, color }) => ({ id: tagId, name, color }));
+      if (JSON.stringify(tags) === JSON.stringify(creature.markers ?? [])) continue;
+      await creaturesService.save({ ...creature, markers: tags });
+    }
+  };
+  const castMarkers: CastMarkers | undefined = campaignId && markersService && viewerId ? {
+    markers: markerList.items,
+    loading: !markerList.loaded,
+    accountId: viewerId,
+    isMaster: master,
+    campaignId,
+    playerNames: new Map(data.players.map((player) => [String(player.accountId), player.name])),
+    onCreate: (content) => mutate(markersService.create({ campaignId, accountId: viewerId, isMaster: master, content })),
+    onUpdate: (id, content) => mutate(markersService.update({ id, accountId: viewerId, isMaster: master, content }).then(async (result) => {
+      if (result.ok) await syncCreatureMarkers(result.value.creatureIds);
+      return result;
+    })),
+    onRemove: (id) => {
+      const before = markerList.items.find((item) => item.id === id)?.creatureIds ?? [];
+      return mutate(markersService.remove({ id, accountId: viewerId }).then(async (result) => {
+        if (result.ok) await syncCreatureMarkers(before);
+        return result;
+      }));
+    },
+    onToggleCreature: (id, creatureId) => mutate(markersService.toggleCreature({ id, accountId: viewerId, creatureId }).then(async (result) => {
+      if (result.ok) await syncCreatureMarkers([creatureId]);
+      return result;
+    })),
+  } : undefined;
   const creaturesPanel = !campaignId || !creaturesService ? undefined : master
-    ? <Creatures {...sheetTools} focusId={focusedActivity?.kind === "guess" ? focusedActivity.subjectId : undefined} onFocusHandled={activityFocus.clearFocus} imageStore={creatureImageStore} campaignId={campaignId ? String(campaignId) : undefined} viewerId={viewerId ? String(viewerId) : undefined} creatures={data.creatures} guesses={data.guesses} players={data.players} loading={!data.loaded} proposals={data.proposals} proposalLoading={!data.loaded} proposalError={data.proposalError} onReviewProposal={onReviewProposal} onSuggestStatBlock={onSuggestCreatureStatBlock("master")} bookCreatures={publishedCreatureCatalog?.ok ? publishedCreatureCatalog.value : undefined} expandedCatalog={expandedCatalog} {...creatureActions} />
+    ? <Creatures {...sheetTools} markers={castMarkers} favorites={castFavorites.favorites} onToggleFavorite={castFavorites.toggle} onFavoriteNote={castFavorites.setNote} focusId={focusedActivity?.kind === "guess" ? focusedActivity.subjectId : undefined} onFocusHandled={activityFocus.clearFocus} imageStore={creatureImageStore} campaignId={campaignId ? String(campaignId) : undefined} viewerId={viewerId ? String(viewerId) : undefined} creatures={data.creatures} guesses={data.guesses} players={data.players} loading={!data.loaded} proposals={data.proposals} proposalLoading={!data.loaded} proposalError={data.proposalError} onReviewProposal={onReviewProposal} onSuggestStatBlock={onSuggestCreatureStatBlock("master")} bookCreatures={publishedCreatureCatalog?.ok ? publishedCreatureCatalog.value : undefined} expandedCatalog={expandedCatalog} {...creatureActions} />
     : !campaignId || !creaturesService ? undefined
-      : <PlayerCreatures favorites={castFavorites.favorites} onToggleFavorite={castFavorites.toggle} onFavoriteNote={castFavorites.setNote} notices={reveals.notices} focus={reveals.focused} onFocusHandled={reveals.clearFocus} onSeen={reveals.dismiss} imageStore={creatureImageStore} campaignId={campaignId ? String(campaignId) : undefined} sightings={data.sightings} guesses={data.guesses} loading={!data.loaded} proposals={data.proposals} proposalLoading={!data.loaded} proposalError={data.proposalError} onSubmitProposal={onSubmitProposal} onSuggestStatBlock={onSuggestCreatureStatBlock("player-beast")} onSaveGuess={viewerId ? (creatureId, guess) => mutate(creaturesService.saveGuess({ campaignId, creatureId, accountId: viewerId, ...guess })) : undefined} />;
+      : <PlayerCreatures markers={castMarkers} favorites={castFavorites.favorites} notes={castFavorites.notes} onToggleFavorite={castFavorites.toggle} onFavoriteNote={castFavorites.setNote} notices={reveals.notices} focus={reveals.focused} onFocusHandled={reveals.clearFocus} onSeen={reveals.dismiss} imageStore={creatureImageStore} campaignId={campaignId ? String(campaignId) : undefined} sightings={data.sightings} guesses={data.guesses} loading={!data.loaded} proposals={data.proposals} proposalLoading={!data.loaded} proposalError={data.proposalError} onSubmitProposal={onSubmitProposal} onSuggestStatBlock={onSuggestCreatureStatBlock("player-beast")} onSaveGuess={viewerId ? (creatureId, guess) => mutate(creaturesService.saveGuess({ campaignId, creatureId, accountId: viewerId, ...guess })) : undefined} />;
 
   const publication = registry.journey.mapPublication;
   const journeyService = registry.journey.service;
@@ -1389,7 +1456,38 @@ function JourneyRoute({ registry, campaign, campaignRole, isAccountMaster, match
     guesses: data.guesses.filter((guess) => guess.accountId === player.accountId).length,
   })) : undefined;
 
-  const content = <Journey {...campaignProps} role={role}
+  // Backup da campanha em JSON (baixar tudo / criar campanha nova a partir de um arquivo), reaproveitando o serviço de dados.
+  const dataManagement = registry.dataManagement;
+  const inspectedBackup = useRef<import("@domain/contracts/backup").BackupEnvelope | undefined>(undefined);
+  const campaignBackup = useMemo<import("@features/journey/campaign").CampaignBackupPort | undefined>(() => dataManagement ? {
+    exportCampaign: async (id) => {
+      const exported = await dataManagement.service.exportCampaign(asUuid(id));
+      if (!exported.ok) return { ok: false, message: exported.error.message };
+      downloadBackup(exported.value);
+      return { ok: true, value: undefined };
+    },
+    inspect: async (json) => {
+      inspectedBackup.current = undefined;
+      const parsed = parseBackupJson(json);
+      if (!parsed.ok) return { ok: false, message: parsed.error.message };
+      if (parsed.value.kind !== "campaign") return { ok: false, message: "Este arquivo é de um personagem. Escolha o arquivo de uma campanha." };
+      const preview = await dataManagement.previewImport(parsed.value);
+      if (!preview.ok) return { ok: false, message: preview.error.message };
+      const blocking = preview.value.conflicts.find((conflict) => conflict.kind === "missing-ruleset" || conflict.kind === "broken-reference");
+      if (blocking) return { ok: false, message: blocking.kind === "missing-ruleset" ? "Este arquivo usa um conjunto de regras que não está neste app." : "O arquivo está incompleto: faltam registros que a campanha usa." };
+      inspectedBackup.current = parsed.value;
+      return { ok: true, value: { name: preview.value.rootName, counts: preview.value.counts, warnings: preview.value.warnings } };
+    },
+    importInspected: async () => {
+      const envelope = inspectedBackup.current;
+      if (!envelope) return { ok: false, message: "Escolha o arquivo da campanha primeiro." };
+      const imported = await dataManagement.service.import(envelope, "copy");
+      if (!imported.ok) return { ok: false, message: imported.error.message };
+      inspectedBackup.current = undefined;
+      return { ok: true, value: { campaignId: String(imported.value.rootId) } };
+    },
+  } : undefined, [dataManagement]);
+  const content = <Journey {...campaignProps} role={role} backup={master ? campaignBackup : undefined}
     activityStats={{ maps: data.maps, journalEntries: data.journal.filter((entry) => master ? (entry.authorId ?? viewerId) === viewerId : true).length, ...(data.sessions === undefined ? {} : { sessions: data.sessions }), creatures: master ? data.creatures.length : data.sightings.length }}
     metrics={campaignId ? metrics : undefined}
     playerJourneys={playerJourneys}

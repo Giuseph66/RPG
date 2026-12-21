@@ -1,6 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppModal, Button, InlineStatus } from "@components/ui";
-import { ChatCircleDots, Check, Equals, Eye, Scales, Sparkle, Star, X } from "@phosphor-icons/react";
+import { ChatCircleDots, Check, Equals, Eye, LockSimple, NotePencil, Scales, Sparkle, Star, X } from "@phosphor-icons/react";
 import {
   CREATURE_FIELD_LABELS,
   CREATURE_FIELDS,
@@ -24,7 +24,11 @@ import { formatRevealedAt } from "../notices/format";
 
 import { digitsOnly } from "@components/ui/numberKeys";
 import { CreatureImageThumb, CreatureKindIcon, CreatureToolbar, countByKind, kindLabel, matchesQuery } from "./shared";
-import type { CreatureFilter, GuessDraft, PlayerCreatureBoardProps } from "./types";
+import { firstMarkerName, sortCreatures, type CreatureSort } from "./sorting";
+import { useLiquidGlass } from "@components/ui";
+import { ActiveFilters, CardMarkers, ClearFiltersButton, markersFromSightings, MarkerAssign, MarkerFilterButton, MarkerFilterSheet, useMarkerFilter, visibleMarkerList } from "./markers";
+import { markersOf, matchesMarkers } from "@domain/campaign/creatures/markers";
+import type { GuessDraft, PlayerCreatureBoardProps } from "./types";
 import styles from "./creatures.module.css";
 import { StatBlock } from "@components/creatures/StatBlock";
 import { CreatureProposalBoard } from "./CreatureProposalBoard";
@@ -105,18 +109,42 @@ function NewTag({ updated }: { readonly updated: boolean }) {
   return <span className={styles.newTag}>{updated ? "Atualizado" : "Novo"}</span>;
 }
 
+/** "Novo" no canto do cartão: vidro líquido dourado, igual ao aviso de revelação. */
+function CardNewBadge() {
+  const ref = useRef<HTMLSpanElement>(null);
+  const glass = useLiquidGlass(ref, 999);
+  return <span ref={ref} aria-hidden="true" className={`${glass.className} ${styles.cardBadge}`} style={glass.style}>{glass.filter}Novo</span>;
+}
+
 /** Estrela e mensagem pessoal: "por que esta criatura é sua favorita". */
-function FavoriteBox({ title, favorite, onToggle, onNote }: { readonly title: string; readonly favorite?: { readonly note: string }; readonly onToggle: () => void; readonly onNote?: (note: string) => void }) {
-  const noteId = useId();
-  return <section className={styles.favoriteBox} aria-label="Favorito" data-on={Boolean(favorite) || undefined}>
-    <button type="button" className={styles.favoriteToggle} aria-pressed={Boolean(favorite)} aria-label={favorite ? `Tirar ${title} dos favoritos` : `Favoritar ${title}`} onClick={onToggle}>
-      <Star size={22} weight={favorite ? "fill" : "regular"} aria-hidden="true" />
-    </button>
-    {favorite && onNote ? <label className={styles.favoriteNote} htmlFor={noteId}>
-      <input id={noteId} aria-label={`Sua mensagem sobre ${title}`} maxLength={FAVORITE_NOTE_MAX} value={favorite.note} placeholder="Uma nota sua… (fica só neste aparelho)" onChange={(event) => onNote(event.currentTarget.value)} />
-      <small>{favorite.note.length}/{FAVORITE_NOTE_MAX}</small>
-    </label> : <span className={styles.favoriteHint}>Favoritar</span>}
+/** Estrela de favorito: fica no cabeçalho da ficha, ao lado dos botões. */
+export function FavoriteToggle({ title, favorite, onToggle }: { readonly title: string; readonly favorite?: { readonly note: string }; readonly onToggle: () => void }) {
+  return <button type="button" className={styles.favoriteToggle} aria-pressed={Boolean(favorite)} aria-label={favorite ? `Tirar ${title} dos favoritos` : `Favoritar ${title}`} onClick={onToggle}>
+    <Star size={20} weight={favorite ? "fill" : "regular"} aria-hidden="true" />
+  </button>;
+}
+
+/** Mensagem do favorito: aparece no corpo da ficha só quando a criatura está nos favoritos. */
+/**
+ * "Suas anotações": seção recolhida no fim da ficha, para não ocupar espaço. Mostra uma prévia da
+ * anotação no resumo. Usada pelo jogador (só no aparelho) e pelo mestre no celular.
+ */
+export function NotesFold({ preview, children }: { readonly preview?: string; readonly children: ReactNode }) {
+  const text = preview?.replace(/\s+/g, " ").trim();
+  return <section className={styles.notesFold} aria-label="Suas anotações">
+    <details>
+      <summary><NotePencil size={18} aria-hidden="true" /><strong>Suas anotações</strong><span>{text || "Nenhuma ainda"}</span></summary>
+      <div className={styles.notesFoldBody}>{children}</div>
+    </details>
   </section>;
+}
+
+/** Anotação do jogador: particular, só neste aparelho; não depende de favoritar. */
+function PlayerNote({ title, note, onNote }: { readonly title: string; readonly note: string; readonly onNote: (note: string) => void }) {
+  return <div className={styles.masterNotes}>
+    <textarea rows={4} maxLength={FAVORITE_NOTE_MAX} value={note} aria-label={`Suas anotações sobre ${title}`} placeholder="O que você acha, o que quer lembrar…" onChange={(event) => onNote(event.currentTarget.value)} />
+    <div className={styles.masterNotesFoot}><span><LockSimple size={13} aria-hidden="true" /> Só neste aparelho</span><span>{note.length}/{FAVORITE_NOTE_MAX}</span></div>
+  </div>;
 }
 
 /** Apresenta a novidade do mestre: o que mudou, quando, e um atalho para cada parte. */
@@ -131,21 +159,38 @@ function RevealIntro({ notice, onGo }: { readonly notice: RevealNotice; readonly
   </section>;
 }
 
-export function PlayerCreatureBoard({ sightings, guesses = [], loading, error, onSaveGuess, proposals = [], proposalLoading, proposalError, onSubmitProposal, onSuggestStatBlock, imageStore, campaignId, notices = NO_NOTICES, focus, onFocusHandled, onSeen, favorites, onToggleFavorite, onFavoriteNote }: PlayerCreatureBoardProps) {
+export function PlayerCreatureBoard({ sightings, guesses = [], loading, error, onSaveGuess, proposals = [], proposalLoading, proposalError, onSubmitProposal, onSuggestStatBlock, imageStore, campaignId, notices = NO_NOTICES, focus, onFocusHandled, onSeen, favorites, onToggleFavorite, onFavoriteNote, notes, markers: ownCast }: PlayerCreatureBoardProps) {
+  // Os do jogador vêm do documento dele; os do mestre, só das criaturas em que o olho de "Marcadores" abriu.
+  const cast = useMemo(() => ownCast ? {
+    ...ownCast,
+    markers: [...ownCast.markers.filter((marker) => marker.accountId === ownCast.accountId), ...markersFromSightings(sightings, ownCast.campaignId)],
+  } : undefined, [ownCast, sightings]);
+  const markerFilter = useMarkerFilter(cast);
+  const markerButtonRef = useRef<HTMLButtonElement>(null);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
-  const [filter, setFilter] = useState<CreatureFilter>("all");
+  const [sort, setSort] = useState<CreatureSort>("default");
+  const [filter, setFilter] = useState<readonly CreatureKind[]>([]);
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string>();
   const guessBy = useMemo(() => new Map(guesses.map((guess) => [guess.creatureId as string, guess])), [guesses]);
   const views = useMemo(() => sightings.map((sighting) => ({ sighting, view: playerView(sighting, guessBy.get(sighting.creatureId)) })), [guessBy, sightings]);
   const counts = useMemo(() => countByKind(views, (item) => item.view.kind as CreatureKind), [views]);
+  const sightedIds = useMemo(() => new Set(sightings.map((sighting) => sighting.creatureId as string)), [sightings]);
+  const seenMarkers = useMemo(() => cast ? visibleMarkerList(cast) : [], [cast]);
   const favoriteCount = favorites ? views.filter((item) => favorites[item.sighting.creatureId]).length : 0;
-  // Favoritos primeiro; dentro de cada grupo a ordem original é mantida.
-  const visible = views
-    .filter((item) => (filter === "all" || item.view.kind === filter) && matchesQuery(query, item.view.title, item.sighting.revealed.race, item.sighting.revealed.appearance) && (!onlyFavorites || favorites?.[item.sighting.creatureId]))
-    .sort((a, b) => Number(Boolean(favorites?.[b.sighting.creatureId])) - Number(Boolean(favorites?.[a.sighting.creatureId])));
+  // Favoritos primeiro; dentro de cada grupo vale a ordem escolhida (padrão = a ordem original da lista).
+  const filtered = views
+    .filter((item) => (filter.length === 0 || filter.includes(item.view.kind as CreatureKind)) && matchesQuery(query, item.view.title, item.sighting.revealed.race, item.sighting.revealed.appearance) && (!onlyFavorites || favorites?.[item.sighting.creatureId]) && matchesMarkers(item.sighting.creatureId, markerFilter.selected, seenMarkers));
+  const visible = sortCreatures(filtered, sort, (item) => ({
+    name: item.view.title,
+    kind: item.view.kind as CreatureKind,
+    ...(firstMarkerName(item.sighting.creatureId, seenMarkers) ? { markerName: firstMarkerName(item.sighting.creatureId, seenMarkers) } : {}),
+    // Quanto o mestre já contou: cada informação liberada (descrição, aparência, forma…) conta uma.
+    revealed: Object.values(item.sighting.revealed).filter((value) => value !== undefined).length,
+    favorite: Boolean(favorites?.[item.sighting.creatureId]),
+  }));
   const open = views.find((item) => item.sighting.creatureId === openId);
-  const revealedFields: readonly CreatureTextField[] = open ? CREATURE_FIELDS.filter((field): field is CreatureTextField => field !== "name" && field !== "kind" && field !== "statBlock" && field !== "image" && open.sighting.revealed[field] !== undefined) : [];
+  const revealedFields: readonly CreatureTextField[] = open ? CREATURE_FIELDS.filter((field): field is CreatureTextField => field !== "name" && field !== "kind" && field !== "statBlock" && field !== "image" && field !== "markers" && open.sighting.revealed[field] !== undefined) : [];
   const openGuess = open ? guessBy.get(open.sighting.creatureId) : undefined;
   const comparisons = open ? compareGuess(open.sighting, openGuess) : [];
   const hits = comparisons.filter((item) => item.verdict === "match").length;
@@ -192,9 +237,14 @@ export function PlayerCreatureBoard({ sightings, guesses = [], loading, error, o
   return <>
   <section className={styles.board} aria-labelledby="player-creatures-title">
     <header className={styles.boardHeading}>
-      <div><p className={styles.eyebrow}>Jornada · Elenco</p><h2 id="player-creatures-title">Quem você encontrou</h2><p>Só aparece aqui o que o mestre revelou para você.</p></div>
+      <div><p className={styles.eyebrow}>Jornada · Elenco</p><h2 id="player-creatures-title">Quem você encontrou</h2><p className={styles.guidance}>Só aparece aqui o que o mestre revelou para você.</p></div>
     </header>
-    <CreatureToolbar counts={counts} filter={filter} onFilter={setFilter} query={query} onQuery={setQuery} actions={favorites ? <button type="button" className={styles.favoriteFilter} aria-pressed={onlyFavorites} onClick={() => setOnlyFavorites((current) => !current)}><Star size={16} weight={onlyFavorites ? "fill" : "regular"} aria-hidden="true" /> Favoritos <small>{favoriteCount}</small></button> : undefined} />
+    <CreatureToolbar counts={counts} filter={filter} onFilter={setFilter} query={query} onQuery={setQuery} sort={sort} onSort={setSort} actions={<div className={styles.filterBox}>
+      {favorites ? <button type="button" className={styles.favoriteFilter} aria-pressed={onlyFavorites} onClick={() => setOnlyFavorites((current) => !current)}><Star size={16} weight={onlyFavorites ? "fill" : "regular"} aria-hidden="true" /> Favoritos{favoriteCount > 0 ? <small>{favoriteCount}</small> : null}</button> : null}
+      {cast ? <MarkerFilterButton count={markerFilter.selected.size} buttonRef={markerButtonRef} onOpen={() => markerFilter.setOpen(true)} /> : null}
+      <ClearFiltersButton onClear={() => { markerFilter.clear(); setOnlyFavorites(false); }} />
+    </div>} />
+    <ActiveFilters markers={seenMarkers} selected={markerFilter.selected} onToggle={markerFilter.toggle} onClear={markerFilter.clear} favorites={{ on: onlyFavorites, onOff: () => setOnlyFavorites(false) }} />
     {error ? <InlineStatus tone="error">{error}</InlineStatus> : null}
     {loading && views.length === 0 ? <p className={styles.empty} role="status">Consultando suas anotações…</p>
       : visible.length === 0 ? <div className={styles.empty}><strong>{views.length === 0 ? "Ninguém cruzou seu caminho ainda" : onlyFavorites && favoriteCount === 0 ? "Nenhum favorito ainda" : "Nada neste filtro"}</strong><span>{views.length === 0 ? "Quando o mestre revelar NPCs, ameaças ou criaturas, eles aparecem aqui. Use Atualizar depois da cena." : onlyFavorites && favoriteCount === 0 ? "Toque na estrela de uma criatura para guardá-la aqui, com uma mensagem sua." : "Troque o filtro ou a busca."}</span></div>
@@ -202,18 +252,17 @@ export function PlayerCreatureBoard({ sightings, guesses = [], loading, error, o
         const guess = guessBy.get(sighting.creatureId);
         const favorite = favorites?.[sighting.creatureId];
         return <li key={sighting.id} className={styles.cardItem}>{onToggleFavorite ? <button type="button" className={styles.favoriteStar} aria-pressed={Boolean(favorite)} aria-label={favorite ? `Tirar ${view.title} dos favoritos` : `Favoritar ${view.title}`} onClick={() => onToggleFavorite(sighting.creatureId)}><Star size={20} weight={favorite ? "fill" : "regular"} aria-hidden="true" /></button> : null}<button type="button" className={styles.card} data-kind={view.kind} data-unknown={view.kind === "unknown"} data-fresh={waiting.has(sighting.creatureId) || undefined} onClick={() => setOpenId(sighting.creatureId)}>
-          <span className={styles.cardTop}>{sighting.revealed.image ? <CreatureImageThumb image={sighting.revealed.image} store={imageStore} campaignId={campaignId} kind={view.kind} alt="" className={styles.cardAvatar} /> : <span className={styles.cardIcon}><CreatureKindIcon kind={view.kind} /></span>}<span className={styles.cardKind}>{kindLabel(view.kind)}{view.kindIsGuess ? " ?" : ""}</span>{waiting.has(sighting.creatureId) ? <NewTag updated={false} /> : null}</span>
+          <span className={styles.cardTop}>{sighting.revealed.image ? <CreatureImageThumb image={sighting.revealed.image} store={imageStore} campaignId={campaignId} kind={view.kind} alt="" className={styles.cardAvatar} /> : <span className={styles.cardIcon}><CreatureKindIcon kind={view.kind} /></span>}<span className={styles.cardKind}>{kindLabel(view.kind)}{view.kindIsGuess ? " ?" : ""}</span></span>
           <strong className={styles.cardName}>{view.title}{view.titleIsGuess ? <small> (seu palpite)</small> : null}</strong>
           <span className={styles.cardText}>{sighting.revealed.appearance || sighting.revealed.description || (guess?.fields?.appearance ? `Você imagina: ${guess.fields.appearance}` : "Você ainda sabe muito pouco.")}</span>
-          {favorite?.note ? <span className={styles.cardFavNote}>“{favorite.note}”</span> : null}<span className={styles.cardMeta}><span data-active="true"><Eye size={14} aria-hidden="true" />{Object.keys(sighting.revealed).length + (sighting.kind ? 1 : 0)} pistas</span>{sighting.revealed.statBlock ? <span>Bloco completo</span> : null}{guessCount(guess) > 0 ? <span><ChatCircleDots size={14} aria-hidden="true" />{guessCount(guess)} {guessCount(guess) === 1 ? "suposição" : "suposições"}</span> : null}</span>
-        </button></li>;
+          {notes?.[sighting.creatureId] ? <span className={styles.cardFavNote}>“{notes[sighting.creatureId]}”</span> : null}<CardMarkers markers={markersOf(sighting.creatureId, seenMarkers)} /><span className={styles.cardMeta}><span data-active="true"><Eye size={14} aria-hidden="true" />{Object.keys(sighting.revealed).length + (sighting.kind ? 1 : 0)} pistas</span>{sighting.revealed.statBlock ? <span>Bloco completo</span> : null}{guessCount(guess) > 0 ? <span><ChatCircleDots size={14} aria-hidden="true" />{guessCount(guess)} {guessCount(guess) === 1 ? "suposição" : "suposições"}</span> : null}</span>
+        </button>{waiting.has(sighting.creatureId) ? <CardNewBadge /> : null}</li>;
       })}</ul>}
 
-    <AppModal open={open !== undefined} title={open?.view.title ?? "Criatura"} onClose={closeDetail} className={styles.dialog}>
+    <AppModal open={open !== undefined} title={open?.view.title ?? "Criatura"} onClose={closeDetail} className={styles.dialog} headerActions={open ? <>{onToggleFavorite && favorites ? <FavoriteToggle title={open.view.title} favorite={favorites[open.sighting.creatureId]} onToggle={() => onToggleFavorite(open.sighting.creatureId)} /> : null}<span className={styles.kindTag} data-kind={open.view.kind}><CreatureKindIcon kind={open.view.kind} size={16} />{kindLabel(open.view.kind)}{open.view.kindIsGuess ? <small> · seu palpite</small> : open.sighting.kind === undefined ? <small> · desconhecida</small> : null}</span></> : undefined}>
       {open ? <div ref={detailRef} className={styles.detail}>
         {news ? <RevealIntro notice={news} onGo={goTo} /> : null}
-        {onToggleFavorite && favorites ? <FavoriteBox title={open.view.title} favorite={favorites[open.sighting.creatureId]} onToggle={() => onToggleFavorite(open.sighting.creatureId)} onNote={onFavoriteNote ? (note) => onFavoriteNote(open.sighting.creatureId, note) : undefined} /> : null}
-        <div className={styles.detailKind} data-kind={open.view.kind}><CreatureKindIcon kind={open.view.kind} size={18} />{kindLabel(open.view.kind)}{open.view.kindIsGuess ? <small> · seu palpite</small> : open.sighting.kind === undefined ? <small> · categoria desconhecida</small> : null}</div>
+        {cast ? <MarkerAssign creatureId={open.sighting.creatureId} cast={cast} /> : null}<div className={styles.detailKind} data-kind={open.view.kind}></div>
         {open.sighting.revealed.image ? <div className={styles.detailPart} data-field="image" data-fresh={isFresh("image") || undefined}>{tag("image")}<CreatureImageThumb image={open.sighting.revealed.image} store={imageStore} campaignId={campaignId} kind={open.view.kind} alt={`Imagem de ${open.view.title}`} className={styles.detailImage} /></div> : null}
         {revealedFields.length === 0 && !open.sighting.revealed.statBlock && !open.sighting.revealed.image ? <p className={styles.hint}>O mestre ainda não revelou detalhes. Você só sabe que algo apareceu.</p>
           : revealedFields.length ? <ul className={styles.fieldList}>{revealedFields.map((field) => <li key={field} data-revealed="all" data-field={field} data-fresh={isFresh(field) || undefined}><div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS[field]}</span>{tag(field)}<p>{open.sighting.revealed[field]}</p></div></li>)}</ul> : null}
@@ -230,8 +279,10 @@ export function PlayerCreatureBoard({ sightings, guesses = [], loading, error, o
           </li>)}</ul>
         </section> : null}
         <GuessForm key={open.sighting.id} sighting={open.sighting} guess={guessBy.get(open.sighting.creatureId)} onSave={onSaveGuess} />
+        {onFavoriteNote ? <NotesFold key={open.sighting.creatureId} preview={notes?.[open.sighting.creatureId]}><PlayerNote title={open.view.title} note={notes?.[open.sighting.creatureId] ?? ""} onNote={(note) => onFavoriteNote(open.sighting.creatureId, note)} /></NotesFold> : null}
       </div> : null}
     </AppModal>
+    {cast ? <MarkerFilterSheet open={markerFilter.open} onClose={() => markerFilter.setOpen(false)} returnFocusRef={markerButtonRef} cast={cast} visibleIds={sightedIds} selected={markerFilter.selected} onToggle={markerFilter.toggle} onClear={markerFilter.clear} /> : null}
   </section>
   {onSubmitProposal ? <CreatureProposalBoard mode="player" proposals={proposals} loading={proposalLoading} error={proposalError} onSubmit={onSubmitProposal} onSuggestStatBlock={onSuggestStatBlock} /> : null}
   </>;

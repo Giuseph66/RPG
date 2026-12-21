@@ -28,7 +28,7 @@
 .summary div { min-width: 0; padding: .35rem .5rem; background: rgba(0, 0, 0, .2); border-radius: var(--radius-control); }
 .summary dt { color: var(--color-text-muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; }
 .summary dd { margin: .1rem 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
-.speedLine, .sections p, .section p { margin: 0; line-height: 1.45; }
+.speedLine, .sections p, .section p { margin: 0; line-height: 1.45; white-space: pre-wrap; }
 .speedLine strong, .sections strong { color: #e3bd82; }
 .disabledSpeeds { color: var(--color-text-muted); font-style: italic; }
 .abilities { overflow-x: auto; }
@@ -43,7 +43,7 @@
 .section { display: grid; gap: .3rem; min-width: 0; }
 .section h3 { margin: 0; padding-top: .35rem; color: #e3bd82; border-top: 1px solid color-mix(in srgb, var(--color-secondary) 35%, transparent); font-size: .87rem; letter-spacing: .04em; text-transform: uppercase; }
 .traits, .spells { display: grid; gap: .35rem; margin: 0; padding-left: 1.1rem; }
-.traits li, .spells li { line-height: 1.45; }
+.traits li, .spells li { line-height: 1.45; white-space: pre-wrap; }
 .traits strong { color: #f0d5a3; }
 .actionMeta { display: block; margin-top: .12rem; color: var(--color-text-muted); font-size: .83rem; }
 .meta { color: var(--color-text-muted); font-size: .85rem; }

@@ -12,7 +12,8 @@
 .title,
 .subtitle,
 .hero,
-.card {
+.card,
+.line {
   background: linear-gradient(90deg, var(--skeleton-base) 0%, var(--skeleton-highlight) 50%, var(--skeleton-base) 100%);
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.4s ease-in-out infinite;
@@ -30,6 +31,10 @@
 
 .card { height: 7rem; border-radius: var(--radius-surface); }
 
+/* Linhas de lista (painéis e listas curtas). */
+.lines { --skeleton-base: color-mix(in srgb, var(--color-surface-elevated) 85%, var(--color-border-soft)); --skeleton-highlight: color-mix(in srgb, var(--color-secondary) 9%, var(--color-surface-elevated)); display: grid; gap: .4rem; }
+.line { height: 2.5rem; border-radius: var(--radius-control); }
+
 @keyframes skeleton-shimmer {
   from { background-position: 100% 0; }
   to { background-position: -100% 0; }
@@ -45,5 +50,6 @@
   .title,
   .subtitle,
   .hero,
-  .card { animation: none; }
+  .card,
+  .line { animation: none; }
 }

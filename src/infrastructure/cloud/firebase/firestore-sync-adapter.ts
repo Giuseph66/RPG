@@ -235,9 +235,10 @@ export function firestorePathForOperation(operation: SyncOperation, privateOwner
     case "creature":
     case "sighting":
     case "guess":
+    case "marker":
     case "proposal": {
       const campaignId = scopeField(operation, "campaignId") ?? (deleting ? undefined : stringField(operation.payload, "campaignId"));
-      const collectionName = operation.aggregateType === "creature" ? "creatures" : operation.aggregateType === "sighting" ? "sightings" : operation.aggregateType === "guess" ? "guesses" : "proposals";
+      const collectionName = operation.aggregateType === "creature" ? "creatures" : operation.aggregateType === "sighting" ? "sightings" : operation.aggregateType === "guess" ? "guesses" : operation.aggregateType === "marker" ? "markers" : "proposals";
       return campaignId && /^[A-Za-z0-9_-]+$/.test(id)
         ? ok(`campaigns/${campaignId}/${collectionName}/${id}`)
         : err(pathError(`${operation.aggregateType} exige campaignId no escopo e ID válido.`));
@@ -507,6 +508,7 @@ function cleanupManifest(operation: SyncOperation): Result<CampaignCleanupManife
   const creatureIds = optionalIds(raw.creatureIds);
   const sightingIds = optionalIds(raw.sightingIds);
   const guessIds = optionalIds(raw.guessIds);
+  const markerIds = optionalIds(raw.markerIds);
   const proposalIds = optionalIds(raw.proposalIds);
   const itemProposalIds = optionalIds(raw.itemProposalIds);
   const campaignItemIds = optionalIds(raw.campaignItemIds);
@@ -515,7 +517,7 @@ function cleanupManifest(operation: SyncOperation): Result<CampaignCleanupManife
     raw.schemaVersion !== 1 || campaignId === undefined || campaignId !== String(operation.aggregateId) ||
     typeof campaignRevision !== "number" || !Number.isInteger(campaignRevision) || campaignRevision < 0 ||
     memberAccountIds === undefined || characterIds === undefined || journalIds === undefined ||
-    mapIds === undefined || sessionIds === undefined || creatureIds === undefined || sightingIds === undefined || guessIds === undefined || proposalIds === undefined || itemProposalIds === undefined || campaignItemIds === undefined || !Array.isArray(assets)
+    mapIds === undefined || sessionIds === undefined || creatureIds === undefined || sightingIds === undefined || guessIds === undefined || markerIds === undefined || proposalIds === undefined || itemProposalIds === undefined || campaignItemIds === undefined || !Array.isArray(assets)
   ) return err(pathError("Manifesto de limpeza de campanha inválido."));
 
   const normalizedAssets: CampaignCleanupManifest["assets"][number][] = [];
@@ -539,7 +541,7 @@ function cleanupManifest(operation: SyncOperation): Result<CampaignCleanupManife
     }
     normalizedAssets.push({ assetId, ownerUid, campaignId, firestorePath, storagePath, sha256, ...(rawAsset.shared === true ? { shared: true } : {}) });
   }
-  return ok({ schemaVersion: 1, campaignId, campaignRevision: asRevision(campaignRevision), memberAccountIds, characterIds, journalIds, mapIds, sessionIds, creatureIds, sightingIds, guessIds, proposalIds, itemProposalIds, campaignItemIds, assets: normalizedAssets });
+  return ok({ schemaVersion: 1, campaignId, campaignRevision: asRevision(campaignRevision), memberAccountIds, characterIds, journalIds, mapIds, sessionIds, creatureIds, sightingIds, guessIds, markerIds, proposalIds, itemProposalIds, campaignItemIds, assets: normalizedAssets });
 }
 
 function cleanupPath(campaignId: string, collectionName: string, id: string): string {
@@ -660,6 +662,7 @@ export class FirebaseFirestoreSyncAdapter implements RemoteSyncAdapter {
       ...manifest.sessionIds.map((id) => cleanupPath(manifest.campaignId, "sessions", id)),
       ...(manifest.sightingIds ?? []).map((id) => cleanupPath(manifest.campaignId, "sightings", id)),
       ...(manifest.guessIds ?? []).map((id) => cleanupPath(manifest.campaignId, "guesses", id)),
+      ...(manifest.markerIds ?? []).map((id) => cleanupPath(manifest.campaignId, "markers", id)),
       ...(manifest.proposalIds ?? []).map((id) => cleanupPath(manifest.campaignId, "proposals", id)),
       ...(manifest.itemProposalIds ?? []).map((id) => cleanupPath(manifest.campaignId, "itemProposals", id)),
       ...(manifest.campaignItemIds ?? []).map((id) => cleanupPath(manifest.campaignId, "items", id)),
@@ -673,7 +676,7 @@ export class FirebaseFirestoreSyncAdapter implements RemoteSyncAdapter {
       if (!deleted.ok) {
         // As regras não deixam apagar a ficha de outro jogador sem cópia na conta dele. Ela fica onde está
         // (o dono ainda a lê) e o resto da campanha é limpo normalmente.
-        if (deleted.error.code === "remote-permission" && path.startsWith(`campaigns/${manifest.campaignId}/characters/`)) continue;
+        if (deleted.error.code === "remote-permission" && (path.startsWith(`campaigns/${manifest.campaignId}/characters/`) || path.startsWith(`campaigns/${manifest.campaignId}/markers/`))) continue;
         return err({ ...deleted.error, message: `Limpeza ${path}: ${deleted.error.message}` });
       }
     }
@@ -871,6 +874,10 @@ export class FirebaseFirestoreSyncAdapter implements RemoteSyncAdapter {
           ["creatures", "creature", base("creatures")],
           ["sightings", "sighting", base("sightings")],
           ["guesses", "guess", base("guesses")],
+          // Marcadores: nunca a coleção inteira (o "self" de outro jogador é negado e derrubaria a lista).
+          // O mestre lê os próprios (inclui os "table") e os que jogadores mostraram a ele.
+          ["markers:own", "marker", own("markers", "accountId")],
+          ["markers:shared", "marker", this.deps.query(base("markers"), this.deps.where("scope", "==", "master"))],
           ["proposals", "proposal", base("proposals")],
           ["itemProposals", "item-proposal", base("itemProposals")],
         ]
@@ -881,6 +888,10 @@ export class FirebaseFirestoreSyncAdapter implements RemoteSyncAdapter {
           ["maps:all", "map", this.deps.query(base("maps"), this.deps.where("visibleTo", "array-contains", "*"))],
           ["sightings", "sighting", own("sightings", "accountId")],
           ["guesses", "guess", own("guesses", "accountId")],
+          ["markers:own", "marker", own("markers", "accountId")],
+          // Marcadores da mesa: a consulta segue "visibleTo" (todos ou o próprio jogador), como os mapas.
+          ["markers:all", "marker", this.deps.query(base("markers"), this.deps.where("visibleTo", "array-contains", "*"))],
+          ["markers:to-me", "marker", this.deps.query(base("markers"), this.deps.where("visibleTo", "array-contains", this.ownerUid))],
           ["proposals", "proposal", own("proposals", "proposedBy")],
           ["itemProposals", "item-proposal", own("itemProposals", "proposedBy")],
         ];
@@ -970,7 +981,7 @@ export class FirebaseFirestoreSyncAdapter implements RemoteSyncAdapter {
         // so a legacy document/rules mismatch is diagnosable from browser logs.
         console.warn(`[sync] Coleções da campanha recusadas pelo Firebase: ${warning}`, { recusadas: [...skipped] });
       }
-      const ALL_TYPES = ["campaign", "character", "session", "journal", "map", "sighting", "guess", "proposal", "item-proposal", "campaign-item", "creature"] as const;
+      const ALL_TYPES = ["campaign", "character", "session", "journal", "map", "sighting", "guess", "marker", "proposal", "item-proposal", "campaign-item", "creature"] as const;
       return ok({
         ownMembershipsComplete: true,
         visibleCampaigns: [...activeCampaigns].map((campaignId) => ({

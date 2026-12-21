@@ -11,6 +11,7 @@ import { type AccountId, type IsoTimestamp, type Uuid } from "@domain/contracts/
 import { type NpcRecord } from "@domain/contracts/campaign";
 import { isBeastDefinition, isCreatureStatBlock, isSafeCreatureImageSource, type CreatureStatBlock } from "@domain/creatures";
 import { appError, err, ok, type AppError, type Result } from "@domain/contracts/errors";
+import { isMarkerColor, type MarkerColor } from "./markers";
 import { asRevision, type Revision } from "@domain/contracts/versioning";
 
 export const CREATURE_SCHEMA_VERSION = 1;
@@ -19,10 +20,26 @@ export type CreatureKind = "npc" | "enemy" | "animal" | "unknown";
 export const CREATURE_KINDS: readonly CreatureKind[] = ["npc", "enemy", "animal", "unknown"];
 
 /** Campos que o mestre pode revelar. As notas do mestre ficam fora de propósito. */
-export type CreatureField = "name" | "kind" | "image" | "appearance" | "race" | "description" | "hitPoints" | "armorClass" | "abilities" | "statBlock";
-export const CREATURE_FIELDS: readonly CreatureField[] = ["name", "kind", "image", "appearance", "race", "description", "hitPoints", "armorClass", "abilities", "statBlock"];
+export type CreatureField = "name" | "kind" | "markers" | "image" | "appearance" | "race" | "description" | "hitPoints" | "armorClass" | "abilities" | "statBlock";
+export const CREATURE_FIELDS: readonly CreatureField[] = ["name", "kind", "markers", "image", "appearance", "race", "description", "hitPoints", "armorClass", "abilities", "statBlock"];
 
-export type CreatureTextField = Exclude<CreatureField, "kind" | "statBlock" | "image">;
+export type CreatureTextField = Exclude<CreatureField, "kind" | "statBlock" | "image" | "markers">;
+
+/**
+ * Marcador do mestre numa criatura, como o jogador o recebe: nome e cor, sem a lista de criaturas.
+ * Fica copiado na criatura (privada do mestre) e só vai ao jogador quando o olho de "Marcadores" abre.
+ */
+export interface CreatureMarkerTag {
+  readonly id: string;
+  readonly name: string;
+  readonly color: MarkerColor;
+}
+
+export function isCreatureMarkerTags(value: unknown): value is readonly CreatureMarkerTag[] {
+  return Array.isArray(value) && value.length <= 30 && value.every((tag) => typeof tag === "object" && tag !== null &&
+    typeof (tag as CreatureMarkerTag).id === "string" && typeof (tag as CreatureMarkerTag).name === "string" &&
+    (tag as CreatureMarkerTag).name.length <= 40 && isMarkerColor((tag as CreatureMarkerTag).color));
+}
 
 /**
  * Imagem da criatura no elenco. Só uma referência: os bytes enviados pelo mestre ficam no
@@ -35,11 +52,14 @@ export type CreatureImage =
 export interface CreatureSightingRevealed extends Partial<Record<CreatureTextField, string>> {
   readonly statBlock?: CreatureStatBlock;
   readonly image?: CreatureImage;
+  readonly markers?: readonly CreatureMarkerTag[];
 }
 
 export interface CreatureReveal {
   readonly accountId: AccountId;
   readonly fields: readonly CreatureField[];
+  /** Ausente preserva a revelação antiga de todos os marcadores. */
+  readonly markerIds?: readonly string[];
 }
 
 export interface CreatureRecord {
@@ -61,6 +81,8 @@ export interface CreatureRecord {
   readonly statBlock?: CreatureStatBlock;
   /** Imagem opcional; também só chega ao jogador com reveal explícito do campo "image". */
   readonly image?: CreatureImage;
+  /** Marcadores do mestre que contêm esta criatura (cópia para a projeção; a fonte é o marcador). */
+  readonly markers?: readonly CreatureMarkerTag[];
   readonly characterRef?: Uuid;
   readonly reveals: readonly CreatureReveal[];
   readonly createdAt: IsoTimestamp;
@@ -135,6 +157,7 @@ export const CREATURE_KIND_LABELS: Readonly<Record<CreatureKind, string>> = {
 export const CREATURE_FIELD_LABELS: Readonly<Record<CreatureField, string>> = {
   name: "Nome",
   kind: "Categoria",
+  markers: "Marcadores",
   image: "Imagem",
   appearance: "Aparência",
   race: "Raça ou espécie",
@@ -239,15 +262,17 @@ export function validateCreatureContent(input: CreatureContent): Result<Creature
 
 /** Normaliza revelações: uma entrada por conta, campos únicos e na ordem canônica. */
 export function normalizeReveals(reveals: readonly CreatureReveal[]): readonly CreatureReveal[] {
-  const byAccount = new Map<string, Set<CreatureField>>();
+  const byAccount = new Map<string, { fields: Set<CreatureField>; markerIds?: Set<string> }>();
   for (const reveal of reveals) {
-    const fields = byAccount.get(reveal.accountId) ?? new Set<CreatureField>();
-    for (const field of reveal.fields) if (isCreatureField(field)) fields.add(field);
-    byAccount.set(reveal.accountId, fields);
+    const current = byAccount.get(reveal.accountId) ?? { fields: new Set<CreatureField>(), markerIds: reveal.markerIds === undefined ? undefined : new Set<string>() };
+    for (const field of reveal.fields) if (isCreatureField(field)) current.fields.add(field);
+    if (reveal.markerIds === undefined) current.markerIds = undefined;
+    else if (current.markerIds) for (const id of reveal.markerIds) current.markerIds.add(id);
+    byAccount.set(reveal.accountId, current);
   }
   return [...byAccount.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
-    .map(([accountId, fields]) => ({ accountId: accountId as AccountId, fields: CREATURE_FIELDS.filter((field) => fields.has(field)) }));
+    .map(([accountId, entry]) => ({ accountId: accountId as AccountId, fields: CREATURE_FIELDS.filter((field) => entry.fields.has(field)), ...(entry.markerIds ? { markerIds: [...entry.markerIds].sort() } : {}) }));
 }
 
 export function revealFor(creature: Pick<CreatureRecord, "reveals">, accountId: string): CreatureReveal | undefined {
@@ -266,10 +291,28 @@ export function setRevealPresence(creature: CreatureRecord, accountIds: readonly
 export function setRevealField(creature: CreatureRecord, accountIds: readonly AccountId[], field: CreatureField, visible: boolean): CreatureRecord {
   const targets = new Set<string>(accountIds);
   const updated = creature.reveals.map((reveal) => targets.has(reveal.accountId)
-    ? { ...reveal, fields: visible ? [...reveal.fields, field] : reveal.fields.filter((item) => item !== field) }
+    ? { ...reveal, ...(field === "markers" ? { markerIds: visible ? undefined : [] } : {}), fields: visible ? [...reveal.fields, field] : reveal.fields.filter((item) => item !== field) }
     : reveal);
   const missing = visible ? accountIds.filter((accountId) => !revealFor(creature, accountId)).map((accountId) => ({ accountId, fields: [field] })) : [];
   return { ...creature, reveals: normalizeReveals([...updated, ...missing]) };
+}
+
+/** Ajusta a visibilidade de um marcador para as contas escolhidas. */
+export function setRevealMarker(creature: CreatureRecord, accountIds: readonly AccountId[], markerId: string, visible: boolean): CreatureRecord {
+  if (!creature.markers?.some((marker) => marker.id === markerId)) return creature;
+  const next = [...creature.reveals];
+  for (const accountId of new Set(accountIds)) {
+    const index = next.findIndex((entry) => entry.accountId === accountId);
+    if (index < 0 && !visible) continue;
+    const reveal = index < 0 ? { accountId, fields: [] as CreatureField[], markerIds: [] as string[] } : next[index];
+    const ids = new Set(reveal.markerIds ?? (reveal.fields.includes("markers") ? creature.markers.map((marker) => marker.id) : []));
+    if (visible) ids.add(markerId); else ids.delete(markerId);
+    const fields: CreatureField[] = reveal.fields.filter((field) => field !== "markers");
+    if (ids.size) fields.push("markers");
+    const updated = { ...reveal, fields, markerIds: [...ids] };
+    if (index < 0) next.push(updated); else next[index] = updated;
+  }
+  return { ...creature, reveals: normalizeReveals(next) };
 }
 
 /** Projeção pura de um registro para um jogador. Campos vazios não são enviados. */
@@ -278,6 +321,11 @@ export function projectSighting(creature: CreatureRecord, reveal: CreatureReveal
   const imageRevealed = reveal.fields.includes("image");
   for (const field of reveal.fields) {
     if (field === "kind") continue;
+    if (field === "markers") {
+      const markers = creature.markers?.filter((marker) => reveal.markerIds === undefined || reveal.markerIds.includes(marker.id));
+      if (markers?.length) revealed.markers = markers;
+      continue;
+    }
     if (field === "image") {
       const image = creatureImage(creature);
       if (image) revealed.image = image;
@@ -311,9 +359,9 @@ export function projectSighting(creature: CreatureRecord, reveal: CreatureReveal
 /** Duas projeções mostram a mesma coisa ao jogador? Evita reescrever documentos sem mudança. */
 export function sameSightingContent(left: Pick<CreatureSighting, "kind" | "revealed">, right: Pick<CreatureSighting, "kind" | "revealed">): boolean {
   if (left.kind !== right.kind) return false;
-  const keys = new Set([...Object.keys(left.revealed), ...Object.keys(right.revealed)]) as Set<CreatureTextField | "statBlock" | "image">;
+  const keys = new Set([...Object.keys(left.revealed), ...Object.keys(right.revealed)]) as Set<CreatureTextField | "statBlock" | "image" | "markers">;
   for (const key of keys) {
-    if (key === "statBlock" || key === "image") {
+    if (key === "statBlock" || key === "image" || key === "markers") {
       if (JSON.stringify(left.revealed[key]) !== JSON.stringify(right.revealed[key])) return false;
     } else if (left.revealed[key] !== right.revealed[key]) return false;
   }
@@ -393,8 +441,8 @@ export function isCreatureRecord(value: unknown): value is CreatureRecord {
   return typeof item.id === "string" && typeof item.campaignId === "string" && item.schemaVersion === CREATURE_SCHEMA_VERSION &&
     Number.isInteger(item.revision) && Number(item.revision) >= 0 && isCreatureKind(item.kind) &&
     texts.every((key) => typeof item[key] === "string") && (item.statBlock === undefined || isCreatureStatBlock(item.statBlock)) &&
-    (item.image === undefined || isCreatureImage(item.image)) && Array.isArray(item.reveals) &&
-    item.reveals.every((reveal) => typeof reveal === "object" && reveal !== null && typeof (reveal as CreatureReveal).accountId === "string" && Array.isArray((reveal as CreatureReveal).fields)) &&
+    (item.image === undefined || isCreatureImage(item.image)) && (item.markers === undefined || isCreatureMarkerTags(item.markers)) && Array.isArray(item.reveals) &&
+    item.reveals.every((reveal) => typeof reveal === "object" && reveal !== null && typeof (reveal as CreatureReveal).accountId === "string" && Array.isArray((reveal as CreatureReveal).fields) && ((reveal as CreatureReveal).markerIds === undefined || (Array.isArray((reveal as CreatureReveal).markerIds) && (reveal as CreatureReveal).markerIds!.length <= 30 && (reveal as CreatureReveal).markerIds!.every((id) => typeof id === "string")))) &&
     typeof item.createdAt === "string" && typeof item.updatedAt === "string";
 }
 
@@ -405,12 +453,12 @@ export function isCreatureSighting(value: unknown): value is CreatureSighting {
     item.schemaVersion === CREATURE_SCHEMA_VERSION && Number.isInteger(item.revision) && Number(item.revision) >= 0 &&
     (item.kind === undefined || isCreatureKind(item.kind)) && typeof item.revealed === "object" && item.revealed !== null && !Array.isArray(item.revealed) &&
     Object.entries(item.revealed as Record<string, unknown>).every(([field, content]) =>
-      field === "statBlock" ? isCreatureStatBlock(content) : field === "image" ? isCreatureImage(content) : isCreatureTextField(field) && typeof content === "string") &&
+      field === "statBlock" ? isCreatureStatBlock(content) : field === "image" ? isCreatureImage(content) : field === "markers" ? isCreatureMarkerTags(content) : isCreatureTextField(field) && typeof content === "string") &&
     typeof item.createdAt === "string" && typeof item.updatedAt === "string";
 }
 
 function isCreatureTextField(value: string): value is CreatureTextField {
-  return (CREATURE_FIELDS as readonly string[]).includes(value) && value !== "kind" && value !== "statBlock" && value !== "image";
+  return (CREATURE_FIELDS as readonly string[]).includes(value) && value !== "kind" && value !== "statBlock" && value !== "image" && value !== "markers";
 }
 
 export function isCreatureProposal(value: unknown): value is CreatureProposal {
@@ -502,7 +550,7 @@ export function compareGuess(
   }
   const guessedText: Readonly<Partial<Record<CreatureTextField, string>>> = { name: guess.name, description: guess.note, ...guess.fields };
   for (const field of CREATURE_FIELDS) {
-    if (field === "kind" || field === "statBlock" || field === "image") continue;
+    if (field === "kind" || field === "statBlock" || field === "image" || field === "markers") continue;
     const revealed = sighting.revealed[field];
     const guessed = guessedText[field]?.trim();
     if (!revealed || !guessed) continue;

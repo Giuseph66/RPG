@@ -1,4 +1,5 @@
 import type { CreatureService } from "@application/campaign/creature-service";
+import type { MarkerService } from "@application/campaign/marker-service";
 import type { ItemService } from "@application/campaign/item-service";
 import type { CreatureApplicationRuntime } from "@application/character/wild-shape-service";
 import type { MapPublication } from "@application/campaign/map-publication";
@@ -79,6 +80,8 @@ export interface FeatureRegistryDependencies {
   readonly mapPublication?: MapPublication;
   /** Sugestões de item dos jogadores e itens aprovados da campanha. */
   readonly items?: ItemService;
+  /** Marcadores do Elenco (agrupar criaturas); expostos em `registry.journey.markers`. */
+  readonly markers?: MarkerService;
   readonly dataManagement?: {
     readonly service: DataManagementService;
     readonly previewImport: (envelope: BackupEnvelope) => Promise<Result<ImportPreview, AppError>>;
@@ -128,6 +131,7 @@ export interface FeatureRegistry {
     readonly getJournalDraftState?: () => JournalDraftState | undefined;
     readonly creatures?: CreatureService;
     readonly items?: ItemService;
+    readonly markers?: MarkerService;
     readonly mapPublication?: MapPublication;
   };
   readonly compendium: {
@@ -231,6 +235,7 @@ export function createFeatureRegistry(dependencies: FeatureRegistryDependencies)
     getJournalDraftState: dependencies.journalDraftState,
     ...(dependencies.creatures ? { creatures: dependencies.creatures.service } : {}),
     ...(dependencies.items ? { items: dependencies.items } : {}),
+    ...(dependencies.markers ? { markers: dependencies.markers } : {}),
     ...(dependencies.mapPublication ? { mapPublication: dependencies.mapPublication } : {}),
   };
 

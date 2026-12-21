@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { CaretRight, Lightning, ListNumbers, SquaresFour, X } from "@phosphor-icons/react";
+import { CaretRight, Lightning, ListNumbers, SquaresFour } from "@phosphor-icons/react";
 
-import { useLiquidGlass } from "@components/ui/Glass/useLiquidGlass";
+import { GlassSheet } from "@components/ui/Glass/GlassSheet";
 import glassStyles from "@components/ui/Glass/Glass.module.css";
-import { useEscapeKey } from "@components/ui/feedback/internal/useEscapeKey";
-import { useFocusTrap } from "@components/ui/feedback/internal/useFocusTrap";
 import styles from "./section-drawer.module.css";
 
 /** Parte da tela atual: um título de seção ou uma aba. */
@@ -34,12 +32,8 @@ export interface SectionDrawerProps {
 }
 
 type Screen = { readonly sections: readonly ScreenEntry[]; readonly tabs: readonly ScreenEntry[]; readonly activeTab?: string; readonly title?: string };
-type Phase = "closed" | "open" | "closing";
 
 const MIN_SECTIONS = 2;
-/** Raio do cartão de vidro em px; o mesmo do CSS, para a refração acompanhar a curva. */
-const PANEL_RADIUS = 22;
-const EXIT_MS = 170;
 const REST_MS = 1400;
 
 const isVisible = (element: HTMLElement): boolean =>
@@ -73,45 +67,29 @@ export function scanScreen(main: HTMLElement): Screen {
   return { sections, tabs, ...(activeTab ? { activeTab } : {}), ...(title ? { title } : {}) };
 }
 
-interface IndexPanelProps {
-  readonly panelRef: RefObject<HTMLDivElement | null>;
-  readonly phase: Exclude<Phase, "closed">;
+interface IndexContentProps {
   readonly screen: Screen;
   readonly current?: string;
-  readonly progress: number;
   readonly extras: readonly SectionDrawerExtra[];
-  readonly onClose: () => void;
+  readonly scrollerRef: RefObject<HTMLDivElement | null>;
   readonly onSection: (entry: ScreenEntry) => void;
   readonly onTab: (entry: ScreenEntry) => void;
   readonly onExtra: (extra: SectionDrawerExtra) => void;
 }
 
-/**
- * O cartão de vidro em si. Fica num componente próprio porque o vidro mede a superfície ao montar:
- * se o hook vivesse no pai, a referência ainda estaria vazia e a refração nunca ligaria.
- */
-function IndexPanel({ panelRef, phase, screen, current, progress, extras, onClose, onSection, onTab, onExtra }: IndexPanelProps) {
-  const glass = useLiquidGlass(panelRef, PANEL_RADIUS);
-  const titleId = useId();
+/** A lista dentro do cartão: abas, seções numeradas com trilho de leitura e atalhos. */
+function IndexContent({ screen, current, extras, scrollerRef, onSection, onTab, onExtra }: IndexContentProps) {
+  const idBase = useId();
   const listRef = useRef<HTMLOListElement>(null);
-  const scrollerRef = useRef<HTMLElement>(null);
-  const open = phase === "open";
-  useFocusTrap(panelRef, open);
-  useEscapeKey(open, onClose);
 
-  // Ao abrir: a seção atual já aparece no meio da lista e recebe o foco.
+  // Ao abrir: a seção atual já aparece no meio da lista.
   useLayoutEffect(() => {
-    const panel = panelRef.current;
     const scroller = scrollerRef.current;
-    if (!panel) return;
-    const target = panel.querySelector<HTMLButtonElement>("nav button[aria-current='true']") ?? panel.querySelector<HTMLButtonElement>("nav button");
-    if (scroller && target) {
-      const offset = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-      scroller.scrollTop = Math.max(0, scroller.scrollTop + offset - scroller.clientHeight / 2 + target.offsetHeight / 2);
-    }
-    (target ?? panel).focus({ preventScroll: true });
-    // Só ao montar (a referência é estável): depois disso o foco é da pessoa.
-  }, [panelRef]);
+    const target = scroller?.querySelector<HTMLButtonElement>("button[aria-current='true']");
+    if (!scroller || !target) return;
+    const offset = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    scroller.scrollTop = Math.max(0, scroller.scrollTop + offset - scroller.clientHeight / 2 + target.offsetHeight / 2);
+  }, [scrollerRef]);
 
   // Pílula dourada que desliza até a seção à vista.
   useLayoutEffect(() => {
@@ -124,80 +102,58 @@ function IndexPanel({ panelRef, phase, screen, current, progress, extras, onClos
   }, [current, screen.sections]);
 
   const position = screen.sections.findIndex((entry) => entry.id === current);
-  return <div
-    ref={panelRef}
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby={titleId}
-    tabIndex={-1}
-    data-state={phase}
-    className={`${glass.className} ${styles.panel}`}
-    style={{ ...glass.style, "--read": progress } as CSSProperties}
-  >
-    {glass.filter}
-    <header className={styles.head}>
-      <div id={titleId} className={styles.title}>
-        <span className={styles.eyebrow}>Nesta tela</span>
-        {screen.title ? <strong>{screen.title}</strong> : null}
-      </div>
-      <button type="button" className={styles.close} aria-label="Fechar índice" onClick={onClose}><X size={16} weight="bold" aria-hidden="true" /></button>
-    </header>
-    <nav ref={scrollerRef} className={styles.index} aria-label="Partes desta tela">
-      {screen.tabs.length ? <section aria-labelledby={`${titleId}-tabs`}>
-        <h3 id={`${titleId}-tabs`}><SquaresFour size={12} weight="bold" aria-hidden="true" />Abas</h3>
-        <ul className={styles.tabs}>{screen.tabs.map((entry) => <li key={entry.id}>
-          <button type="button" aria-current={entry.id === screen.activeTab ? "true" : undefined} onClick={() => onTab(entry)}>{entry.label}</button>
-        </li>)}</ul>
-      </section> : null}
-      {screen.sections.length ? <section aria-labelledby={`${titleId}-sections`}>
-        <h3 id={`${titleId}-sections`}><ListNumbers size={12} weight="bold" aria-hidden="true" />Seções
-          {position >= 0 ? <span className={styles.position} aria-hidden="true">{position + 1}/{screen.sections.length}</span> : null}
-        </h3>
-        <ol ref={listRef} className={styles.toc}>{screen.sections.map((entry) => <li key={entry.id}>
-          <button type="button" aria-current={entry.id === current ? "true" : undefined} onClick={() => onSection(entry)}>{entry.label}</button>
-        </li>)}</ol>
-      </section> : null}
-      {extras.length ? <section aria-labelledby={`${titleId}-extras`}>
-        <h3 id={`${titleId}-extras`}><Lightning size={12} weight="bold" aria-hidden="true" />Atalhos</h3>
-        <ul className={styles.extras}>{extras.map((extra) => <li key={extra.id}>
-          <button type="button" onClick={() => onExtra(extra)}>
-            {extra.icon ? <span className={styles.extraIcon} aria-hidden="true">{extra.icon}</span> : null}
-            {extra.label}
-            <CaretRight className={styles.extraCaret} size={14} weight="bold" aria-hidden="true" />
-          </button>
-        </li>)}</ul>
-      </section> : null}
-    </nav>
-  </div>;
+  return <nav className={styles.index} aria-label="Partes desta tela">
+    {screen.tabs.length ? <section aria-labelledby={`${idBase}-tabs`}>
+      <h3 id={`${idBase}-tabs`}><SquaresFour size={12} weight="bold" aria-hidden="true" />Abas</h3>
+      <ul className={styles.tabs}>{screen.tabs.map((entry) => <li key={entry.id}>
+        <button type="button" aria-current={entry.id === screen.activeTab ? "true" : undefined} onClick={() => onTab(entry)}>{entry.label}</button>
+      </li>)}</ul>
+    </section> : null}
+    {screen.sections.length ? <section aria-labelledby={`${idBase}-sections`}>
+      <h3 id={`${idBase}-sections`}><ListNumbers size={12} weight="bold" aria-hidden="true" />Seções
+        {position >= 0 ? <span className={styles.position} aria-hidden="true">{position + 1}/{screen.sections.length}</span> : null}
+      </h3>
+      <ol ref={listRef} className={styles.toc}>{screen.sections.map((entry) => <li key={entry.id}>
+        <button type="button" aria-current={entry.id === current ? "true" : undefined} onClick={() => onSection(entry)}>{entry.label}</button>
+      </li>)}</ol>
+    </section> : null}
+    {extras.length ? <section aria-labelledby={`${idBase}-extras`}>
+      <h3 id={`${idBase}-extras`}><Lightning size={12} weight="bold" aria-hidden="true" />Atalhos</h3>
+      <ul className={styles.extras}>{extras.map((extra) => <li key={extra.id}>
+        <button type="button" onClick={() => onExtra(extra)}>
+          {extra.icon ? <span className={styles.extraIcon} aria-hidden="true">{extra.icon}</span> : null}
+          {extra.label}
+          <CaretRight className={styles.extraCaret} size={14} weight="bold" aria-hidden="true" />
+        </button>
+      </li>)}</ul>
+    </section> : null}
+  </nav>;
 }
 
 /**
- * Índice da tela para o celular: uma alça fina de vidro na borda direita abre um cartão flutuante com as
- * partes da tela atual. Tocar numa parte rola até ela, destaca por um instante e fecha. Na Jornada, as
- * abas também ficam aqui. Mostra quem está à vista (scroll-spy) e quanto da tela já foi lido.
+ * Índice da tela para o celular: uma alça fina de vidro na borda direita abre um cartão flutuante
+ * (GlassSheet) com as partes da tela atual. Tocar numa parte rola até ela, destaca por um instante e fecha.
+ * Mostra quem está à vista (scroll-spy) e quanto da tela já foi lido.
  */
 export function SectionDrawer({ mainRef, routeKey, extras = [], topOffsetPx = 88 }: SectionDrawerProps) {
-  const [phase, setPhase] = useState<Phase>("closed");
+  const [open, setOpen] = useState(false);
   const [screen, setScreen] = useState<Screen>({ sections: [], tabs: [] });
   const [current, setCurrent] = useState<string>();
   const handleRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef(0);
-  const exitTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const rescan = useCallback(() => {
     const main = mainRef.current;
     if (main) setScreen(scanScreen(main));
   }, [mainRef]);
 
-  useEffect(() => () => clearTimeout(exitTimer.current), []);
-
   // Conteúdo chega aos poucos (telas carregam por partes): relê a cada mudança, sem pesar.
   useEffect(() => {
     const main = mainRef.current;
     if (!main) return undefined;
-    clearTimeout(exitTimer.current);
-    setPhase("closed");
+    setOpen(false);
     rescan();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const observer = new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(rescan, 150); });
@@ -235,21 +191,13 @@ export function SectionDrawer({ mainRef, routeKey, extras = [], topOffsetPx = 88
     return () => { window.removeEventListener("scroll", onScroll); if (frame) cancelAnimationFrame(frame); clearTimeout(rest); };
   }, [screen.sections, topOffsetPx]);
 
-  /** Fecha na hora (a página já vai rolar) ou com a saída animada (Esc, fundo, botão). */
-  const close = useCallback((animated: boolean) => {
-    clearTimeout(exitTimer.current);
-    const focusHandle = () => requestAnimationFrame(() => handleRef.current?.focus({ preventScroll: true }));
-    if (!animated || prefersReducedMotion()) { setPhase("closed"); focusHandle(); return; }
-    setPhase("closing");
-    focusHandle();
-    exitTimer.current = setTimeout(() => setPhase("closed"), EXIT_MS);
-  }, []);
-  const dismiss = useCallback(() => close(true), [close]);
-
-  const openPanel = () => { clearTimeout(exitTimer.current); setPhase("open"); };
+  // Escolher algo fecha na hora (a página vai rolar); Esc, fundo e X fecham com a saída animada.
+  const [animateExit, setAnimateExit] = useState(true);
+  const close = useCallback(() => { setAnimateExit(false); setOpen(false); }, []);
+  const dismiss = useCallback(() => { setAnimateExit(true); setOpen(false); }, []);
 
   const goTo = (entry: ScreenEntry) => {
-    close(false);
+    close();
     const reduced = prefersReducedMotion();
     requestAnimationFrame(() => {
       const element = entry.element;
@@ -258,42 +206,29 @@ export function SectionDrawer({ mainRef, routeKey, extras = [], topOffsetPx = 88
       if (!reduced) element.animate?.([{ backgroundColor: "color-mix(in srgb, var(--color-secondary) 28%, transparent)" }, { backgroundColor: "transparent" }], { duration: 1200, easing: "ease-out" });
     });
   };
-  const goToTab = (entry: ScreenEntry) => { close(false); entry.element.click(); };
-  const runExtra = (extra: SectionDrawerExtra) => { close(false); extra.onSelect(); };
+  const goToTab = (entry: ScreenEntry) => { close(); entry.element.click(); };
+  const runExtra = (extra: SectionDrawerExtra) => { close(); extra.onSelect(); };
 
   const total = screen.sections.length + screen.tabs.length + extras.length;
   if (screen.sections.length + screen.tabs.length < MIN_SECTIONS && extras.length === 0) return null;
   if (typeof document === "undefined") return null;
-  const expanded = phase === "open";
   // Vai para o body: assim o posicionamento fixo não depende de quem monta o índice.
-  return createPortal(<>
-    <button
+  return <>
+    {createPortal(<button
       ref={handleRef}
       type="button"
       className={`${glassStyles.glass} ${styles.handle}`}
       aria-haspopup="dialog"
-      aria-expanded={expanded}
+      aria-expanded={open}
       aria-label={`Abrir índice desta tela, ${total} partes`}
-      tabIndex={expanded ? -1 : undefined}
-      onClick={openPanel}
+      tabIndex={open ? -1 : undefined}
+      onClick={() => setOpen(true)}
     >
       <span className={styles.handleCount} aria-hidden="true">{total}</span>
       <span className={styles.handleTrack} aria-hidden="true" />
-    </button>
-    {phase !== "closed" ? <>
-      <div className={styles.scrim} data-state={phase} aria-hidden="true" onClick={dismiss} />
-      <IndexPanel
-        panelRef={panelRef}
-        phase={phase}
-        screen={screen}
-        current={current}
-        progress={progressRef.current}
-        extras={extras}
-        onClose={dismiss}
-        onSection={goTo}
-        onTab={goToTab}
-        onExtra={runExtra}
-      />
-    </> : null}
-  </>, document.body);
+    </button>, document.body)}
+    <GlassSheet open={open} onClose={dismiss} animateExit={animateExit} eyebrow="Nesta tela" title={screen.title} closeLabel="Fechar índice" returnFocusRef={handleRef} panelRef={panelRef} bodyRef={bodyRef} style={{ "--read": progressRef.current } as CSSProperties}>
+      <IndexContent screen={screen} current={current} extras={extras} scrollerRef={bodyRef} onSection={goTo} onTab={goToTab} onExtra={runExtra} />
+    </GlassSheet>
+  </>;
 }

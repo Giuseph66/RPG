@@ -152,7 +152,7 @@ export function BookCreaturePicker({ creatures, expandedCatalog, replacing = fal
           {expanded.entries.map((entry) => <li key={entry.id}>
             <button type="button" className={styles.row} aria-pressed={entry.id === selectedId} onClick={() => setSelectedId(entry.id)}>
               <strong>{entry.name}</strong>
-              <span>{[entry.creatureType ? TYPE_LABELS[entry.creatureType] : undefined, entry.size ? SIZE_LABELS[entry.size] : undefined, `ND ${challengeText(entry.challengeRating)}`].filter(Boolean).join(" · ")}</span>
+              <span>{[entry.creatureType ? TYPE_LABELS[entry.creatureType] : undefined, entry.size ? SIZE_LABELS[entry.size] : undefined, `ND ${challengeText(entry.challengeRating ?? null)}`].filter(Boolean).join(" · ")}</span>
               <small>{[entry.armorClass === undefined ? undefined : `CA ${entry.armorClass}`, entry.hitPoints === undefined ? undefined : `PV ${entry.hitPoints}`, creatureSourceLabel(entry.sourceId)].filter(Boolean).join(" · ")}</small>
             </button>
           </li>)}

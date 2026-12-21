@@ -12,7 +12,7 @@ export const MAX_STACKED_NOTICES = 3;
 /** Revelações guardadas para a tela de notificações. */
 export const MAX_HISTORY = 60;
 
-const FIELD_ORDER: readonly CreatureField[] = ["name", "kind", "image", "appearance", "race", "description", "hitPoints", "armorClass", "abilities", "statBlock"];
+const FIELD_ORDER: readonly CreatureField[] = ["name", "kind", "markers", "image", "appearance", "race", "description", "hitPoints", "armorClass", "abilities", "statBlock"];
 
 export interface RevealNotice {
   readonly creatureId: string;

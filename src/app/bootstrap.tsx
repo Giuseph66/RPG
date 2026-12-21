@@ -44,6 +44,7 @@ import { createInventoryDispatcher } from "@application/character/inventory-disp
 import { createCampaignDispatcher } from "@application/campaign/campaign-dispatcher";
 import { createLocalCampaignCleanupManifestReader } from "@application/campaign/cleanup-manifest-reader";
 import { createCreatureService } from "@application/campaign/creature-service";
+import { createMarkerService } from "@application/campaign/marker-service";
 import { createItemService, type ItemService } from "@application/campaign/item-service";
 import { createCampaignEquipmentRegistry } from "@application/campaign/campaign-equipment";
 import { buildEquipmentDefinition } from "@domain/campaign/items";
@@ -173,7 +174,7 @@ function decodeImportedAsset(asset: BackupEnvelope["assets"][number]): Asset {
  * registro existente (IDs são sempre novos), então não há nada para preservar.
  */
 function commitBackupEnvelope(database: IDBDatabase, clock: { readonly now: () => string }, input: { readonly envelope: BackupEnvelope; readonly mode: ImportMode }): Promise<Result<{ readonly rootId: BackupEnvelope["rootId"] }, AppError>> {
-  const stores = [STORE_NAMES.characters, STORE_NAMES.campaigns, STORE_NAMES.journalEntries, STORE_NAMES.maps, STORE_NAMES.rolls, STORE_NAMES.favorites, STORE_NAMES.assets, STORE_NAMES.recovery, STORE_NAMES.creatures, STORE_NAMES.sightings, STORE_NAMES.guesses, STORE_NAMES.proposals, STORE_NAMES.itemProposals, STORE_NAMES.campaignItems];
+  const stores = [STORE_NAMES.characters, STORE_NAMES.campaigns, STORE_NAMES.journalEntries, STORE_NAMES.maps, STORE_NAMES.rolls, STORE_NAMES.favorites, STORE_NAMES.assets, STORE_NAMES.recovery, STORE_NAMES.creatures, STORE_NAMES.sightings, STORE_NAMES.guesses, STORE_NAMES.proposals, STORE_NAMES.itemProposals, STORE_NAMES.campaignItems, STORE_NAMES.sessions];
   return runTransaction(database, stores, "readwrite", async (tx) => {
     const { envelope, mode } = input;
     const now = clock.now();
@@ -201,6 +202,7 @@ function commitBackupEnvelope(database: IDBDatabase, clock: { readonly now: () =
     for (const record of envelope.records.proposals ?? []) await put(STORE_NAMES.proposals, record);
     for (const record of envelope.records.itemProposals ?? []) await put(STORE_NAMES.itemProposals, record);
     for (const record of envelope.records.campaignItems ?? []) await put(STORE_NAMES.campaignItems, record);
+    for (const record of envelope.records.sessions ?? []) await put(STORE_NAMES.sessions, record);
     // O envelope expõe DiceRoll diretamente, mas o store local mantém o wrapper
     // `StoredRoll` usado pelo DiceHistoryRepository. Gravar o DiceRoll cru faria a
     // importação parecer bem-sucedida e corromperia o histórico na próxima leitura.
@@ -229,7 +231,7 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
 function resetLocalData(database: IDBDatabase, clock: { readonly now: () => string }, request: { readonly scope: ResetScope }): Promise<Result<void, AppError>> {
   const byScope: Record<ResetScope, readonly string[]> = {
     characters: [STORE_NAMES.characters, STORE_NAMES.drafts],
-    campaigns: [STORE_NAMES.campaigns, STORE_NAMES.journalEntries, STORE_NAMES.maps, STORE_NAMES.creatures, STORE_NAMES.sightings, STORE_NAMES.guesses, STORE_NAMES.proposals, STORE_NAMES.itemProposals, STORE_NAMES.campaignItems],
+    campaigns: [STORE_NAMES.campaigns, STORE_NAMES.journalEntries, STORE_NAMES.maps, STORE_NAMES.creatures, STORE_NAMES.sightings, STORE_NAMES.guesses, STORE_NAMES.markers, STORE_NAMES.proposals, STORE_NAMES.itemProposals, STORE_NAMES.campaignItems],
     assets: [STORE_NAMES.assets],
     "dice-history": [STORE_NAMES.rolls],
     all: Object.values(STORE_NAMES),
@@ -495,6 +497,13 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
       const uid = auth?.currentSession()?.uid;
       return uid ? asAccountId(uid) : localIdentity.accountId;
     },
+    clock,
+    idGenerator,
+  });
+  const markerService = createMarkerService({
+    repository: journeyRepository,
+    unitOfWork: new IndexedDbUnitOfWork(database),
+    syncOutbox: createSyncOutboxService(gatedOutboxRepository),
     clock,
     idGenerator,
   });
@@ -821,6 +830,7 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
       campaigns: campaignRepository,
       assets: assetRepository,
       journey: journeyRepository,
+      sessions: sessionRepository,
       appVersion: "0.0.0",
       now: () => clock.now(),
       idGenerator,
@@ -905,6 +915,7 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
       getLocalAsset: (assetId) => assets.getLocal(assetId),
       creatures: creatureRuntime,
       items: itemService,
+      markers: markerService,
       mapPublication,
       journalDraftState: () => journalDispatcher.getDraftState(),
       dataManagement: { service: dataManagement, previewImport: (envelope) => backup.previewImport(envelope) },

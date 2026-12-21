@@ -163,8 +163,8 @@ describe("CreatureService", () => {
     const created = await service.create(campaignId, content);
     if (!created.ok) throw new Error(created.error.message);
     const first = await service.saveGuess({ campaignId, creatureId: created.value.id, accountId: tester, kind: "animal", name: "Lobão", note: "Uivou três vezes" });
-    const second = await service.saveGuess({ campaignId, creatureId: created.value.id, accountId: tester, kind: "enemy", name: "Lobão", note: "Atacou a carroça", fields: { hitPoints: " uns 30 ", race: "", armorClass: "15" } });
-    expect(second.ok && second.value.fields).toEqual({ hitPoints: "uns 30", armorClass: "15" });
+    const second = await service.saveGuess({ campaignId, creatureId: created.value.id, accountId: tester, kind: "enemy", name: "Lobão", note: "Atacou a carroça", fields: { hitPoints: " 30 ", race: "", armorClass: "15" } });
+    expect(second.ok && second.value.fields).toEqual({ hitPoints: "30", armorClass: "15" });
     expect(first.ok && second.ok).toBe(true);
     const guesses = queued.filter((item) => item.aggregateType === "guess");
     expect(guesses.map((item) => [item.aggregateId, item.baseRevision])).toEqual([[`${created.value.id}__${tester}`, 0], [`${created.value.id}__${tester}`, 1]]);

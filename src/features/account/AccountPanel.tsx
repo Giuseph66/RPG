@@ -217,7 +217,7 @@ export function AccountPanel({ auth, availability, onBackToLocal, membership, sy
             {sync.label}
           </InlineStatus>
         </div>
-        {membership && session ? <Button className={styles.profileEdit} variant="secondary" onClick={() => document.getElementById("account-name")?.focus()}><User size={17} aria-hidden="true" /> Editar perfil</Button> : null}
+        {membership && session ? <Button className={styles.profileEdit} variant="secondary" onClick={() => document.getElementById("account-name")?.focus()}><span className={styles.profileEditContent}><User className={styles.profileEditIcon} size={17} aria-hidden="true" /><span>Editar perfil</span></span></Button> : null}
       </section>
 
       {onOpenSettings ? <button type="button" className={styles.settingsEntry} onClick={onOpenSettings}>
@@ -244,11 +244,13 @@ export function AccountPanel({ auth, availability, onBackToLocal, membership, sy
                 <p className={styles.sessionMeta}>UID: {session.uid}</p>
                 {membership ? <div className={styles.profileForm}>
                   <Input id="account-name" label="Nome na mesa" value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={80} />
-                  <p className={styles.roleHint}>Papel escolhido na criação da conta: <strong>{preferredRole === "master" ? "Mestre" : "Colaborador"}</strong>. Não pode ser alterado depois.</p>
-                  <Button variant="secondary" busy={busy} disabled={busy} onClick={() => void saveProfile()}>Salvar perfil</Button>
+                  <p className={styles.roleHint}>Papel escolhido na criação da conta: <strong>{preferredRole === "master" ? "Mestre" : "Jogador"}</strong>. Não pode ser alterado depois.</p>
                   {profileMessage ? <InlineStatus tone={profileMessage.includes("salvo") ? "success" : "error"}>{profileMessage}</InlineStatus> : null}
                 </div> : null}
-                <Button variant="secondary" busy={busy} disabled={busy} onClick={() => void signOut()}>Sair da conta</Button>
+                <div className={styles.actions}>
+                  {membership ? <Button busy={busy} disabled={busy} onClick={() => void saveProfile()}>Salvar perfil</Button> : null}
+                  <Button variant="secondary" busy={busy} disabled={busy} onClick={() => void signOut()}>Sair da conta</Button>
+                </div>
               </div>
             </SectionCard>
           ) : (
@@ -273,7 +275,7 @@ export function AccountPanel({ auth, availability, onBackToLocal, membership, sy
                   <p className={styles.roleHint}>Sua escolha vale como preferência. O acesso é definido pelo vínculo de cada mesa.</p>
                   <label className={styles.roleOption}>
                     <input type="radio" name="preferred-role" value="player" checked={preferredRole === "player"} onChange={() => setPreferredRole("player")} />
-                    <span><strong>Colaborador</strong><small>Participar das mesas para as quais receber convite.</small></span>
+                    <span><strong>Jogador</strong><small>Participar das mesas para as quais receber convite.</small></span>
                   </label>
                   <label className={styles.roleOption}>
                     <input type="radio" name="preferred-role" value="master" checked={preferredRole === "master"} onChange={() => setPreferredRole("master")} />
@@ -300,7 +302,8 @@ export function AccountPanel({ auth, availability, onBackToLocal, membership, sy
             </div>
           </SectionCard> : null}
         </div>
-        <aside className={styles.secondaryColumn} aria-label="Apoio da conta">
+       <aside className={styles.secondaryColumn} aria-label="Apoio da conta">
+          {/* 
           <SectionCard heading="Mesa compartilhada" headingLevel={2}>
             <div className={styles.collaborationEntry}>
               <CampaignSigil title="Selo da mesa compartilhada" />
@@ -308,11 +311,12 @@ export function AccountPanel({ auth, availability, onBackToLocal, membership, sy
               <Button variant="secondary" disabled={!onOpenCollaboration} disabledReason={!onOpenCollaboration ? "A rota de colaboração ainda não foi conectada pelo shell." : undefined} onClick={onOpenCollaboration}>{preferredRole === "master" ? "Abrir painel do mestre" : "Abrir colaboração"}</Button>
             </div>
           </SectionCard>
+          */}
           <SectionCard heading="Configurações da conta" headingLevel={2}>
             <div className={styles.settingsList}>
               <div className={[styles.settingRow, styles.preferencesRow].join(" ")}><Gear size={21} aria-hidden="true" /><div><strong>Preferências</strong><span>Opções da aplicação ficam neste dispositivo.</span></div>{onOpenSettings ? <Button size="sm" variant="ghost" onClick={onOpenSettings}>Abrir</Button> : null}</div>
               <div className={styles.settingRow}><ArrowsClockwise size={21} aria-hidden="true" /><div><strong>Sincronização de dados</strong><span>{sync.description}</span></div></div>
-              <details className={styles.credits}><summary>Créditos e licenças</summary><div><p>Ícones funcionais: Phosphor Icons, MIT.</p><p>Ícones de fantasia: Game-icons via <code>react-icons/gi</code>, CC BY 3.0.</p><a href="https://phosphoricons.com/">Phosphor Icons</a><a href="https://game-icons.net/">Game-icons.net</a><a href="https://creativecommons.org/licenses/by/3.0/">Licença CC BY 3.0</a><p>Registro completo: <code>src/assets/icons/ATTRIBUTION.md</code>.</p></div></details>
+              <details className={styles.credits}><summary>Créditos e licenças</summary><div><p>Ícones funcionais: Phosphor Icons, MIT.</p><p>Ícones de fantasia: Game-icons via <code>react-icons/gi</code>, CC BY 3.0.</p><a href="https://phosphoricons.com/">Phosphor Icons</a><a href="https://game-icons.net/">Game-icons.net</a><a href="https://creativecommons.org/licenses/by/3.0/">Licença CC BY 3.0</a><p></p></div></details>
               {session ? <div className={styles.settingRow}><Check size={21} aria-hidden="true" /><div><strong>Conta autenticada</strong><span>Identidade: {session.uid}</span></div></div> : <div className={styles.settingRow}><WifiSlash size={21} aria-hidden="true" /><div><strong>Modo local</strong><span>Sem sessão remota; nada é apresentado como sincronizado.</span></div></div>}
             </div>
           </SectionCard>

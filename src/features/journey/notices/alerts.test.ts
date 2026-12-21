@@ -13,7 +13,7 @@ function environment(over: { visible?: boolean; permission?: AlertPermission } =
     permission: () => over.permission ?? "granted",
     playSound: vi.fn(async () => true),
     vibrate: vi.fn(() => true),
-    show: vi.fn(async () => true),
+    show: vi.fn(async (..._args: Parameters<AlertEnvironment["show"]>) => true),
   } satisfies AlertEnvironment;
   return env;
 }

@@ -31,7 +31,7 @@
 import { type AppError, appError, type Result } from "@domain/contracts/errors";
 import { asRevision } from "@domain/contracts/versioning";
 import { asUuid, type RulesetRef, type Uuid } from "@domain/contracts/ids";
-import { createCampaign, prepareCampaignDeletion } from "@domain/campaign/journal";
+import { createCampaign, prepareCampaignDeletion, updateCampaign } from "@domain/campaign/journal";
 import { type CampaignIntent } from "@features/journey/campaign/types";
 
 import { type CampaignRepository } from "@application/ports/campaign-repository";
@@ -111,6 +111,32 @@ export function createCampaignDispatcher(options: CampaignDispatcherOptions): (i
     if (!selected.ok) fail(selected.error, intent);
   }
 
+  /** Edita nome e descrição da campanha ativa (a única que a tela mostra para editar). */
+  async function handleUpdate(intent: Extract<CampaignIntent, { kind: "update-campaign" }>): Promise<void> {
+    const id = toUuid(intent.campaignId, "campaignId");
+    if (!id.ok) {
+      fail(id.error, intent);
+      return;
+    }
+    const active = campaignService.store.getSnapshot().value;
+    if (!active || active.id !== id.value) {
+      fail(appError.validation("campaignId", "Abra a campanha antes de editar o nome e a descrição."), intent);
+      return;
+    }
+    const next = updateCampaign(active, { name: intent.name.trim(), description: intent.description });
+    if (!next.ok) {
+      fail(mapJournalError(next.error), intent);
+      return;
+    }
+    const updated = campaignService.update(() => next.value, true);
+    if (!updated.ok) {
+      fail(updated.error, intent);
+      return;
+    }
+    const saved = await campaignService.save();
+    if (!saved.ok) fail(saved.error, intent);
+  }
+
   async function handleSelect(intent: Extract<CampaignIntent, { kind: "select-campaign" | "switch-campaign" }>): Promise<void> {
     const id = toUuid(intent.campaignId, "campaignId");
     if (!id.ok) {
@@ -162,6 +188,9 @@ export function createCampaignDispatcher(options: CampaignDispatcherOptions): (i
     switch (intent.kind) {
       case "create-campaign":
         void handleCreate(intent);
+        return;
+      case "update-campaign":
+        void handleUpdate(intent);
         return;
       case "select-campaign":
       case "switch-campaign":

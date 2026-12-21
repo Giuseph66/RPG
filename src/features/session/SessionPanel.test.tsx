@@ -110,7 +110,7 @@ describe("SessionPanel", () => {
     await mounted.unmount();
   });
 
-  type Item = ReturnType<typeof plannedSession> & { notes: string; title: string; status: "planned" | "active" | "ended" };
+  type Item = Omit<ReturnType<typeof plannedSession>, "notes" | "title" | "status"> & { notes: string; title: string; status: "planned" | "active" | "ended" };
   /** Serviço com memória: grava, sobe a revisão e devolve conflito como o real. */
   function liveSession(...initial: Item[]) {
     const items = new Map(initial.map((item) => [String(item.id), item]));
@@ -127,6 +127,7 @@ describe("SessionPanel", () => {
       setAttendance: vi.fn(async (id: unknown, _account: unknown, attendance: unknown) => change("presença", id, { attendance })),
       end: vi.fn(async (id: unknown, _account: unknown, summary?: string) => change("encerrar", id, { status: "ended", ...(summary === undefined ? {} : { summary }) })),
       reopen: vi.fn(async (id: unknown) => change("reabrir", id, { status: "active" })),
+      delete: vi.fn(async (id: unknown) => { order.push("excluir"); items.delete(String(id)); return ok(undefined); }),
       setEncounter: vi.fn(async (id: unknown, _account: unknown, encounter: unknown) => change("combate", id, { encounter })),
       finishCombat: vi.fn(async (id: unknown) => { const { encounter, combats = [] } = items.get(String(id)) as unknown as { encounter: object; combats?: object[] }; return change("fim do combate", id, { encounter: undefined, combats: [...combats, { ...encounter, id: `c${combats.length}`, endedAt: "2026-01-01T00:00:00Z" }] }); }),
     });
@@ -350,6 +351,25 @@ describe("SessionPanel", () => {
       await pressDialog("Reabrir sessão"); await wait(0);
       expect(items.get(String(active.id))!.status).toBe("active");
       expect(mounted.container.textContent).toContain("Iniciar combate");
+      await mounted.unmount();
+    });
+
+    it("excluir sessão pede confirmação, apaga só a escolhida e a outra continua na lista", async () => {
+      const active = { ...plannedSession(), number: 4, title: "Agora", status: "active" } as Item;
+      const other = { ...plannedSession(), id: asUuid("00000000-0000-4000-8000-0000000000a2"), number: 3, title: "Antes" } as Item;
+      const { service, items } = liveSession(active, other);
+      const mounted = await mount(panel(service));
+      await press(mounted.container, "Excluir sessão"); await wait(0);
+      expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Excluir sessão");
+      // Cancelar não apaga nada.
+      await pressDialog("Cancelar"); await wait(0);
+      expect(items.size).toBe(2);
+      await press(mounted.container, "Excluir sessão"); await wait(0);
+      await pressDialog("Excluir sessão"); await wait(0);
+      expect(service.delete).toHaveBeenCalledWith(active.id, accountId);
+      expect(items.has(String(active.id))).toBe(false);
+      expect(mounted.container.textContent).not.toContain("Agora");
+      expect(mounted.container.textContent).toContain("Antes");
       await mounted.unmount();
     });
 

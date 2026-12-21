@@ -16,6 +16,7 @@ import {
   projectSighting,
   revealFor,
   setRevealField,
+  setRevealMarker,
   setRevealPresence,
   sightingId,
   leadingInteger,
@@ -52,6 +53,20 @@ function wolf(): CreatureRecord {
 }
 
 describe("revelações de criaturas", () => {
+  it("revela marcadores separadamente e preserva revelações antigas", () => {
+    const creature = { ...wolf(), markers: [{ id: "a", name: "Aliado", color: "green" as const }, { id: "b", name: "Suspeito", color: "red" as const }] };
+    const legacy = setRevealField(creature, [tester], "markers", true);
+    const first = setRevealMarker(legacy, [tester], "b", false);
+    const second = setRevealMarker(first, [ana], "b", true);
+    const projected = (account: typeof tester) => projectSighting(second, revealFor(second, account)!, { createdAt: at, updatedAt: at }, asRevision(0)).revealed.markers;
+    expect(projected(tester)?.map((marker) => marker.id)).toEqual(["a"]);
+    expect(projected(ana)?.map((marker) => marker.id)).toEqual(["b"]);
+    const persisted = JSON.parse(JSON.stringify(second)) as CreatureRecord;
+    const changed = setRevealField(persisted, [tester], "name", true);
+    expect(projectSighting(changed, revealFor(changed, tester)!, { createdAt: at, updatedAt: at }, asRevision(0)).revealed.markers?.map((marker) => marker.id)).toEqual(["a"]);
+    expect(projectSighting(legacy, revealFor(legacy, tester)!, { createdAt: at, updatedAt: at }, asRevision(0)).revealed.markers).toHaveLength(2);
+  });
+
   it("revela apenas a presença sem nenhum detalhe", () => {
     const creature = setRevealPresence(wolf(), [tester], true);
     const sighting = projectSighting(creature, revealFor(creature, tester)!, { createdAt: at, updatedAt: at }, asRevision(0));

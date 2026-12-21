@@ -17,27 +17,11 @@
 .handleTrack { position: relative; z-index: 3; overflow: hidden; width: 2px; height: 1.05rem; background: color-mix(in srgb, var(--color-secondary) 22%, transparent); border-radius: 2px; }
 .handleTrack::after { position: absolute; inset: 0; background: var(--color-secondary); content: ""; transform: scaleY(var(--read, 0)); transform-origin: top; }
 
-/* ---------- Fundo ---------- */
-/* Escurece mais perto do cartão; a página continua visível e o toque fora fecha. */
-.scrim { position: fixed; z-index: var(--z-backdrop); inset: 0; background: linear-gradient(270deg, rgba(0, 0, 0, .52), rgba(0, 0, 0, .14) 70%); touch-action: none; animation: scrim-in .24s ease-out both; }
-.scrim[data-state="closing"] { animation: scrim-out .17s ease-in both; }
 
-/* ---------- Cartão ---------- */
-/* .panel[role="dialog"] pesa mais que .glass: o raio daqui vale. O raio precisa bater com PANEL_RADIUS. */
-.panel[role="dialog"] { position: fixed; z-index: var(--z-overlay); top: calc(var(--app-bar-height, 4.75rem) + var(--spacing-sm)); right: var(--spacing-sm); bottom: calc(var(--size-nav-height, 64px) + env(safe-area-inset-bottom) + var(--spacing-lg)); display: flex; flex-direction: column; box-sizing: border-box; width: min(68vw, 18.5rem); height: fit-content; max-height: calc(100dvh - var(--app-bar-height, 4.75rem) - var(--size-nav-height, 64px) - env(safe-area-inset-bottom) - 1.5rem); margin-block: auto; overflow: hidden; color: var(--color-text); border-radius: 22px; outline: none; transform-origin: 100% 50%; animation: panel-in .3s cubic-bezier(.22, 1, .36, 1) both; }
-.panel[data-state="closing"] { animation: panel-out .17s cubic-bezier(.4, 0, 1, 1) both; pointer-events: none; }
 
-.head { position: relative; z-index: 3; flex: 0 0 auto; display: flex; align-items: center; gap: var(--spacing-xs); padding: var(--spacing-xs) var(--spacing-xs) var(--spacing-xs) var(--spacing-md); border-bottom: 1px solid color-mix(in srgb, var(--color-secondary) 24%, transparent); }
-.title { display: grid; flex: 1 1 auto; min-width: 0; gap: .05rem; }
-.eyebrow { color: var(--color-secondary); font: 800 .62rem/1.2 var(--typography-body-font-family); letter-spacing: .18em; text-transform: uppercase; }
-.title strong { overflow: hidden; color: var(--color-text); font: 600 .9rem/1.25 var(--typography-heading-font-family); text-overflow: ellipsis; white-space: nowrap; }
-.close { display: grid; flex: 0 0 auto; place-items: center; width: var(--size-touch-target, 44px); height: var(--size-touch-target, 44px); margin: -.2rem -.15rem -.2rem 0; padding: 0; color: var(--color-text-muted); background: none; border: 0; border-radius: 50%; cursor: pointer; }
-.close:hover { color: var(--color-text); }
-.close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -6px; }
 
 /* Só a lista rola: o filete dourado da borda fica parado. */
-.index { position: relative; z-index: 3; flex: 1 1 auto; display: grid; align-content: start; gap: var(--spacing-md); min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--spacing-sm) var(--spacing-sm) var(--spacing-md); scrollbar-width: none; }
-.index::-webkit-scrollbar { display: none; }
+.index { display: grid; align-content: start; gap: var(--spacing-md); }
 .index section { display: grid; gap: .3rem; }
 .index h3 { display: flex; align-items: center; gap: .35rem; margin: 0; padding: 0 var(--spacing-xs); color: color-mix(in srgb, var(--color-secondary) 82%, var(--color-text)); font: 800 .6rem/1.4 var(--typography-body-font-family); letter-spacing: .16em; text-transform: uppercase; }
 .index h3 svg { opacity: .8; }
@@ -75,15 +59,7 @@
 .extraIcon { display: grid; place-items: center; color: var(--color-secondary); }
 .extraCaret { margin-left: auto; color: var(--color-text-muted); }
 
-@keyframes panel-in { from { opacity: 0; transform: translate3d(1.25rem, 0, 0) scale(.94); } }
-@keyframes panel-out { to { opacity: 0; transform: translate3d(.9rem, 0, 0) scale(.97); } }
-@keyframes scrim-in { from { opacity: 0; } }
-@keyframes scrim-out { to { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   button.handle, .toc::after, .toc button::after { transition: none; }
-  .panel[role="dialog"], .scrim { animation: none; }
-}
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .scrim { background: rgba(0, 0, 0, .55); }
 }

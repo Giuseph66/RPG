@@ -799,6 +799,52 @@ service cloud.firestore {
           (campaignOwner(campaignId) || (activeMember(campaignId, request.auth.uid) && resource.data.accountId == request.auth.uid));
       }
 
+      // Marcadores do Elenco: um documento por marcador, só o dono escreve.
+      // self: só o dono lê. master: o jogador mostra ao mestre. table: o mestre mostra à mesa.
+      match /markers/{markerId} {
+        function markerShape(data) {
+          return hasCampaignRecordIdentity(data, campaignId, markerId) &&
+            data.accountId is string && data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+            data.color in ['gold', 'red', 'green', 'blue', 'violet', 'teal', 'orange', 'gray'] &&
+            data.scope in ['self', 'master', 'table'] &&
+            data.creatureIds is list && data.creatureIds.size() <= 200 &&
+            data.visibleTo is list && data.visibleTo.size() <= 60 &&
+            (data.scope == 'table' ? data.visibleTo.size() >= 1 : data.visibleTo.size() == 0);
+        }
+        // Mesmo formato de mapVisible: a consulta por visibleTo precisa provar a regra por esse campo.
+        // visibleTo fica vazio fora da mesa (markerShape), então só marcador da mesa passa aqui.
+        function markerInMesa(data) {
+          return request.auth.uid in data.visibleTo || '*' in data.visibleTo;
+        }
+        function markerReadable(data) {
+          return (data.scope == 'master' && campaignOwner(campaignId)) ||
+            markerInMesa(data) ||
+            data.accountId == request.auth.uid;
+        }
+        allow get: if campaignMember(campaignId) && (resource == null ||
+          (hasCampaignRecordIdentity(resource.data, campaignId, markerId) && markerReadable(resource.data)));
+        // Cada consulta permitida tem a sua regra: o Firestore prova a regra pelo filtro da consulta,
+        // e um erro numa ramificação não derruba as outras.
+        allow list: if campaignOwner(campaignId);
+        allow list: if campaignMember(campaignId) && request.auth.uid == resource.data.accountId;
+        allow list: if campaignMember(campaignId) && request.auth.uid in resource.data.visibleTo;
+        allow list: if campaignMember(campaignId) && '*' in resource.data.visibleTo;
+        // Jogador: todo marcador dele é 'master' (o mestre vê tudo). Mestre: 'self' ou 'table', nunca 'master'.
+        function scopeFitsRole(data) {
+          return campaignOwner(campaignId) ? data.scope != 'master' : data.scope == 'master';
+        }
+        allow create: if campaignMember(campaignId) && markerShape(request.resource.data) && scopeFitsRole(request.resource.data) &&
+          request.resource.data.accountId == request.auth.uid && request.resource.data.ownerUid == request.auth.uid &&
+          (request.resource.data.scope != 'table' || campaignOwner(campaignId));
+        allow update: if campaignMember(campaignId) && markerShape(resource.data) && markerShape(request.resource.data) &&
+          resource.data.accountId == request.auth.uid && request.resource.data.accountId == request.auth.uid &&
+          (request.resource.data.scope != 'table' || campaignOwner(campaignId)) && scopeFitsRole(request.resource.data) &&
+          protectedFieldsUnchanged(resource.data, request.resource.data) && revisionAdvances(resource.data, request.resource.data);
+        // O dono apaga o seu; o mestre também (limpeza da campanha). Não expõe nada: só apaga por ID conhecido.
+        allow delete: if hasCampaignRecordIdentity(resource.data, campaignId, markerId) &&
+          (resource.data.accountId == request.auth.uid || campaignOwner(campaignId));
+      }
+
       match /sessions/{sessionId} {
         // Session notes and attendance are campaign data. Active members can
         // read them; only the campaign master can mutate them.

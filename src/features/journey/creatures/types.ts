@@ -1,5 +1,6 @@
 import type { CreatureContent, CreatureGuess, CreatureKind, CreatureProposal, CreatureRecord, CreatureSighting } from "@domain/campaign/creatures";
 import type { CastFavorites } from "@domain/campaign/creatures/favorites";
+import type { CreatureMarker, MarkerContent } from "@domain/campaign/creatures/markers";
 import type { RevealNotice } from "@domain/campaign/creatures/reveal-notices";
 import type { AppError, Result } from "@domain/contracts/errors";
 import type { AccountId, EntityId, Uuid } from "@domain/contracts/ids";
@@ -42,6 +43,11 @@ export interface CreatureBoardProps extends CreatureSheetTools, CreatureImagePro
   readonly creatures: readonly CreatureRecord[];
   readonly guesses?: readonly CreatureGuess[];
   readonly players?: readonly JourneyPlayer[];
+  /** Favoritos do mestre (só neste aparelho), como os do jogador. */
+  readonly favorites?: CastFavorites;
+  readonly onToggleFavorite?: (creatureId: string) => void;
+  readonly onFavoriteNote?: (creatureId: string, note: string) => void;
+  readonly markers?: CastMarkers;
   readonly loading?: boolean;
   readonly error?: string;
   readonly onCreate?: (content: CreatureContent) => Promise<Result<CreatureRecord, AppError>>;
@@ -71,6 +77,9 @@ export interface GuessDraft {
 export interface PlayerCreatureBoardProps extends CreatureImageProps {
   /** Favoritos pessoais deste aparelho (mensagem curta incluída); ausente, o recurso não aparece. */
   readonly favorites?: CastFavorites;
+  /** Anotações pessoais por criatura (só neste aparelho), com ou sem favorito. */
+  readonly notes?: Readonly<Record<string, string>>;
+  readonly markers?: CastMarkers;
   readonly onToggleFavorite?: (creatureId: string) => void;
   readonly onFavoriteNote?: (creatureId: string, note: string) => void;
   /** O que o mestre revelou e o jogador ainda não abriu. */
@@ -93,3 +102,18 @@ export interface PlayerCreatureBoardProps extends CreatureImageProps {
 }
 
 export type CreatureFilter = "all" | CreatureKind;
+
+/** Marcadores do Elenco que esta pessoa vê, e o que ela pode fazer com os dela. */
+export interface CastMarkers {
+  readonly markers: readonly CreatureMarker[];
+  readonly loading?: boolean;
+  readonly accountId: AccountId;
+  readonly isMaster: boolean;
+  readonly campaignId: Uuid;
+  /** Nome de cada jogador (visão do mestre, "Como os jogadores veem"). */
+  readonly playerNames?: ReadonlyMap<string, string>;
+  readonly onCreate: (content: MarkerContent) => Promise<Result<CreatureMarker, AppError>>;
+  readonly onUpdate: (id: Uuid, content: MarkerContent) => Promise<Result<CreatureMarker, AppError>>;
+  readonly onRemove: (id: Uuid) => Promise<Result<void, AppError>>;
+  readonly onToggleCreature: (id: Uuid, creatureId: Uuid) => Promise<Result<CreatureMarker, AppError>>;
+}

@@ -1,8 +1,9 @@
 import { useState } from "react";
 
-import { AppModal, Button, InlineStatus, Input } from "@components/ui";
-import { Compass, Plus, Trash } from "@phosphor-icons/react";
+import { Button, InlineStatus } from "@components/ui";
+import { Compass, DownloadSimple, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
 
+import { CreateCampaignDialog, DeleteCampaignDialog, EditCampaignDialog } from "./CampaignDialogs";
 import type { CampaignIntent, CampaignPanelProps, JourneySectionId } from "./types";
 import styles from "./campaign.module.css";
 
@@ -15,25 +16,21 @@ const SECTION_LINKS: Readonly<Record<JourneySectionId, { readonly label: string;
   npcs: { label: "Elenco", action: "Ver criaturas →", stat: "creatures" },
 };
 
-export function CampaignPanel({ campaigns, activeCampaignId, activeCampaignName, overviewStats, activityStats, onOpenSection, metrics, sectionLinks = ["map", "journal", "sessions"], canDelete = true, eyebrow = "Jornada · visão geral", draftPending = false, status = "idle", error, onIntent, className }: CampaignPanelProps) {
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
+export function CampaignPanel({ campaigns, activeCampaignId, activeCampaignName, overviewStats, activityStats, onOpenSection, metrics, sectionLinks = ["map", "journal", "sessions"], canDelete = true, canEdit = canDelete, backup, eyebrow = "Jornada · visão geral", draftPending = false, status = "idle", error, onIntent, className }: CampaignPanelProps) {
   const [createOpen, setCreateOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string>();
-  const [deleteScope, setDeleteScope] = useState<"campaign-only" | "campaign-and-content">("campaign-and-content");
-  const [backupConfirmed, setBackupConfirmed] = useState(false);
-  const [formError, setFormError] = useState("");
+  const [exportNote, setExportNote] = useState<{ readonly tone: "done" | "error"; readonly text: string }>();
   const deleteTarget = campaigns.find((campaign) => campaign.id === deleteId);
   const activeCampaign = campaigns.find((campaign) => campaign.id === activeCampaignId);
-  const requestCreate = () => {
-    if (!name.trim()) { setFormError("Informe um nome para a campanha."); return; }
-    setFormError("");
-    send(onIntent, { kind: "create-campaign", name: name.trim(), description });
-    setName(""); setDescription("");
-    setCreateOpen(false);
-  };
+  const disabled = !onIntent || status === "saving";
   const requestSelect = (campaignId: string) => send(onIntent, draftPending ? { kind: "switch-campaign", campaignId } : { kind: "select-campaign", campaignId });
-  const confirmDelete = () => { if (!deleteId || !backupConfirmed) return; send(onIntent, { kind: "delete-campaign", campaignId: deleteId, scope: deleteScope, backupConfirmed: true }); setDeleteId(undefined); setBackupConfirmed(false); };
+  const exportActive = async () => {
+    if (!backup || !activeCampaign) return;
+    setExportNote(undefined);
+    const result = await backup.exportCampaign(activeCampaign.id);
+    setExportNote(result.ok ? { tone: "done", text: "Backup baixado. Para usar de novo, importe ao criar uma campanha." } : { tone: "error", text: result.message });
+  };
 
   return (
     <section className={[styles.panel, className ?? ""].filter(Boolean).join(" ")} aria-labelledby="campaign-panel-title">
@@ -57,19 +54,20 @@ export function CampaignPanel({ campaigns, activeCampaignId, activeCampaignName,
           ]).map((metric) => <div key={metric.label}><span>{metric.label}</span><strong>{metric.value}</strong></div>)}
         </div>
         <div className={styles.activityLinks} aria-label="Conteúdo da campanha">{sectionLinks.map((id) => { const link = SECTION_LINKS[id]; return <button key={id} type="button" onClick={() => onOpenSection?.(id)}><span>{link.label}</span><strong>{activityStats?.[link.stat] ?? "—"}</strong><small>{link.action}</small></button>; })}</div>
-        <div className={styles.campaignFooter}><span>Campanha selecionada · {campaigns.length} {campaigns.length === 1 ? "campanha na mesa" : "campanhas na mesa"}</span>{activeCampaign && canDelete ? <Button size="sm" variant="ghost" onClick={() => setDeleteId(activeCampaign.id)}><Trash size={16} aria-hidden="true" /> Excluir campanha</Button> : null}</div>
+        <div className={styles.campaignFooter}><span>Campanha selecionada · {campaigns.length} {campaigns.length === 1 ? "campanha na mesa" : "campanhas na mesa"}</span>{activeCampaign ? <span className={styles.campaignFooterActions}>
+          {backup && canEdit ? <Button size="sm" variant="ghost" onClick={() => void exportActive()}><DownloadSimple size={16} aria-hidden="true" /> Exportar</Button> : null}
+          {canEdit ? <Button size="sm" variant="ghost" onClick={() => setEditOpen(true)} disabled={!onIntent}><PencilSimple size={16} aria-hidden="true" /> Editar campanha</Button> : null}
+          {canDelete ? <Button size="sm" variant="ghost" onClick={() => setDeleteId(activeCampaign.id)}><Trash size={16} aria-hidden="true" /> Excluir campanha</Button> : null}
+        </span> : null}</div>
+        {exportNote ? <InlineStatus tone={exportNote.tone === "done" ? "info" : "error"} assertive={exportNote.tone === "error"}>{exportNote.text}</InlineStatus> : null}
       </> : <div className={styles.emptyCampaign}><Compass size={28} weight="duotone" aria-hidden="true" /><p><strong>Nenhuma campanha selecionada</strong><span>Crie uma campanha para reunir mapas, pessoas, sessões e memórias.</span></p></div>}
-      <AppModal open={createOpen} title="Nova campanha" onClose={() => setCreateOpen(false)}>
-        <form className={styles.modalForm} onSubmit={(event) => { event.preventDefault(); requestCreate(); }}>
-          <p>Dê um nome à mesa. Você poderá organizar os detalhes durante a jornada.</p>
-          <Input label="Nome da campanha" required autoFocus value={name} error={formError || undefined} disabled={!onIntent || status === "saving"} onChange={(event) => { setName(event.currentTarget.value); if (formError) setFormError(""); }} />
-          <label className={styles.field}><span>Descrição (opcional)</span><textarea value={description} disabled={!onIntent || status === "saving"} onChange={(event) => setDescription(event.currentTarget.value)} rows={3} /></label>
-          <div className={styles.modalActions}><Button type="button" variant="ghost" onClick={() => setCreateOpen(false)}>Cancelar</Button><Button type="submit" disabled={!onIntent || status === "saving"}>Criar campanha</Button></div>
-        </form>
-      </AppModal>
-      <AppModal open={deleteTarget !== undefined} title={`Excluir ${deleteTarget?.name ?? "campanha"}`} onClose={() => { setDeleteId(undefined); setBackupConfirmed(false); }}>
-        <div className={styles.modalForm}><p>Defina o alcance da exclusão antes de confirmar.</p><div className={styles.deletionOptions}><label><span>Alcance da exclusão</span><select value={deleteScope} onChange={(event) => setDeleteScope(event.currentTarget.value as typeof deleteScope)}><option value="campaign-and-content">Campanha e todo o conteúdo</option><option value="campaign-only">Somente registro da campanha</option></select></label><label className={styles.checkbox}><input type="checkbox" checked={backupConfirmed} onChange={(event) => setBackupConfirmed(event.currentTarget.checked)} /> <span>Confirmei o backup ou a decisão de excluir sem backup.</span></label></div><div className={styles.modalActions}><Button variant="ghost" onClick={() => { setDeleteId(undefined); setBackupConfirmed(false); }}>Cancelar</Button><Button variant="danger" disabled={!backupConfirmed} onClick={confirmDelete}>Excluir campanha</Button></div></div>
-      </AppModal>
+      <CreateCampaignDialog open={createOpen} disabled={disabled} backup={backup} onClose={() => setCreateOpen(false)}
+        onCreate={(name, description) => { send(onIntent, { kind: "create-campaign", name, description }); setCreateOpen(false); }}
+        onImported={(campaignId) => { setCreateOpen(false); send(onIntent, { kind: "select-campaign", campaignId }); }} />
+      <EditCampaignDialog open={editOpen} disabled={disabled} campaign={activeCampaign} onClose={() => setEditOpen(false)}
+        onSave={(name, description) => { if (activeCampaign) send(onIntent, { kind: "update-campaign", campaignId: activeCampaign.id, name, description }); setEditOpen(false); }} />
+      <DeleteCampaignDialog open={deleteTarget !== undefined} campaignId={deleteTarget?.id} campaignName={deleteTarget?.name} backup={backup} onClose={() => setDeleteId(undefined)}
+        onConfirm={(scope) => { if (deleteId) send(onIntent, { kind: "delete-campaign", campaignId: deleteId, scope, backupConfirmed: true }); setDeleteId(undefined); }} />
     </section>
   );
 }

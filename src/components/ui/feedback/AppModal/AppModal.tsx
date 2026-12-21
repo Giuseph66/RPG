@@ -37,6 +37,8 @@ export interface AppModalProps {
    * Callers show the same content inline when there is no room for a second card.
    */
   aside?: { title: string; children: ReactNode; onClose?: () => void; className?: string };
+  /** Card lateral à esquerda do diálogo (ex.: anotações do mestre); mesmo formato de `aside`. */
+  asideStart?: { title: string; children: ReactNode; className?: string };
 }
 
 /**
@@ -64,14 +66,16 @@ export function AppModal({
   closeClassName,
   titleClassName,
   aside,
+  asideStart,
 }: AppModalProps) {
   const titleId = useId();
   const asideTitleId = useId();
+  const asideStartTitleId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
 
   // Com um card ao lado, o foco e a inércia do fundo cobrem os dois; o foco inicial vai ao diálogo.
-  useModalBehavior(aside ? stageRef : containerRef, { open, onClose, initialFocusRef: initialFocusRef ?? (aside ? containerRef : undefined) });
+  useModalBehavior(aside || asideStart ? stageRef : containerRef, { open, onClose, initialFocusRef: initialFocusRef ?? (aside || asideStart ? containerRef : undefined) });
 
   if (!open) return null;
 
@@ -109,16 +113,20 @@ export function AppModal({
 
   return (
     <div className={[styles.backdrop, fullScreen ? styles.backdropFull : "", backdropClassName ?? ""].filter(Boolean).join(" ")} onClick={handleBackdropClick}>
-      {aside ? (
+      {aside || asideStart ? (
         <div ref={stageRef} className={styles.stage}>
           {dialog}
-          <aside aria-labelledby={asideTitleId} className={[styles.dialog, styles.aside, aside.className].filter(Boolean).join(" ")}>
+          {aside ? <aside aria-labelledby={asideTitleId} className={[styles.dialog, styles.aside, aside.className].filter(Boolean).join(" ")}>
             <div className={styles.header}>
               <h2 id={asideTitleId} className={styles.title}>{aside.title}</h2>
               {aside.onClose ? <div className={styles.headerActions}><IconButton label={`Fechar ${aside.title}`} icon={<X size={20} weight="bold" />} onClick={aside.onClose} /></div> : null}
             </div>
             <div className={styles.body}>{aside.children}</div>
-          </aside>
+          </aside> : null}
+          {asideStart ? <aside aria-labelledby={asideStartTitleId} className={[styles.dialog, styles.aside, styles.asideStart, asideStart.className].filter(Boolean).join(" ")}>
+            <div className={styles.header}><h2 id={asideStartTitleId} className={styles.title}>{asideStart.title}</h2></div>
+            <div className={styles.body}>{asideStart.children}</div>
+          </aside> : null}
         </div>
       ) : dialog}
     </div>

@@ -26,6 +26,7 @@
 .activityLinks small { color: var(--color-text-muted); }
 .campaignFooter { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-sm); }
 .campaignFooter :global(button) { display: inline-flex; align-items: center; gap: var(--spacing-xs); }
+.campaignFooterActions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--spacing-xs); }
 .modalForm { display: grid; gap: var(--spacing-md); min-width: 0; }
 .modalForm > p { margin: 0; color: var(--color-text-muted); }
 .modalActions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--spacing-sm); margin-top: var(--spacing-sm); }
@@ -57,22 +58,19 @@
 .createForm > :last-child { grid-column: 1 / -1; }
 .formHeading h2 { margin: 0; font: var(--typography-heading-font-weight) var(--typography-heading-font-size) var(--typography-heading-font-family); }
 .field { display: grid; gap: var(--spacing-xs); }
-.field span, .deletionOptions label > span { color: var(--color-text); font-size: .88rem; font-weight: 600; }
-.field textarea, .deletionOptions select { width: 100%; resize: vertical; }
-.deletionOptions { display: grid; gap: var(--spacing-sm); padding: var(--spacing-md); background: var(--color-surface-elevated); border: 1px solid var(--color-border-soft); border-radius: var(--radius-control); }
-.deletionOptions label:first-child { display: grid; gap: var(--spacing-xs); }
-.checkbox { display: flex; align-items: start; gap: var(--spacing-sm); color: var(--color-text-muted); font-size: .8rem; }
-.checkbox input { margin-top: .2rem; }
+.field span { color: var(--color-text); font-size: .88rem; font-weight: 600; }
+.field textarea { width: 100%; resize: vertical; }
 .records { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 .records[data-layout="single"] { grid-template-columns: minmax(0, 1fr); }
 .records > section { display: grid; gap: var(--spacing-md); min-width: 0; }
 .recordList, .objectiveList { display: grid; gap: var(--spacing-sm); margin: 0; padding: 0; list-style: none; }
 .objectiveList { padding-left: 1rem; list-style: "✦  "; color: var(--color-text-muted); }
 .objectiveList li { padding-left: .25rem; }
-.recordList li { display: flex; justify-content: space-between; gap: var(--spacing-md); padding: var(--spacing-sm); border: 1px solid var(--color-border-soft); border-radius: var(--radius-control); background: color-mix(in srgb, var(--color-background) 35%, transparent); }
-.recordList li > div { min-width: 0; }
+.recordList li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--spacing-sm) var(--spacing-md); padding: var(--spacing-sm); border: 1px solid var(--color-border-soft); border-radius: var(--radius-control); background: color-mix(in srgb, var(--color-background) 35%, transparent); }
+.recordList li > div { flex: 1 1 12rem; min-width: 0; }
+.recordList li > .npcRowActions { flex: 0 0 auto; }
 .recordList strong { color: var(--color-text); }
-.recordList p { margin: var(--spacing-xs) 0; color: var(--color-text-muted); font-size: .82rem; line-height: 1.4; }
+.recordList p { margin: var(--spacing-xs) 0; color: var(--color-text-muted); font-size: .82rem; line-height: 1.4; white-space: pre-wrap; }
 .recordMeta, .muted { color: var(--color-text-muted); font-size: .78rem; }
 .muted { margin: 0; }
 .workspace :where(input, select, textarea) { background: var(--color-background); border-color: var(--color-border-soft); color: var(--color-text); }

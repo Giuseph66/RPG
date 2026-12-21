@@ -1,7 +1,7 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { AppModal, Button, InlineStatus } from "@components/ui";
-import { BookOpen, ChatCircleDots, Eye, EyeSlash, IdentificationCard, LockSimple, PencilSimple, Plus, Sword, Trash, UploadSimple, UsersThree } from "@phosphor-icons/react";
+import { BookOpen, ChatCircleDots, Eye, EyeSlash, IdentificationCard, LockSimple, PencilSimple, Plus, Star, Sword, Trash, UploadSimple, UsersThree } from "@phosphor-icons/react";
 import {
   CREATURE_FIELD_LABELS,
   CREATURE_FIELDS,
@@ -11,6 +11,7 @@ import {
   leadingInteger,
   revealFor,
   setRevealField,
+  setRevealMarker,
   setRevealPresence,
   creatureImage,
   type CreatureContent,
@@ -29,7 +30,11 @@ import { BookCreaturePicker } from "./BookCreaturePicker";
 import { applyBookBase, friendlyName } from "./book-base";
 
 import { CreatureImageThumb, CreatureKindIcon, CreatureToolbar, countByKind, kindLabel, matchesQuery } from "./shared";
-import type { CreatureBoardProps, CreatureFilter, CreatureImageStore, JourneyPlayer } from "./types";
+import { firstMarkerName, sortCreatures, type CreatureSort } from "./sorting";
+import { ActiveFilters, CardMarkers, ClearFiltersButton, MarkerAssign, MarkerFilterButton, MarkerFilterSheet, useMarkerFilter, visibleMarkerList } from "./markers";
+import { FavoriteToggle, NotesFold } from "./PlayerCreatureBoard";
+import { markersOf, matchesMarkers } from "@domain/campaign/creatures/markers";
+import type { CreatureBoardProps, CreatureImageStore, JourneyPlayer } from "./types";
 import styles from "./creatures.module.css";
 
 function useMediaQuery(query: string): boolean {
@@ -61,6 +66,7 @@ function fieldValue(creature: CreatureRecord, field: CreatureField): string {
     return image ? (image.kind === "upload" ? "Imagem enviada" : creature.image ? "Imagem do livro" : "Arte do bloco do livro (automática)") : "";
   }
   if (field === "statBlock") return creature.statBlock ? "Bloco completo disponível" : "";
+  if (field === "markers") return (creature.markers ?? []).map((tag) => tag.name).join(", ");
   return creature[field];
 }
 
@@ -279,10 +285,9 @@ function RevealPanel({ creature, players, busy, onChange, imageTools }: { readon
   const [focus, setFocus] = useState<Focus>(ALL);
   if (players.length === 0) return <section className={styles.reveal} aria-label="Ficha da criatura">
     <div className={styles.noPlayers}><UsersThree size={22} weight="duotone" aria-hidden="true" /><p><strong>Nenhum jogador ativo</strong><span>Quando jogadores entrarem na campanha, cada informação ganha um olho para você revelar.</span></p></div>
-    <ul className={styles.fieldList}><li data-revealed="none"><div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS.image}</span>{imageThumb ?? <p className={styles.emptyValue}>Não preenchido</p>}</div></li>
-      {CREATURE_FIELDS.filter((field): field is Exclude<CreatureField, "kind" | "statBlock" | "image"> => field !== "kind" && field !== "statBlock" && field !== "image").map((field) => <li key={field} data-revealed="none"><div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS[field]}</span><p className={creature[field].trim() ? undefined : styles.emptyValue}>{creature[field].trim() || "Não preenchido"}</p></div></li>)}
-      <li data-revealed="none"><div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS.statBlock}</span>{creature.statBlock ? <StatBlock creature={creature.statBlock} headingLevel={3} rollBonuses /> : <p className={styles.emptyValue}>Não preenchido</p>}</div></li>
-      <li data-revealed="locked"><div><span className={styles.fieldLabel}>Notas do mestre</span><p className={creature.notes.trim() ? undefined : styles.emptyValue}>{creature.notes.trim() || "Sem notas"}</p></div><span className={styles.lock} title="Nunca é revelado"><LockSimple size={18} aria-hidden="true" /></span></li></ul>
+    <ul className={styles.fieldList}><li data-revealed="none"><div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS.markers}</span>{creature.markers?.length ? <CardMarkers markers={creature.markers} /> : <p className={styles.emptyValue}>Não preenchido</p>}</div></li><li data-revealed="none"><div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS.image}</span>{imageThumb ?? <p className={styles.emptyValue}>Não preenchido</p>}</div></li>
+      {CREATURE_FIELDS.filter((field): field is Exclude<CreatureField, "kind" | "statBlock" | "image" | "markers"> => field !== "kind" && field !== "statBlock" && field !== "image" && field !== "markers").map((field) => <li key={field} data-revealed="none"><div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS[field]}</span><p className={creature[field].trim() ? undefined : styles.emptyValue}>{creature[field].trim() || "Não preenchido"}</p></div></li>)}
+      <li data-revealed="none"><div><span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS.statBlock}</span>{creature.statBlock ? <StatBlock creature={creature.statBlock} headingLevel={3} rollBonuses /> : <p className={styles.emptyValue}>Não preenchido</p>}</div></li></ul>
   </section>;
   const accounts = focus === ALL ? players.map((player) => player.accountId) : [focus];
   const focusName = focus === ALL ? "todos os jogadores" : players.find((player) => player.accountId === focus)?.name ?? "jogador";
@@ -307,6 +312,25 @@ function RevealPanel({ creature, players, busy, onChange, imageTools }: { readon
     </button>
     <ul className={styles.fieldList}>
       {CREATURE_FIELDS.map((field) => {
+        if (field === "markers") return <li key={field} className={styles.markerReveal}>
+          <div className={styles.markerRevealContent}>
+            <span className={styles.fieldLabel}>{CREATURE_FIELD_LABELS.markers}</span>
+            {creature.markers?.length ? <div className={styles.markerToggles} role="group" aria-label={`Marcadores revelados a ${focusName}`}>
+              {creature.markers.map((marker) => {
+                const seen = accounts.filter((account) => {
+                  const reveal = revealFor(creature, account);
+                  return reveal?.fields.includes("markers") && (reveal.markerIds === undefined || reveal.markerIds.includes(marker.id));
+                }).length;
+                const on = seen === accounts.length;
+                return <button key={marker.id} type="button" className={styles.markerToggle} data-color={marker.color} aria-pressed={on} disabled={busy} title={on ? "Revelado. Toque para ocultar." : "Oculto. Toque para revelar."} aria-label={`${on ? "Ocultar" : "Revelar"} marcador ${marker.name} para ${focusName}`} onClick={() => onChange(setRevealMarker(creature, accounts, marker.id, !on))}>
+                  {on ? <Eye size={15} weight="fill" aria-hidden="true" /> : <EyeSlash size={15} aria-hidden="true" />}
+                  <span className={styles.markerToggleName}>{marker.name}</span>
+                  {focus === ALL && accounts.length > 1 ? <small>{seen}/{accounts.length}</small> : null}
+                </button>;
+              })}
+            </div> : <p className={styles.emptyValue}>Nenhum marcador aplicado</p>}
+          </div>
+        </li>;
         const value = fieldValue(creature, field);
         const seen = coverage(creature, accounts, field);
         const on = seen === accounts.length;
@@ -319,9 +343,31 @@ function RevealPanel({ creature, players, busy, onChange, imageTools }: { readon
           </button>
         </li>;
       })}
-      <li data-revealed="locked"><div><span className={styles.fieldLabel}>Notas do mestre</span><p className={creature.notes.trim() ? undefined : styles.emptyValue}>{creature.notes.trim() || "Sem notas"}</p></div><span className={styles.lock} title="Nunca é revelado"><LockSimple size={18} aria-hidden="true" /><span className={styles.visuallyHidden}>Só você vê</span></span></li>
     </ul>
   </section>;
+}
+
+/** Anotações do mestre sobre a criatura: nunca reveladas; salvam sozinhas quando a pessoa para de digitar. */
+function MasterNotes({ creature, onSave }: { readonly creature: CreatureRecord; readonly onSave?: (next: CreatureRecord) => Promise<string | undefined> }) {
+  const [draft, setDraft] = useState(creature.notes);
+  const [status, setStatus] = useState<{ readonly kind: "idle" | "saving" | "saved" | "error"; readonly message?: string }>({ kind: "idle" });
+  const latest = useRef(creature);
+  latest.current = creature;
+  useEffect(() => {
+    if (!onSave || draft === latest.current.notes) return undefined;
+    const timer = setTimeout(() => {
+      setStatus({ kind: "saving" });
+      void onSave({ ...latest.current, notes: draft }).then((message) => setStatus(message ? { kind: "error", message } : { kind: "saved" }));
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [draft, onSave]);
+  return <div className={styles.masterNotes}>
+    <textarea value={draft} maxLength={2000} rows={7} readOnly={!onSave} aria-label={`Suas anotações sobre ${creature.name}`} placeholder="Segredos, ganchos, o que ela quer de verdade…" onChange={(event) => setDraft(event.currentTarget.value)} />
+    <div className={styles.masterNotesFoot}>
+      <span><LockSimple size={13} aria-hidden="true" /> Só você vê</span>
+      <span role="status">{status.kind === "saving" ? "Salvando…" : status.kind === "saved" && draft === creature.notes ? "Salvo" : status.kind === "error" ? status.message : `${draft.length}/2000`}</span>
+    </div>
+  </div>;
 }
 
 /** No desktop os palpites ganham um card próprio ao lado da ficha (vazio também); no celular ficam abaixo dela. */
@@ -349,8 +395,13 @@ function GuessList({ guesses, players, showHeading = true, hideWhenEmpty = false
 }
 
 export function CreatureBoard(props: CreatureBoardProps) {
-  const { creatures, guesses = [], players = [], loading, error, onCreate, onSave, onDelete, onOpenSheet } = props;
-  const [filter, setFilter] = useState<CreatureFilter>("all");
+  const { creatures, guesses = [], players = [], loading, error, onCreate, onSave, onDelete, onOpenSheet, favorites, onToggleFavorite, markers: cast } = props;
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [sort, setSort] = useState<CreatureSort>("default");
+  const markerFilter = useMarkerFilter(cast);
+  const markerButtonRef = useRef<HTMLButtonElement>(null);
+  const seenMarkers = useMemo(() => cast ? visibleMarkerList(cast) : [], [cast]);
+  const [filter, setFilter] = useState<readonly CreatureKind[]>([]);
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string>();
   const [mode, setMode] = useState<"view" | "edit" | "create">("view");
@@ -374,7 +425,19 @@ export function CreatureBoard(props: CreatureBoardProps) {
     return latest && latest.revision >= creature.revision ? latest : creature;
   }), [creatures, saved]);
   const counts = useMemo(() => countByKind(list, (creature) => creature.kind), [list]);
-  const visible = list.filter((creature) => (filter === "all" || creature.kind === filter) && matchesQuery(query, creature.name, creature.race, creature.appearance));
+  const allIds = useMemo(() => new Set(list.map((creature) => creature.id as string)), [list]);
+  const favoriteCount = favorites ? list.filter((creature) => favorites[creature.id]).length : 0;
+  // Favoritos primeiro; dentro de cada grupo vale a ordem escolhida (padrão = a ordem original da lista).
+  const playerIds = players.map((player) => player.accountId);
+  const filtered = list
+    .filter((creature) => (filter.length === 0 || filter.includes(creature.kind)) && matchesQuery(query, creature.name, creature.race, creature.appearance) && (!onlyFavorites || favorites?.[creature.id]) && matchesMarkers(creature.id, markerFilter.selected, seenMarkers));
+  const visible = sortCreatures(filtered, sort, (creature) => ({
+    name: creature.name,
+    kind: creature.kind,
+    ...(firstMarkerName(creature.id, seenMarkers) ? { markerName: firstMarkerName(creature.id, seenMarkers) } : {}),
+    revealed: coverage(creature, playerIds),
+    favorite: Boolean(favorites?.[creature.id]),
+  }));
   const open = list.find((creature) => creature.id === openId);
   const { focusId, onFocusHandled } = props;
   useEffect(() => {
@@ -402,6 +465,12 @@ export function CreatureBoard(props: CreatureBoardProps) {
     setBusy(false);
     if (result.ok) remember(result.value); else setMessage(result.error.message);
   };
+  /** Anotações salvam sozinhas: sem o "busy" que travaria os olhos de revelação a cada tecla. */
+  const saveNotes = onSave ? async (next: CreatureRecord): Promise<string | undefined> => {
+    const result = await onSave(next);
+    if (result.ok) { remember(result.value); return undefined; }
+    return result.error.message;
+  } : undefined;
   const submit = async () => {
     setBusy(true); setMessage(undefined);
     let content = draft;
@@ -459,19 +528,29 @@ export function CreatureBoard(props: CreatureBoardProps) {
   return <>
   <section className={styles.board} aria-labelledby="creature-board-title">
     <header className={styles.boardHeading}>
-      <div><p className={styles.eyebrow}>Jornada · Elenco</p><h2 id="creature-board-title">NPCs, ameaças e criaturas</h2><p>Toque em uma carta para decidir o que cada jogador descobre.</p></div>
+      <div><p className={styles.eyebrow}>Jornada · Elenco</p><h2 id="creature-board-title">NPCs, ameaças e criaturas</h2><p className={styles.guidance}>Toque numa carta para escolher o que cada jogador descobre.</p></div>
     </header>
-    <CreatureToolbar counts={counts} filter={filter} onFilter={setFilter} query={query} onQuery={setQuery} actions={onCreate ? <Button size="sm" onClick={beginCreate}><Plus size={16} aria-hidden="true" /> Nova criatura</Button> : undefined} />
+    <CreatureToolbar counts={counts} filter={filter} onFilter={setFilter} query={query} onQuery={setQuery} sort={sort} onSort={setSort} actions={<>
+      <div className={styles.filterBox}>
+        {favorites ? <button type="button" className={styles.favoriteFilter} aria-pressed={onlyFavorites} onClick={() => setOnlyFavorites((current) => !current)}><Star size={16} weight={onlyFavorites ? "fill" : "regular"} aria-hidden="true" /> Favoritos{favoriteCount > 0 ? <small>{favoriteCount}</small> : null}</button> : null}
+        {cast ? <MarkerFilterButton count={markerFilter.selected.size} buttonRef={markerButtonRef} onOpen={() => markerFilter.setOpen(true)} /> : null}
+        <ClearFiltersButton onClear={() => { markerFilter.clear(); setOnlyFavorites(false); }} />
+      </div>
+      {onCreate ? <Button size="sm" className={styles.createButton} onClick={beginCreate}><Plus size={16} aria-hidden="true" /> Nova criatura</Button> : null}
+    </>} />
+    <ActiveFilters markers={seenMarkers} selected={markerFilter.selected} onToggle={markerFilter.toggle} onClear={markerFilter.clear} favorites={{ on: onlyFavorites, onOff: () => setOnlyFavorites(false) }} />
     {error ? <InlineStatus tone="error">{error}</InlineStatus> : null}
     {loading && list.length === 0 ? <p className={styles.empty} role="status">Carregando o elenco…</p>
       : visible.length === 0 ? <div className={styles.empty}><strong>{list.length === 0 ? "O elenco está vazio" : "Nada neste filtro"}</strong><span>{list.length === 0 ? "Registre NPCs, ameaças e animais. Nada é revelado aos jogadores até você decidir." : "Troque o filtro ou a busca."}</span>{list.length === 0 && onCreate ? <Button size="sm" variant="secondary" onClick={beginCreate}><Plus size={16} aria-hidden="true" /> Registrar a primeira</Button> : null}</div>
       : <ul className={styles.grid}>{visible.map((creature) => {
         const known = coverage(creature, players.map((player) => player.accountId));
         const guessTotal = guessesFor(creature.id).length;
-        return <li key={creature.id}><button type="button" className={styles.card} data-kind={creature.kind} onClick={() => { setOpenId(creature.id); setMode("view"); setMessage(undefined); }}>
+        const favorite = favorites?.[creature.id];
+        return <li key={creature.id} className={styles.cardItem}>{onToggleFavorite ? <button type="button" className={styles.favoriteStar} aria-pressed={Boolean(favorite)} aria-label={favorite ? `Tirar ${creature.name} dos favoritos` : `Favoritar ${creature.name}`} onClick={() => onToggleFavorite(creature.id)}><Star size={20} weight={favorite ? "fill" : "regular"} aria-hidden="true" /></button> : null}<button type="button" className={styles.card} data-kind={creature.kind} onClick={() => { setOpenId(creature.id); setMode("view"); setMessage(undefined); }}>
           <span className={styles.cardTop}>{creatureImage(creature) ? <CreatureImageThumb image={creatureImage(creature)} store={props.imageStore} campaignId={props.campaignId} kind={creature.kind} alt="" className={styles.cardAvatar} /> : <span className={styles.cardIcon}><CreatureKindIcon kind={creature.kind} /></span>}<span className={styles.cardKind}>{kindLabel(creature.kind)}</span></span>
           <strong className={styles.cardName}>{creature.name}</strong>
           <span className={styles.cardText}>{creature.appearance || creature.description || creature.race || "Sem descrição ainda."}</span>
+          <CardMarkers markers={markersOf(creature.id, seenMarkers)} />
           <span className={styles.cardMeta}>
             <span data-active={known > 0}>{known > 0 ? <Eye size={14} aria-hidden="true" /> : <EyeSlash size={14} aria-hidden="true" />}{players.length === 0 ? "Oculto" : known === 0 ? "Oculto" : `${known}/${players.length} sabem`}</span>
             {guessTotal > 0 ? <span data-active="true"><ChatCircleDots size={14} aria-hidden="true" />{guessTotal} {guessTotal === 1 ? "palpite" : "palpites"}</span> : null}
@@ -480,21 +559,24 @@ export function CreatureBoard(props: CreatureBoardProps) {
         </button></li>;
       })}</ul>}
 
-    <AppModal open={formOpen || open !== undefined} title={dialogTitle} onClose={close} className={styles.dialog} aside={mode === "view" && open && sideBySide ? { title: "Palpites dos jogadores", children: <GuessList guesses={guessesFor(open.id)} players={players} showHeading={false} /> } : undefined} headerActions={mode === "view" && open ? <>{onSave ? <Button size="sm" variant="ghost" aria-label={`Editar ${open.name}`} onClick={() => { setDraft(contentOf(open)); setSheet({ ...NO_SHEET, mode: open.characterRef ? "existing" : "none" }); setStatBlockValid(true); setBookBase(undefined); setMode("edit"); }}><PencilSimple size={17} aria-hidden="true" /></Button> : null}{onDelete ? <Button size="sm" variant="ghost" aria-label={`Remover ${open.name}`} onClick={() => setConfirmDelete(true)}><Trash size={17} aria-hidden="true" /></Button> : null}</> : undefined}>
+    <AppModal open={formOpen || open !== undefined} title={dialogTitle} onClose={close} className={styles.dialog} asideStart={mode === "view" && open && sideBySide ? { title: "Suas anotações", children: <MasterNotes key={open.id} creature={open} onSave={saveNotes} /> } : undefined} aside={mode === "view" && open && sideBySide ? { title: "Palpites dos jogadores", children: <GuessList guesses={guessesFor(open.id)} players={players} showHeading={false} /> } : undefined} headerActions={mode === "view" && open ? <>{onToggleFavorite && favorites ? <FavoriteToggle title={open.name} favorite={favorites[open.id]} onToggle={() => onToggleFavorite(open.id)} /> : null}<span className={styles.kindTag} data-kind={open.kind}><CreatureKindIcon kind={open.kind} size={16} />{kindLabel(open.kind)}</span>{onSave ? <Button size="sm" variant="ghost" aria-label={`Editar ${open.name}`} onClick={() => { setDraft(contentOf(open)); setSheet({ ...NO_SHEET, mode: open.characterRef ? "existing" : "none" }); setStatBlockValid(true); setBookBase(undefined); setMode("edit"); }}><PencilSimple size={17} aria-hidden="true" /></Button> : null}{onDelete ? <Button size="sm" variant="ghost" aria-label={`Remover ${open.name}`} onClick={() => setConfirmDelete(true)}><Trash size={17} aria-hidden="true" /></Button> : null}</> : undefined}>
       {message ? <InlineStatus tone="error" assertive>{message}</InlineStatus> : null}
       {formOpen ? <form className={styles.form} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <CreatureForm key={mode === "create" ? "new-creature" : open?.id} imageTools={imageTools} draft={draft} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} onStatBlockValidityChange={setStatBlockValid} onSuggestStatBlock={props.onSuggestStatBlock} bookBase={bookBase} onOpenBookPicker={bookCreatures.length > 0 ? () => setPickerOpen(true) : undefined} />
         <SheetSection choice={sheet} onChoice={(next) => { setSheet(next); if (next.mode === "generate" && next.race && !draft.race.trim()) { const name = props.raceOptions?.find((option) => String(option.id) === next.race)?.name; if (name) setDraft((current) => ({ ...current, race: current.race.trim() ? current.race : name })); } }} draft={draft} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} tools={props} otherLinked={otherLinked} editing={mode === "edit" ? open : undefined} onDeleteSheet={() => { setMode("view"); setConfirmSheetDelete(true); }} />
         <p className={styles.hint}>Tudo começa oculto. Depois de salvar, use o olho de cada informação para revelá-la.</p>
         <div className={styles.formActions}><Button type="button" variant="ghost" disabled={busy} onClick={() => mode === "create" ? close() : setMode("view")}>Cancelar</Button><Button type="submit" disabled={busy || !statBlockValid || !draft.name.trim() || Boolean(sheetProblem(sheet, draft)) || (sheet.mode === "existing" && !draft.characterRef)}>{busy ? (sheet.mode === "generate" ? "Criando ficha…" : "Salvando…") : sheet.mode === "generate" ? (mode === "create" ? "Criar ficha e adicionar ao elenco" : "Criar ficha e salvar") : mode === "create" ? "Adicionar ao elenco" : "Salvar alterações"}</Button></div>
-      </form> : open ? <div className={styles.detail}>
-        <div className={styles.detailKind} data-kind={open.kind}><CreatureKindIcon kind={open.kind} size={18} />{kindLabel(open.kind)}{open.characterRef && onOpenSheet ? <button type="button" className={styles.textAction} onClick={() => onOpenSheet(open.characterRef!)}>Editar ficha</button> : null}{open.characterRef && props.onDeleteSheet ? <button type="button" className={[styles.textAction, styles.dangerAction].join(" ")} onClick={() => setConfirmSheetDelete(true)}>Excluir ficha</button> : null}</div>
+      </form> : open ? <div className={[styles.detail, styles.masterDetail].join(" ")}>
+        {open.characterRef && (onOpenSheet || props.onDeleteSheet) ? <div className={styles.detailKind} data-kind={open.kind}>{onOpenSheet ? <button type="button" className={styles.textAction} onClick={() => onOpenSheet(open.characterRef!)}>Editar ficha</button> : null}{props.onDeleteSheet ? <button type="button" className={[styles.textAction, styles.dangerAction].join(" ")} onClick={() => setConfirmSheetDelete(true)}>Excluir ficha</button> : null}</div> : null}
         {confirmSheetDelete ? <div className={styles.confirm}><span>Excluir a ficha de {open.name}? Atributos, PV e equipamento serão apagados. A criatura continua no elenco, sem ficha.</span><div className={styles.inlineActions}><Button size="sm" variant="danger" disabled={busy} onClick={() => void removeSheet()}>Excluir ficha</Button><Button size="sm" variant="ghost" onClick={() => setConfirmSheetDelete(false)}>Manter</Button></div></div> : null}
         {confirmDelete ? <div className={styles.confirm}><span>Remover {open.name}? Os jogadores deixam de vê-la e os palpites somem.{open.characterRef ? " A ficha dela também será excluída." : ""}</span><div className={styles.inlineActions}><Button size="sm" variant="danger" disabled={busy} onClick={() => void remove()}>Remover</Button><Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>Manter</Button></div></div> : null}
+        {cast ? <MarkerAssign creatureId={open.id} cast={cast} /> : null}
         <RevealPanel creature={open} imageTools={imageTools} players={players} busy={busy || !onSave} onChange={(next) => void persist(next)} />
         {sideBySide ? null : <GuessList guesses={guessesFor(open.id)} players={players} hideWhenEmpty />}
+        {sideBySide ? null : <NotesFold key={open.id} preview={open.notes}><MasterNotes creature={open} onSave={saveNotes} /></NotesFold>}
       </div> : null}
     </AppModal>
+    {cast ? <MarkerFilterSheet open={markerFilter.open} onClose={() => markerFilter.setOpen(false)} returnFocusRef={markerButtonRef} cast={cast} visibleIds={allIds} selected={markerFilter.selected} onToggle={markerFilter.toggle} onClear={markerFilter.clear} /> : null}
     {pickerOpen && formOpen ? <BookCreaturePicker creatures={bookCreatures} expandedCatalog={props.expandedCatalog} replacing={Boolean(draft.statBlock)} onClose={() => setPickerOpen(false)} onPick={applyBook} /> : null}
   </section>
   {props.onReviewProposal ? <CreatureProposalBoard mode="master" proposals={props.proposals ?? []} loading={props.proposalLoading} error={props.proposalError} onReview={props.onReviewProposal} /> : null}

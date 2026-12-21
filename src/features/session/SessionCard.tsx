@@ -2,9 +2,9 @@ import { useState } from "react";
 
 import { Button, ConfirmModal, InlineStatus, Input } from "@components/ui";
 import { combatTitle, nextCombatNumber, type CampaignSession } from "@domain/session";
-import type { AccountId } from "@domain/contracts/ids";
+import type { AccountId, Uuid } from "@domain/contracts/ids";
 import type { SessionService } from "@application/session";
-import { ArrowCounterClockwise, CaretDown, Check, CircleNotch, FlagCheckered, Play } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, CaretDown, Check, CircleNotch, FlagCheckered, Play, Trash } from "@phosphor-icons/react";
 
 import { Combats } from "./Combats";
 import { Attendance } from "./Attendance";
@@ -46,12 +46,13 @@ export interface SessionCardProps {
   readonly canManage: boolean;
   readonly queue: SessionWriteQueue;
   readonly onSaved: (session: CampaignSession) => void;
+  readonly onDeleted: (id: Uuid) => void;
 }
 
-type Confirm = "finish-combat" | "reopen-session";
+type Confirm = "finish-combat" | "reopen-session" | "delete-session";
 
 /** Uma sessão da mesa: a linha resume; aberta, o mestre edita tudo ali mesmo, sem botão de salvar. */
-export function SessionCard({ item, open, onToggle, service, accountId, characters, npcs, npcLabels, canManage, queue, onSaved }: SessionCardProps) {
+export function SessionCard({ item, open, onToggle, service, accountId, characters, npcs, npcLabels, canManage, queue, onSaved, onDeleted }: SessionCardProps) {
   const edit = useSessionAutosave({ item, service, accountId, characters, queue, onSaved });
   // O conteúdo só é montado quando aberto pela primeira vez e depois fica: recolher não pode descartar um rascunho.
   const [visited, setVisited] = useState(open);
@@ -78,6 +79,18 @@ export function SessionCard({ item, open, onToggle, service, accountId, characte
   async function changeStatus(write: () => ReturnType<SessionService["start"]>) {
     setBusy(true);
     if (await edit.flush()) await run(write);
+    setBusy(false);
+    setConfirm(undefined);
+  }
+
+  /** Leva o que está digitado antes (nada fica gravando depois de apagada) e só então remove a sessão. */
+  async function removeSession() {
+    setBusy(true);
+    setProblem(undefined);
+    if (await edit.flush()) {
+      const result = await queue(() => service.delete(item.id, accountId));
+      if (result.ok) onDeleted(item.id); else setProblem(result.error.message);
+    }
     setBusy(false);
     setConfirm(undefined);
   }
@@ -132,16 +145,25 @@ export function SessionCard({ item, open, onToggle, service, accountId, characte
 
       {problem ? <InlineStatus tone="error" assertive>{problem}</InlineStatus> : null}
       {canManage ? <footer className={styles.cardFooter}>
-        {item.status === "planned"
-          ? <><p className={styles.hint}>Chegou a hora de jogar? Ao começar, você controla os combates por aqui.</p><Button busy={busy} disabled={busy} onClick={() => void changeStatus(() => service.start(item.id, accountId))}><Play size={16} weight="fill" aria-hidden="true" /> Começar sessão</Button></>
-          : item.status === "ended"
-          ? <><p className={styles.hint}>Encerrou sem querer, ou vai continuar? Reabra: anotações e combates continuam aqui.</p><Button variant="secondary" onClick={() => setConfirm("reopen-session")}><ArrowCounterClockwise size={16} aria-hidden="true" /> Reabrir sessão</Button></>
-          : <><p className={styles.hint}>Acabou por hoje? Dá para reabrir depois, se precisar.</p><Button variant="secondary" busy={busy} disabled={busy} onClick={() => void changeStatus(() => service.end(item.id, accountId))}><FlagCheckered size={16} aria-hidden="true" /> Encerrar sessão</Button></>}
+        <p className={styles.hint}>{item.status === "planned" ? "Chegou a hora de jogar? Ao começar, você controla os combates por aqui."
+          : item.status === "ended" ? "Encerrou sem querer, ou vai continuar? Reabra: anotações e combates continuam aqui."
+          : "Acabou por hoje? Dá para reabrir depois, se precisar."}</p>
+        <div className={styles.footerActions}>
+          {item.status === "planned"
+            ? <Button busy={busy} disabled={busy} onClick={() => void changeStatus(() => service.start(item.id, accountId))}><Play size={16} weight="fill" aria-hidden="true" /> Começar sessão</Button>
+            : item.status === "ended"
+            ? <Button variant="secondary" onClick={() => setConfirm("reopen-session")}><ArrowCounterClockwise size={16} aria-hidden="true" /> Reabrir sessão</Button>
+            : <Button variant="secondary" busy={busy} disabled={busy} onClick={() => void changeStatus(() => service.end(item.id, accountId))}><FlagCheckered size={16} aria-hidden="true" /> Encerrar sessão</Button>}
+          <Button variant="danger" disabled={busy} onClick={() => setConfirm("delete-session")}><Trash size={16} aria-hidden="true" /> Excluir sessão</Button>
+        </div>
       </footer> : null}
 
       <ConfirmModal open={confirm === "finish-combat"} title="Encerrar combate" targetName={combatTitle(item.encounter ?? {}, nextCombatNumber(item.combats))}
         description="Ele vai para o histórico da sessão, com a ordem de iniciativa e as rodadas. Você pode reabri-lo depois."
         confirmLabel="Encerrar combate" onClose={() => setConfirm(undefined)} onConfirm={() => { setConfirm(undefined); void run(() => service.finishCombat(item.id, accountId)); }} />
+      <ConfirmModal open={confirm === "delete-session"} title="Excluir sessão" targetName={`Sessão ${item.number}${name ? ` · ${name}` : ""}`}
+        description="Remove a sessão com anotações, resumo, presença e todos os combates. Não dá para desfazer." busy={busy} destructive
+        confirmLabel="Excluir sessão" onClose={() => setConfirm(undefined)} onConfirm={() => void removeSession()} />
       <ConfirmModal open={confirm === "reopen-session"} title="Reabrir sessão" targetName={`Sessão ${item.number}${name ? ` · ${name}` : ""}`}
         description="A sessão volta a ficar em andamento. Anotações, presença e combates continuam como estão." busy={busy}
         confirmLabel="Reabrir sessão" onClose={() => setConfirm(undefined)} onConfirm={() => void changeStatus(() => service.reopen(item.id, accountId))} />

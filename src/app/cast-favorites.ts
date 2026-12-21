@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { setFavoriteNote, toggleFavorite, type CastFavorites } from "@domain/campaign/creatures/favorites";
+import { activeFavorites, castNotes, setFavoriteNote, toggleFavorite, type CastFavorites } from "@domain/campaign/creatures/favorites";
 import { castFavoritesKey, readCastFavorites, writeCastFavorites } from "@infrastructure/preferences";
 
 const NONE: CastFavorites = {};
@@ -24,5 +24,8 @@ export function useCastFavorites(accountId: string | undefined, campaignId: stri
   }, [key]);
   const toggle = useCallback((creatureId: string) => change((current) => toggleFavorite(current, creatureId, new Date().toISOString())), [change]);
   const setNote = useCallback((creatureId: string, note: string) => change((current) => setFavoriteNote(current, creatureId, note)), [change]);
-  return useMemo(() => ({ favorites: state.key === key ? state.favorites : NONE, toggle, setNote }), [key, setNote, state, toggle]);
+  return useMemo(() => {
+    const current = state.key === key ? state.favorites : NONE;
+    return { favorites: activeFavorites(current), notes: castNotes(current), toggle, setNote };
+  }, [key, setNote, state, toggle]);
 }

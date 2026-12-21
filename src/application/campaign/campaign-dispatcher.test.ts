@@ -94,6 +94,37 @@ describe("createCampaignDispatcher", () => {
     expect(campaignService.store.getSnapshot().value?.id).toBe(existing.id);
   });
 
+  it("aplica update-campaign: muda nome e descrição da campanha ativa e persiste", async () => {
+    const existing = campaign(asUuid("00000000-0000-4000-8000-000000000031"));
+    const { campaignService, fake, dispatch, errors } = setUp([existing]);
+    dispatch({ kind: "select-campaign", campaignId: String(existing.id) });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    dispatch({ kind: "update-campaign", campaignId: String(existing.id), name: "  Costa Partida  ", description: "Nova descrição" });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    expect(errors).toHaveLength(0);
+    expect(campaignService.store.getSnapshot().value).toMatchObject({ name: "Costa Partida", description: "Nova descrição" });
+    const stored = await fake.repository.get(existing.id);
+    expect(stored.ok && stored.value).toMatchObject({ name: "Costa Partida", description: "Nova descrição" });
+  });
+
+  it("update-campaign com nome vazio, ou de campanha que não está aberta, reporta erro e não muda nada", async () => {
+    const existing = campaign(asUuid("00000000-0000-4000-8000-000000000032"));
+    const { campaignService, dispatch, errors } = setUp([existing]);
+    // Sem campanha aberta.
+    dispatch({ kind: "update-campaign", campaignId: String(existing.id), name: "Outro", description: "" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(errors).toHaveLength(1);
+
+    dispatch({ kind: "select-campaign", campaignId: String(existing.id) });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    dispatch({ kind: "update-campaign", campaignId: String(existing.id), name: "   ", description: "" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(errors).toHaveLength(2);
+    expect(campaignService.store.getSnapshot().value?.name).toBe(existing.name);
+  });
+
   it("aplica switch-campaign e troca a campanha ativa", async () => {
     const first = campaign(asUuid("00000000-0000-4000-8000-000000000031"));
     const second = campaign(asUuid("00000000-0000-4000-8000-000000000032"), { name: "Segunda campanha" });

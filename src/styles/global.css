@@ -64,6 +64,13 @@ textarea {
   color: inherit;
 }
 
+/* O conteúdo herda `overflow-wrap: anywhere`; sem isto o botão encolhe até uma letra de largura numa linha flex
+   (rótulos como "Editar" e "Excluir" saíam empilhados na vertical). */
+button {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
 /* A single, consistent focus ring across every interactive element, on
    every surface. Only shown for keyboard/AT focus, never for pointer
    clicks, thanks to :focus-visible. */

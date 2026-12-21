@@ -60,6 +60,17 @@ describe("CreatureBoard (mestre)", () => {
     await unmount();
   });
 
+  it("permite revelar um marcador somente ao jogador escolhido", async () => {
+    const tagged = { ...creature, markers: [{ id: "a", name: "Aliado", color: "green" as const }, { id: "b", name: "Suspeito", color: "red" as const }] };
+    const onSave = vi.fn(async (next: CreatureRecord) => ok(next));
+    const { container, unmount } = await mount(<CreatureBoard creatures={[tagged]} players={players} onSave={onSave} />);
+    await click(byText(container, "button", "Lobo atroz"));
+    await click(byText(document.body, "button[role='radio']", "Teste"));
+    await click(document.body.querySelector("button[aria-label='Revelar marcador Aliado para Teste']")!);
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ reveals: [expect.objectContaining({ accountId: tester, fields: ["markers"], markerIds: ["a"] })] }));
+    await unmount();
+  });
+
   it("filtra por categoria, inclusive animais e não categorizados", async () => {
     const owl = { ...creature, id: asUuid("00000000-0000-4000-8000-00000000c002"), kind: "animal" as const, name: "Coruja" };
     const { container, unmount } = await mount(<CreatureBoard creatures={[creature, owl]} players={players} />);
@@ -300,7 +311,7 @@ describe("favoritos do elenco", () => {
   it("estrela no cartão favorita, filtra, põe os favoritos primeiro e mostra a mensagem", async () => {
     const onToggle = vi.fn();
     const favorites = { [wolfSighting.creatureId]: { note: "O mais intrigante", at } };
-    const { container, unmount } = await mount(<PlayerCreatureBoard sightings={[other, wolfSighting]} favorites={favorites} onToggleFavorite={onToggle} onFavoriteNote={vi.fn()} />);
+    const { container, unmount } = await mount(<PlayerCreatureBoard sightings={[other, wolfSighting]} favorites={favorites} notes={{ [wolfSighting.creatureId]: "O mais intrigante" }} onToggleFavorite={onToggle} onFavoriteNote={vi.fn()} />);
     const names = () => [...container.querySelectorAll("li > button[data-kind] strong")].map((item) => item.textContent);
     expect(names()).toEqual(["Lobo atroz", "Bruxa"]);
     expect(container.textContent).toContain("“O mais intrigante”");
@@ -316,12 +327,54 @@ describe("favoritos do elenco", () => {
     const onNote = vi.fn();
     const { container, unmount } = await mount(<PlayerCreatureBoard sightings={[wolfSighting]} favorites={{ [wolfSighting.creatureId]: { note: "", at } }} onToggleFavorite={vi.fn()} onFavoriteNote={onNote} />);
     await click(byText(container, "button[data-kind]", "Lobo atroz"));
-    const input = document.body.querySelector('[aria-label="Favorito"] input') as HTMLInputElement;
+    // Anotação no fim da ficha, em "Suas anotações": não depende de favoritar.
+    const input = document.body.querySelector('[aria-label="Suas anotações"] textarea') as HTMLTextAreaElement;
     expect(input.maxLength).toBe(140);
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Gosto dele");
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, "Gosto dele");
     await fireEvent(input, new Event("input", { bubbles: true }));
     expect(onNote).toHaveBeenCalledWith(wolfSighting.creatureId, "Gosto dele");
-    expect(input.placeholder).toContain("só neste aparelho");
+    expect(document.body.textContent).toContain("Só neste aparelho");
+    await unmount();
+  });
+});
+
+describe("ordenação do elenco", () => {
+  const other: CreatureSighting = { ...{ id: "x__t", campaignId: creature.campaignId, creatureId: asUuid("00000000-0000-4000-8000-00000000c002"), accountId: tester, schemaVersion: CREATURE_SCHEMA_VERSION, revision: asRevision(1), createdAt: at, updatedAt: at }, revealed: { name: "Bruxa" } } as CreatureSighting;
+  const wolf: CreatureSighting = { ...other, id: "y__t", creatureId: creature.id, revealed: { name: "Lobo atroz", appearance: "Pelo cinza", race: "Lobo" } };
+
+  /** Abre o cartão de ordenar (o menu abre junto) e escolhe a opção pelo nome. */
+  async function choose(container: HTMLElement, label: string) {
+    const trigger = container.querySelector('button[aria-label^="Ordenar por"]') as HTMLButtonElement;
+    if (trigger.getAttribute("aria-expanded") !== "true" || !container.querySelector('[role="listbox"]')) await click(trigger);
+    if (!container.querySelector('[role="listbox"]')) await click(trigger);
+    await click(byText(container, '[role="option"]', label));
+  }
+
+  it("a lista suspensa ordena por ordem alfabética e por mais reveladas; padrão mantém a ordem original", async () => {
+    const { container, unmount } = await mount(<PlayerCreatureBoard sightings={[wolf, other]} />);
+    const names = () => [...container.querySelectorAll("li > button[data-kind] strong")].map((item) => item.textContent);
+    // Fechado, o cartão de ordenar é só um botão com o ícone; ao abrir, a busca encolhe e a lista aparece.
+    expect(container.querySelector('input[type="search"]')).toBeTruthy();
+    await click(container.querySelector('button[aria-label^="Ordenar por"]')!);
+    expect(container.querySelector('input[type="search"]')).toBeNull();
+    expect([...container.querySelectorAll('[role="option"]')].map((option) => option.textContent)).toEqual(["Ordem padrão", "Ordem alfabética", "Categoria", "Marcadores", "Mais reveladas"]);
+    expect(names()).toEqual(["Lobo atroz", "Bruxa"]);
+    await click(byText(container, '[role="option"]', "Ordem alfabética"));
+    expect(container.querySelector('[role="listbox"]')).toBeNull();
+    expect(names()).toEqual(["Bruxa", "Lobo atroz"]);
+    // O lobo tem 3 informações reveladas, a bruxa só o nome.
+    await choose(container, "Mais reveladas");
+    expect(names()).toEqual(["Lobo atroz", "Bruxa"]);
+    // Voltar para a busca recolhe o cartão de ordenar.
+    await click(container.querySelector('button[aria-label="Buscar criatura"]')!);
+    expect(container.querySelector('input[type="search"]')).toBeTruthy();
+    expect(container.querySelector('[role="listbox"]')).toBeNull();
+    await unmount();
+  });
+
+  it("o mestre também tem a lista suspensa", async () => {
+    const { container, unmount } = await mount(<CreatureBoard creatures={[creature]} guesses={[]} players={[]} />);
+    expect(container.querySelector('button[aria-label^="Ordenar por"]')).toBeTruthy();
     await unmount();
   });
 });

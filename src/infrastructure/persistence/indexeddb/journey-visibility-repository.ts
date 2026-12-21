@@ -1,4 +1,5 @@
 import { isCreatureGuess, isCreatureProposal, isCreatureRecord, isCreatureSighting } from "@domain/campaign/creatures";
+import { isCreatureMarker } from "@domain/campaign/creatures/markers";
 import { isCampaignItem, isItemProposal } from "@domain/campaign/items";
 import { appError, err, ok, type AppError, type Result } from "@domain/contracts/errors";
 import { type Uuid } from "@domain/contracts/ids";
@@ -18,6 +19,7 @@ const STORES: Readonly<Record<JourneyVisibilityKind, string>> = {
   creature: STORE_NAMES.creatures,
   sighting: STORE_NAMES.sightings,
   guess: STORE_NAMES.guesses,
+  marker: STORE_NAMES.markers,
   proposal: STORE_NAMES.proposals,
   "item-proposal": STORE_NAMES.itemProposals,
   "campaign-item": STORE_NAMES.campaignItems,
@@ -27,6 +29,7 @@ const GUARDS: Readonly<Record<JourneyVisibilityKind, (value: unknown) => boolean
   creature: isCreatureRecord,
   sighting: isCreatureSighting,
   guess: isCreatureGuess,
+  marker: isCreatureMarker,
   proposal: isCreatureProposal,
   "item-proposal": isItemProposal,
   "campaign-item": isCampaignItem,
