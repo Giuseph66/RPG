@@ -8,6 +8,8 @@ import type { CoinDenomination } from "@domain/contracts/primitives";
 import { ItemDraftModal } from "@features/campaign-items";
 
 import type { InventoryCarrying, InventoryCatalogOption, InventoryCustomItems, InventoryIntent, InventoryItemView, InventoryProps } from "./types";
+import { searchOptions } from "./search";
+import { addedMessage, ownedBadgeText, ownershipOf } from "./ownership";
 import styles from "./inventory.module.css";
 
 const COINS: readonly { readonly key: CoinDenomination; readonly label: string; readonly abbr: string }[] = [
@@ -214,7 +216,7 @@ function ImpactPanel({ impact }: Pick<InventoryProps, "impact">) {
       <div className={styles.panelHeading}><h2 id="inventory-impact-title">Impacto equipado</h2><span className={styles.panelHint}>Calculado pelo motor de regras</span></div>
       <div className={styles.impactGrid}>
         <div><span className={styles.impactLabel}>Classe de Armadura</span><strong className={styles.impactValue}>{formatNumber(impact.armorClass.value)}</strong><details><summary>Ver origem</summary><ul>{impact.armorClass.contributions.length === 0 ? <li>Fonte não registrada.</li> : impact.armorClass.contributions.map((contribution, index) => <li key={`${contribution.description}-${index}`}>{contribution.amount === undefined ? contribution.description : `${contribution.amount > 0 ? "+" : ""}${formatNumber(contribution.amount)} — ${contribution.description}`}</li>)}</ul></details></div>
-        <div><span className={styles.impactLabel}>Peso total</span><strong className={styles.impactValue}>{formatWeight(Number(impact.weightGrams))}</strong>{encumbrance ? <span className={encumbrance.overCapacity ? styles.overLimit : styles.impactHint}>Capacidade {formatWeight(Number(encumbrance.capacityGrams))}</span> : <span className={styles.impactHint}>Regra de carga não habilitada</span>}</div>
+        <div><span className={styles.impactLabel}>{impact.unknownWeightCount ? "Peso conhecido" : "Peso total"}</span><strong className={styles.impactValue}>{formatWeight(Number(impact.weightGrams))}</strong>{encumbrance ? <span className={encumbrance.overCapacity ? styles.overLimit : styles.impactHint}>Capacidade {formatWeight(Number(encumbrance.capacityGrams))}</span> : <span className={styles.impactHint}>Regra de carga não habilitada</span>}</div>
         <div><span className={styles.impactLabel}>Propriedades ativas</span><div className={styles.propertyList}>{impact.properties.length === 0 ? <span className={styles.muted}>Nenhuma</span> : impact.properties.map((property) => <Badge key={property}>{PROPERTY_LABELS[property]}</Badge>)}</div></div>
         <div><span className={styles.impactLabel}>Proficiência</span>{impact.equipped.length === 0 ? <span className={styles.muted}>Nenhum equipamento ativo</span> : <ul className={styles.proficiencyList}>{impact.equipped.map((entry) => <li key={String(entry.item.id)}><Badge tone={entry.proficiency.proficient ? "xp" : "warning"}>{entry.proficiency.proficient ? "Proficiente" : "Sem proficiência"}</Badge><span>{entry.proficiency.description}</span></li>)}</ul>}</div>
       </div>
@@ -233,7 +235,9 @@ function CarryingPanel({ carrying }: { readonly carrying: InventoryCarrying }) {
   const marker = (grams: number | undefined) => grams !== undefined && capacityGrams > 0 ? Math.min(100, (grams / capacityGrams) * 100) : undefined;
   const encumberedPercent = marker(encumberedGrams);
   const heavyPercent = marker(heavilyEncumberedGrams);
-  const status = tier === "over"
+  const status = carrying.unknownWeightCount
+    ? `Peso parcial. Há ${carrying.unknownWeightCount} unidade(s) sem peso informado. Confira a carga com o mestre.`
+    : tier === "over"
     ? `Acima da capacidade em ${formatWeight(totalGrams - capacityGrams)}: só dá para empurrar ou arrastar (até ${formatWeight(capacityGrams * 2)}), com deslocamento de 1,5 m.`
     : tier === "heavy" ? "Sobrecarga pesada: deslocamento −6 m e desvantagem em testes, ataques e resistências de Força, Destreza e Constituição."
     : tier === "encumbered" ? "Sobrecarga: deslocamento −3 m."
@@ -261,17 +265,13 @@ function CarryingPanel({ carrying }: { readonly carrying: InventoryCarrying }) {
   );
 }
 
-function normalizeSearch(value: string): string {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-}
-
 const PROPOSAL_STATUS: Readonly<Record<string, { readonly label: string; readonly tone: "warning" | "xp" | "danger" }>> = {
   pending: { label: "Aguardando o mestre", tone: "warning" },
   approved: { label: "Aprovada", tone: "xp" },
   rejected: { label: "Recusada", tone: "danger" },
 };
 
-function AddItemModal({ open, catalog, onClose, onAdd, customItems, onCustomItem }: { readonly open: boolean; readonly catalog: readonly InventoryCatalogOption[]; readonly onClose: () => void; readonly onAdd: (option: InventoryCatalogOption, quantity: number) => void; readonly customItems?: InventoryCustomItems; readonly onCustomItem: (initialName: string) => void }) {
+function AddItemModal({ open, catalog, items, onClose, onAdd, customItems, onCustomItem }: { readonly open: boolean; readonly catalog: readonly InventoryCatalogOption[]; readonly items: readonly InventoryItemView[]; readonly onClose: () => void; readonly onAdd: (option: InventoryCatalogOption, quantity: number) => void; readonly customItems?: InventoryCustomItems; readonly onCustomItem: (initialName: string) => void }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [quantity, setQuantity] = useState(1);
@@ -286,10 +286,8 @@ function AddItemModal({ open, catalog, onClose, onAdd, customItems, onCustomItem
   }, [open]);
   const categories = useMemo(() => [...new Set(catalog.flatMap((option) => option.category ? [option.category] : []))], [catalog]);
   const results = useMemo(() => {
-    const needle = normalizeSearch(query.trim());
-    return catalog
-      .filter((option) => (!category || option.category === category) && (!needle || normalizeSearch(option.name).includes(needle)))
-      .slice(0, 60);
+    const inCategory = catalog.filter((option) => !category || option.category === category);
+    return searchOptions(inCategory, query.trim(), (option) => option.name, 60);
   }, [catalog, category, query]);
   return (
     <AppModal open={open} title="Adicionar item" onClose={onClose} className={styles.addModal}>
@@ -300,15 +298,18 @@ function AddItemModal({ open, catalog, onClose, onAdd, customItems, onCustomItem
       </div>
       {results.length === 0 ? <p className={styles.muted}>Nenhum item corresponde à busca.</p> : (
         <ul className={styles.addList}>
-          {results.map((option) => (
+          {results.map((option) => {
+            const owned = ownershipOf(items, option);
+            return (
             <li key={String(option.equipmentRef.entityId)}>
               <button type="button" className={styles.addOption} onClick={() => onAdd(option, quantity)}>
-                <span className={styles.addOptionName}>{option.name}{option.custom ? <> <Badge tone="magic">Da campanha</Badge></> : null}</span>
+                <span className={styles.addOptionName}>{option.name}{option.custom ? <> <Badge tone="magic">Da campanha</Badge></> : null}{owned ? <Badge>{ownedBadgeText(owned)}</Badge> : null}</span>
                 <span className={styles.addOptionMeta}>{[option.category ? CATEGORY_LABELS[option.category] ?? option.category : undefined, option.unitWeightGrams ? formatWeight(Number(option.unitWeightGrams)) : undefined, option.unitValueCp ? formatValue(Number(option.unitValueCp)) : undefined, option.summary].filter(Boolean).join(" · ")}</span>
                 <span className={styles.addOptionAction} aria-hidden="true">+</span>
               </button>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
       {customItems ? (
@@ -400,8 +401,9 @@ export function Inventory({ items, currency, impact, status = "idle", error, onI
   };
 
   const handleAdd = (option: InventoryCatalogOption, quantity: number) => {
+    // Mensagem calculada antes do intent: diz o que o domínio faz (soma, outra cópia ou item novo).
+    setMessage(addedMessage(option.name, quantity, ownershipOf(items, option)));
     sendIntent(onIntent, { kind: "add", equipmentRef: option.equipmentRef, quantity });
-    setMessage(`${quantity > 1 ? `${quantity}× ` : ""}${option.name} adicionado ao inventário.`);
     setAdding(false);
   };
   const canAdd = Boolean(onIntent && catalog && catalog.length > 0);
@@ -409,7 +411,7 @@ export function Inventory({ items, currency, impact, status = "idle", error, onI
 
   return (
     <section className={styles.inventory} aria-labelledby="inventory-title">
-      <header className={styles.hero}><div><p className={styles.eyebrow}>POSSES</p><h1 id="inventory-title">{title}</h1></div><div className={styles.heroStats}><span><strong>{items.length}</strong> {items.length === 1 ? "item" : "itens"}</span>{carrying ? <span><strong>{formatWeight(carrying.totalGrams)}</strong> carregado</span> : impact ? <span><strong>{formatWeight(Number(impact.weightGrams))}</strong> carregado</span> : null}</div></header>
+      <header className={styles.hero}><div><p className={styles.eyebrow}>POSSES</p><h1 id="inventory-title">{title}</h1></div><div className={styles.heroStats}><span><strong>{items.length}</strong> {items.length === 1 ? "item" : "itens"}</span>{carrying ? <span><strong>{formatWeight(carrying.totalGrams)}</strong> {carrying.unknownWeightCount ? "de peso conhecido" : "carregado"}</span> : impact ? <span><strong>{formatWeight(Number(impact.weightGrams))}</strong> {impact.unknownWeightCount ? "de peso conhecido" : "carregado"}</span> : null}</div></header>
       {message ? <InlineStatus tone="warning" assertive>{message}</InlineStatus> : null}
       {customMessage ? <InlineStatus tone="success">{customMessage}</InlineStatus> : null}
       {validationMessage ? <InlineStatus tone="error" assertive>{validationMessage}</InlineStatus> : null}
@@ -430,7 +432,7 @@ export function Inventory({ items, currency, impact, status = "idle", error, onI
         onConfirm={confirmRemove}
         onClose={() => setRemoving(undefined)}
       />
-      {catalog ? <AddItemModal open={adding} catalog={catalog} onClose={() => setAdding(false)} onAdd={handleAdd} {...(customItems ? { customItems } : {})} onCustomItem={(initialName) => { setCustomName(initialName); setAdding(false); setCustomOpen(true); }} /> : null}
+      {catalog ? <AddItemModal open={adding} catalog={catalog} items={items} onClose={() => setAdding(false)} onAdd={handleAdd} {...(customItems ? { customItems } : {})} onCustomItem={(initialName) => { setCustomName(initialName); setAdding(false); setCustomOpen(true); }} /> : null}
       {customItems ? (
         <ItemDraftModal
           open={customOpen}

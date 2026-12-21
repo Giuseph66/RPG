@@ -25,6 +25,9 @@ function isSessionRecord(value: unknown): value is CampaignSession {
     if (typeof record.encounter !== "object" || record.encounter === null) return false;
     const encounter = record.encounter as Record<string, unknown>;
     if (!Number.isInteger(encounter.round) || Number(encounter.round) < 1 || !Array.isArray(encounter.combatants)) return false;
+    if (encounter.name !== undefined && typeof encounter.name !== "string") return false;
+    if (encounter.visible !== undefined && typeof encounter.visible !== "boolean") return false;
+    if (encounter.number !== undefined && (!Number.isInteger(encounter.number) || Number(encounter.number) < 1)) return false;
     const keys = new Set<string>();
     for (const item of encounter.combatants) {
       if (typeof item !== "object" || item === null) return false;
@@ -39,7 +42,9 @@ function isSessionRecord(value: unknown): value is CampaignSession {
   if (record.combats !== undefined && (!Array.isArray(record.combats) || !record.combats.every((item) => {
     if (typeof item !== "object" || item === null) return false;
     const combat = item as Record<string, unknown>;
-    return typeof combat.id === "string" && Number.isInteger(combat.round) && Array.isArray(combat.combatants) && typeof combat.endedAt === "string";
+    return typeof combat.id === "string" && Number.isInteger(combat.round) && Array.isArray(combat.combatants) && typeof combat.endedAt === "string"
+      && (combat.name === undefined || typeof combat.name === "string") && (combat.number === undefined || Number.isInteger(combat.number))
+      && (combat.visible === undefined || typeof combat.visible === "boolean");
   }))) return false;
   if (typeof record.createdAt !== "string" || typeof record.updatedAt !== "string") return false;
   if (record.startedAt !== undefined && typeof record.startedAt !== "string") return false;

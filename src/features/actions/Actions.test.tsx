@@ -9,6 +9,7 @@ import type { RuleResult } from "@domain/contracts/rules";
 import { previewCast } from "@domain/spells";
 import type { ActionCapability, ActionIntent } from "./types";
 import { Actions } from "./Actions";
+import type { InventoryItem } from "@domain/contracts/character";
 
 const sourceRef = { sourceId: "phb" as never, chapter: "Capítulo de teste", printedPage: 10 };
 const characterA = { ...minimalCharacter, id: asUuid("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"), name: "Alda" };
@@ -451,6 +452,22 @@ describe("Actions", () => {
     await blocked.unmount();
   });
 
+  it("Patrulheiro confirma o consumo do reagente localizado antes de lançar a magia", async () => {
+    const onIntent = vi.fn(() => preview());
+    const mounted = await mount(<Actions character={characterA} capabilities={[capability("Proteção contra o Bem e Mal", "spell", {
+      preview: { status: "rejected", errors: [{ code: "invalid-context", message: "Componente material ou foco permitido não foi fornecido." }], sourceRefs: [sourceRef] },
+      spellRequiresMaterial: true, spellMaterialRequiresTrackedItem: true, spellReagentName: "Água benta", spellAllowsFocus: false,
+    })]} onIntent={onIntent} />);
+    await openQuickAction(mounted.container, "Magias");
+    await click(button(mounted.container, "Revisar capacidade"));
+    expect(mounted.container.textContent).toContain("Consumir 1 unidade de Água benta");
+    expect(button(mounted.container, "Confirmar execução").getAttribute("aria-disabled")).toBe("true");
+    await click(mounted.container.querySelector('input[type="checkbox"]') as HTMLElement);
+    await click(button(mounted.container, "Confirmar execução"));
+    expect(onIntent).toHaveBeenCalledWith(expect.objectContaining({ spellComponentContext: { materialProvided: true, focusUsed: false } }));
+    await mounted.unmount();
+  });
+
   it("não transforma componente rastreado em declaração simples sem seleção de inventário", async () => {
     const materialReason = "Componente material ou foco permitido não foi fornecido.";
     const rejectedPreview: RuleResult = { status: "rejected", errors: [{ code: "invalid-context", message: materialReason }], sourceRefs: [sourceRef] };
@@ -465,6 +482,32 @@ describe("Actions", () => {
     await click(button(mounted.container, "Revisar capacidade"));
     expect(mounted.container.textContent).toContain("seleção ainda não disponível");
     expect(button(mounted.container, "Confirmar execução").getAttribute("aria-disabled")).toBe("true");
+    await mounted.unmount();
+  });
+
+  it("Ilusão Menor do monge libera a confirmação após escolher o ponto e fornecer lã", async () => {
+    const pointReason = "Informe o ponto de origem da área; o motor não escolhe posição.";
+    const rejectedPreview: RuleResult = { status: "rejected", errors: [{ code: "invalid-context", message: pointReason }], sourceRefs: [sourceRef] };
+    const onIntent = vi.fn(() => preview());
+    const mounted = await mount(<Actions character={characterA} capabilities={[capability("Ilusão Menor", "spell", {
+      preview: rejectedPreview, spellRequiresMaterial: true, spellMaterialRequiresTrackedItem: false, spellAllowsFocus: false,
+      spellTargeting: { type: "point", restrictions: [], visibilityRequired: false },
+    })]} onIntent={onIntent} />);
+
+    await openQuickAction(mounted.container, "Magias");
+    await click(button(mounted.container, "Revisar capacidade"));
+    expect(button(mounted.container, "Confirmar execução").getAttribute("aria-disabled")).toBe("true");
+    const coordinates = [...mounted.container.querySelectorAll('input[type="number"]')];
+    await typeValue(coordinates[0] as HTMLInputElement, "125");
+    await typeValue(coordinates[1] as HTMLInputElement, "250");
+    expect(button(mounted.container, "Confirmar execução").getAttribute("aria-disabled")).toBe("true");
+    await click(mounted.container.querySelector('input[type="checkbox"]') as HTMLElement);
+    expect(button(mounted.container, "Confirmar execução").getAttribute("aria-disabled")).not.toBe("true");
+    await click(button(mounted.container, "Confirmar execução"));
+    expect(onIntent).toHaveBeenCalledWith(expect.objectContaining({
+      spellComponentContext: { materialProvided: true, focusUsed: false },
+      spellTargetContext: { targetIds: [], pointCm: { x: 125, y: 250 } },
+    }));
     await mounted.unmount();
   });
 
@@ -853,5 +896,69 @@ describe("Actions", () => {
     await click(button(mounted.container, "Revisar capacidade"));
     expect(mounted.container.textContent).toContain("Confirmar execução");
     await mounted.unmount();
+  });
+});
+
+describe("Actions — ração rápida", () => {
+  const rulesetId = characterA.rulesetRef.id;
+  const stack = (id: string, entityId: string, quantity: number): InventoryItem => ({ id: asUuid(id), equipmentRef: { rulesetId, entityId: asEntityId(entityId) }, quantity, equippedState: "carried", notes: "" });
+  const rationsId = "11111111-1111-4111-8111-111111111111";
+  const withInventory = (inventory: readonly InventoryItem[]) => ({ ...characterA, inventory });
+  const eatButton = (container: HTMLElement) => [...container.querySelectorAll("button")].find((button) => button.textContent?.includes("Comer ração")) as HTMLButtonElement;
+
+  it("mostra a quantidade de rações e usa só o item padrão", async () => {
+    const character = withInventory([stack("22222222-2222-4222-8222-222222222222", "custom-racao", 9), stack(rationsId, "rations", 5)]);
+    const mounted = await mount(<Actions character={character} onEatRation={vi.fn()} />);
+    expect(mounted.container.querySelector("#rations-title")?.textContent).toBe("Rações");
+    expect(mounted.container.textContent).toContain("5 rações");
+    await mounted.unmount();
+  });
+
+  it("chama onEatRation com a pilha certa e confirma com as rações restantes", async () => {
+    const onEatRation = vi.fn();
+    const character = withInventory([stack(rationsId, "rations", 5)]);
+    const mounted = await mount(<Actions character={character} onEatRation={onEatRation} />);
+    const button = eatButton(mounted.container);
+    expect(button.getAttribute("aria-disabled")).toBeNull();
+    await click(button);
+    expect(onEatRation).toHaveBeenCalledTimes(1);
+    expect(onEatRation).toHaveBeenCalledWith({ itemId: rationsId, quantity: 5 });
+    const status = [...mounted.container.querySelectorAll('[role="status"]')].find((node) => node.textContent?.includes("Ração consumida"));
+    expect(status?.textContent).toContain("Ração consumida. Restam 4.");
+    await mounted.unmount();
+  });
+
+  it("usa a primeira pilha com quantidade e soma o total", async () => {
+    const onEatRation = vi.fn();
+    const character = withInventory([stack(rationsId, "rations", 2), stack("33333333-3333-4333-8333-333333333333", "rations", 3)]);
+    const mounted = await mount(<Actions character={character} onEatRation={onEatRation} />);
+    expect(mounted.container.textContent).toContain("5 rações");
+    await click(eatButton(mounted.container));
+    expect(onEatRation).toHaveBeenCalledWith({ itemId: rationsId, quantity: 2 });
+    expect(mounted.container.textContent).toContain("Restam 4.");
+    await mounted.unmount();
+  });
+
+  it("com 0 rações mostra 'Sem rações' e desabilita o botão com explicação", async () => {
+    const onEatRation = vi.fn();
+    const mounted = await mount(<Actions character={withInventory([])} onEatRation={onEatRation} />);
+    expect(mounted.container.textContent).toContain("Sem rações");
+    const button = eatButton(mounted.container);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(mounted.container.textContent).toContain("Você não tem mais rações. Compre ou adicione no inventário.");
+    await click(button);
+    expect(onEatRation).not.toHaveBeenCalled();
+    await mounted.unmount();
+  });
+
+  it("sem onEatRation (ficha só leitura) desabilita o botão com motivo; sem rações nem painel", async () => {
+    const readOnly = await mount(<Actions character={withInventory([stack(rationsId, "rations", 3)])} />);
+    const button = eatButton(readOnly.container);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(readOnly.container.textContent).toContain("Não é possível alterar o inventário desta ficha.");
+    await readOnly.unmount();
+    const none = await mount(<Actions character={withInventory([])} />);
+    expect(none.container.querySelector("#rations-title")).toBeNull();
+    await none.unmount();
   });
 });

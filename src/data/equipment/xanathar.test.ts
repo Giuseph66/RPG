@@ -27,12 +27,13 @@ describe("Xanathar common magic item catalog", () => {
       });
       expect(item.sourceRefs[0]?.printedPage).toBeGreaterThanOrEqual(136);
       expect(item.sourceRefs[0]?.printedPage).toBeLessThanOrEqual(140);
-      expect(item.sourceRefs[0]?.pdfPage).toBe(item.sourceRefs[0]?.printedPage - 1);
+      expect(item.sourceRefs[0]?.pdfPage).toBe(Number(item.sourceRefs[0]?.printedPage) - 1);
     }
   });
 
   it("marks absent prices and weights separately from actual zero values", () => {
     for (const item of XANATHAR_MAGIC_ITEMS) {
+      expect(item).toMatchObject({ weightKnown: false, valueKnown: false });
       expect(item.weightGrams).toBe(0);
       expect(item.valueCp).toBe(0);
       expect(item.tags).toContain("peso-nao-informado");

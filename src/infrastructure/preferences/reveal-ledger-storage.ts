@@ -1,3 +1,4 @@
+import { isCastFavorites, type CastFavorites } from "@domain/campaign/creatures/favorites";
 import { isActivityLedger, type ActivityLedger } from "@domain/campaign/activity-notices";
 import { isRevealLedger, type RevealLedger } from "@domain/campaign/creatures/reveal-notices";
 
@@ -52,5 +53,31 @@ export function writeActivityLedger(key: string, ledger: ActivityLedger): void {
     activityMemory.delete(key);
   } catch {
     activityMemory.set(key, ledger);
+  }
+}
+
+// ---- Favoritos do Elenco: anotação pessoal do jogador, só neste aparelho.
+const FAVORITES_PREFIX = "rpg-companion.cast-favorites";
+const favoritesMemory = new Map<string, CastFavorites>();
+
+export const castFavoritesKey = (accountId: string, campaignId: string): string => `${FAVORITES_PREFIX}.${accountId}.${campaignId}`;
+
+export function readCastFavorites(key: string): CastFavorites {
+  if (favoritesMemory.has(key)) return favoritesMemory.get(key)!;
+  try {
+    const raw = localStorage.getItem(key);
+    const value: unknown = raw ? JSON.parse(raw) : undefined;
+    return isCastFavorites(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+export function writeCastFavorites(key: string, favorites: CastFavorites): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(favorites));
+    favoritesMemory.delete(key);
+  } catch {
+    favoritesMemory.set(key, favorites);
   }
 }

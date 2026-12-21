@@ -18,7 +18,9 @@ import {
   setRevealField,
   setRevealPresence,
   sightingId,
+  leadingInteger,
   validateCreatureContent,
+  validateGuessContent,
   type CreatureImage,
   type CreatureRecord,
 } from "./index";
@@ -146,6 +148,21 @@ describe("revelações de criaturas", () => {
   it("exige nome e respeita limites", () => {
     expect(validateCreatureContent({ ...wolf(), name: "  " }).ok).toBe(false);
     expect(validateCreatureContent({ ...wolf(), hitPoints: "x".repeat(41) }).ok).toBe(false);
+    // PV e CA são números: letras são recusadas, o formato antigo "37 (5d10+10)" continua valendo.
+    for (const field of ["hitPoints", "armorClass"] as const) {
+      expect(validateCreatureContent({ ...wolf(), [field]: "muito" }).ok).toBe(false);
+      expect(validateCreatureContent({ ...wolf(), [field]: "uns 30" }).ok).toBe(false);
+      expect(validateCreatureContent({ ...wolf(), [field]: "37" }).ok).toBe(true);
+      expect(validateCreatureContent({ ...wolf(), [field]: "" }).ok).toBe(true);
+    }
+    expect(validateCreatureContent({ ...wolf(), hitPoints: "37 (5d10+10)" }).ok).toBe(true);
+    expect(leadingInteger("37 (5d10+10)")).toBe("37");
+    expect(leadingInteger("uns 30")).toBe("30");
+    expect(leadingInteger("muito")).toBe("");
+    const guess = (hitPoints: string) => validateGuessContent({ name: "", note: "", fields: { hitPoints } });
+    expect(guess("30").ok).toBe(true);
+    expect(guess("uns 30").ok).toBe(false);
+    expect(guess("3e2").ok).toBe(false);
     expect(validateCreatureContent(wolf())).toMatchObject({ ok: true });
   });
 

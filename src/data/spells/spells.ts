@@ -16,7 +16,7 @@ const schoolByPtBr: Readonly<Record<string, SpellDefinition["school"]>> = {
 function extractedCastingTime(value: ExtractedBookSpell["castingTime"]): SpellDefinition["castingTime"] {
   if (value.includes("ação bônus")) return { kind: "bonus-action" };
   if (value.includes("reação")) return { kind: "reaction" };
-  if (value.includes("minuto")) return { kind: "minutes", amount: 1, unit: "minute" };
+  if (value.includes("minuto")) return { kind: "minutes", amount: Number(value.match(/^\d+/)?.[0] ?? 1), unit: "minute" };
   if (value.includes("hora")) return { kind: "hours", amount: 1, unit: "hour" };
   return { kind: "action" };
 }
@@ -170,13 +170,52 @@ function structureDisciplineSpell(spell: SpellDefinition): SpellDefinition {
   };
 }
 
+/** Magias do livro básico concedidas pelas novas características e invocações.
+ * A mesa escolhe os alvos externos. Componentes e concentração continuam validados. */
+const grantedSpellRules: Readonly<Record<string, readonly [number | "self" | "touch" | "special", number, string, number?]>> = {
+  "respirar-na-agua": [900, 1440, "Até dez criaturas voluntárias passam a respirar também debaixo d’água."],
+  "movimentacao-livre": ["touch", 60, "A criatura voluntária ignora terreno difícil e restrições mágicas ao movimento."],
+  invisibilidade: ["touch", 60, "A criatura tocada e seu equipamento ficam invisíveis até atacar ou conjurar uma magia."],
+  luz: ["touch", 60, "Um objeto emite luz plena a 6 m e penumbra nos 6 m seguintes."],
+  "chama-sagrada": [1800, 0, "Destreza evita dano radiante de 1d8, com mais 1d8 nos níveis 5, 11 e 17."],
+  estabilizar: ["touch", 0, "Estabilize uma criatura viva a 0 PV, exceto constructos e mortos-vivos."],
+  augurio: ["self", 0, "O mestre revela um presságio sobre uma ação planejada para os próximos 30 minutos.", 2500],
+  clarividencia: [150000, 10, "Crie um sensor invisível para ouvir ou ver em local conhecido ou evidente.", 10000],
+  comando: [1800, -1, "Uma palavra comanda o próximo turno do alvo se ele falhar na resistência de Sabedoria."],
+  "conjurar-animais": [1800, 60, "Espíritos feéricos tomam formas de bestas em espaços livres visíveis."],
+  "forma-eterea": ["self", 480, "Entre na fronteira do Plano Etéreo até encerrar a magia."],
+  sonho: ["special", 480, "Um mensageiro se comunica com uma criatura adormecida no mesmo plano."],
+  videncia: ["self", 10, "Observe e escute um local ou criatura no mesmo plano conforme as regras de vidência.", 100000],
+};
+
+function structureGrantedSpell(spell: SpellDefinition): SpellDefinition {
+  const rule = grantedSpellRules[spell.id];
+  if (!rule) return spell;
+  const [range, minutes, description, cost] = rule;
+  const endTriggers = spell.concentration ? [{ kind: "concentration-ends" as const }] : [];
+  return {
+    ...spell,
+    range: typeof range === "number" ? { kind: "distance", distanceCm: asCentimeters(range), origin: "caster" } : { kind: range },
+    duration: minutes === -1 ? { kind: "rounds", amount: 1, unit: "round", endTriggers }
+      : minutes === 0 ? instant : minutes >= 60
+      ? { kind: "hours", amount: minutes / 60, unit: "hour", endTriggers }
+      : { kind: "minutes", amount: minutes, unit: "minute", endTriggers },
+    components: cost && spell.components.material
+      ? { ...spell.components, material: { ...spell.components.material, costCp: asCopperPieces(cost) } } : spell.components,
+    targetType: { type: "mixed", restrictions: [], visibilityRequired: false, manualResolution: true },
+    effects: [{ kind: "narrative", description }],
+    automationStatus: "assisted", pendingDecisionIds: [],
+  };
+}
+
 const structuredNames = new Set(spells.map((spell) => spell.name.toLocaleLowerCase("pt-BR")));
 
 /** Catálogo do livro completa as listas de classe; registros estruturados têm precedência pelo nome. */
 const assistedBookSpells = EXTRACTED_PHB_SPELLS
   .filter((entry) => !structuredNames.has(entry.name.toLocaleLowerCase("pt-BR")))
   .map(assistedFromBook)
-  .map(structureDisciplineSpell);
+  .map(structureDisciplineSpell)
+  .map(structureGrantedSpell);
 
 /** Truques ganham `<classe>-cantrip` para escolhas fora da classe, ex.: truque de mago do Alto Elfo. */
 function withClassCantripTags(spell: SpellDefinition): SpellDefinition {

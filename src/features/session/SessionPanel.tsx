@@ -15,7 +15,7 @@ function sortSessions(sessions: readonly CampaignSession[]): readonly CampaignSe
   return [...sessions].sort((left, right) => right.number - left.number || String(right.createdAt).localeCompare(String(left.createdAt)));
 }
 
-export function SessionPanel({ session, authSession, campaignId, characters = [], npcs = [], canManage = false, syncState = "local", syncMessage, syncHydration, onRefreshSync }: SessionPanelProps) {
+export function SessionPanel({ session, authSession, campaignId, characters = [], npcs = [], npcLabels, canManage = false, syncState = "local", syncMessage, syncHydration, onRefreshSync }: SessionPanelProps) {
   const accountId = authSession ? asAccountId(authSession.uid) : session?.localActor?.()?.accountId;
   const [sessions, setSessions] = useState<readonly CampaignSession[]>();
   // `undefined` = ninguém escolheu ainda; `null` = a pessoa recolheu tudo.
@@ -101,7 +101,7 @@ export function SessionPanel({ session, authSession, campaignId, characters = []
     {sessions === undefined ? null : sorted.length === 0
       ? <div className={styles.emptyState}><strong>Nenhuma sessão ainda</strong><p>{canManage ? "Crie a primeira para anotar o que planeja e marcar quem vai jogar." : "Quando o mestre criar uma sessão, ela aparece aqui."}</p></div>
       : <ul className={styles.sessionList}>{sorted.map((item) => <SessionCard key={String(item.id)} item={item} open={opened === String(item.id)} onToggle={() => setOpenId(opened === String(item.id) ? null : String(item.id))}
-        service={session} accountId={accountId} characters={characters} npcs={npcs} canManage={canManage} queue={queue} onSaved={onSaved} />)}</ul>}
+        service={session} accountId={accountId} characters={characters} npcs={npcs} npcLabels={npcLabels} canManage={canManage} queue={queue} onSaved={onSaved} />)}</ul>}
 
     <AppModal open={canManage && createOpen} title="Nova sessão" onClose={() => setCreateOpen(false)}>
       <form className={styles.createForm} onSubmit={(event) => { event.preventDefault(); void create(); }}>

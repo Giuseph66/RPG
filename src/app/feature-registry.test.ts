@@ -70,4 +70,15 @@ describe("feature registry", () => {
     expect(registry.dice.pendingDependencies).toContain("DiceOverlayController (overlay global pendente)");
     expect(registry.journey.pendingDependencies).not.toContain("Map/asset read model e callbacks de mapa devem ser fornecidos pela composição da Jornada");
   });
+
+  it("liga 'Comer ração' às operações de inventário: diminui a pilha e remove quando era a última", () => {
+    const inventoryDispatcher = vi.fn();
+    const registry = createFeatureRegistry({ services: services(), compendiumService: catalog, inventoryDispatcher });
+    const bound = registry.actions.bindProps({});
+    bound.onEatRation?.({ itemId: "item-1" as never, quantity: 5 });
+    bound.onEatRation?.({ itemId: "item-1" as never, quantity: 1 });
+    expect(inventoryDispatcher).toHaveBeenNthCalledWith(1, { kind: "set-quantity", itemId: "item-1", quantity: 4 });
+    expect(inventoryDispatcher).toHaveBeenNthCalledWith(2, { kind: "remove", itemId: "item-1", equipped: false });
+    expect(createFeatureRegistry({ services: services(), compendiumService: catalog }).actions.bindProps({}).onEatRation).toBeUndefined();
+  });
 });

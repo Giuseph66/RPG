@@ -1,7 +1,6 @@
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-lg); width: 100%; min-width: 0; }
 .workspace > * { min-width: 0; }
-.workspace :global([role="tablist"]) { position: sticky; top: var(--app-bar-height); z-index: 4; gap: .2rem; padding: .45rem 0 .35rem; background: color-mix(in srgb, var(--color-background) 94%, transparent); backdrop-filter: blur(.6rem); scrollbar-width: thin; max-width: 100%; overscroll-behavior-x: contain; }
-.workspace :global([role="tab"]) { flex: 0 0 auto; }
+.workspace :global([role="tablist"]) { position: sticky; top: var(--app-bar-height); z-index: 4; gap: .2rem; padding: .45rem 0 0; background: var(--color-background); border-bottom-color: var(--color-border); box-shadow: 0 .45rem .9rem -.7rem rgba(0, 0, 0, .75); scrollbar-width: thin; max-width: 100%; overscroll-behavior-x: contain; }.workspace :global([role="tab"]) { flex: 0 0 auto; }
 .workspace :global([role="tab"]) { border-radius: var(--radius-control) var(--radius-control) 0 0; white-space: nowrap; }
 .workspace :global([role="tab"]:hover) { color: var(--color-text); background: color-mix(in srgb, var(--color-primary) 9%, transparent); }
 .workspace :global([role="tab"][aria-selected="true"]) { background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface)); }

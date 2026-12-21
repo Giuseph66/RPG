@@ -173,6 +173,7 @@ export const OPTION_GROUPS: readonly OptionGroup[] = [
   {
     id: "elemental-discipline", ownerId: "monk", label: "Disciplinas Elementais",
     options: [
+      o("sweeping-cinder-strike", "Golpe de Varredura Cauterizante"),
       o("water-whip", "Chicote de Água"), o("rush-of-the-gale-spirits", "Investida dos Espíritos da Ventania"), o("shape-the-flowing-river", "Moldar o Rio Corrente"),
       o("fangs-of-the-fire-snake", "Presas da Serpente de Fogo"), o("fist-of-unbroken-air", "Punho do Ar Contínuo"), o("fist-of-four-thunders", "Punho dos Quatro Trovões"),
       o("gong-of-the-summit", "Gongo do Pico", { prerequisites: { classLevel: 6 } }), o("clench-of-the-north-wind", "Serragem do Vento do Norte", { prerequisites: { classLevel: 6 } }),

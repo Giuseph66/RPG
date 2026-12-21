@@ -9,7 +9,7 @@ import type { AppError, Result } from "@domain/contracts/errors";
 import type { CharacterSummary } from "@domain/contracts/character";
 import type { DraftSummary } from "@features/character/selection";
 import type { Campaign, JournalEntry, MapRecord } from "@domain/contracts/campaign";
-import type { CreatureContent, CreatureGuess, CreatureProposal, CreatureRecord, CreatureSighting } from "@domain/campaign/creatures";
+import { CREATURE_KIND_LABELS, playerView, type CreatureContent, type CreatureGuess, type CreatureProposal, type CreatureRecord, type CreatureSighting } from "@domain/campaign/creatures";
 import type { JourneyPlayer } from "@features/journey/creatures";
 import type { JournalDraft, JournalDraftState } from "@domain/campaign/journal";
 import { createJournalDraft, draftFromJournalEntry } from "@domain/campaign/journal";
@@ -47,6 +47,7 @@ import { createExpandedCreatureCatalogClient } from "@infrastructure/creatures/e
 import type { FeatureRegistry } from "./feature-registry";
 import { matchRoute, type RouteMatch } from "./routes";
 import { createRuleLookup } from "./rule-lookup";
+import { useCastFavorites } from "./cast-favorites";
 import { ActivityFocusContext, useActivityFocus, useActivityNotices, type ActivityNoticeView } from "./activity-notices";
 import { RevealNoticesContext, useAlertPrefs, useNotificationPermission, useRevealNotices, useRevealNoticesContext, useSystemNotice } from "./reveal-notices";
 import { ACTIVITY_ROUTES, activityItem, activitySummary, canVibrate, deliverAlert, NoticesScreen, noticeSummary, playSound, RevealBell, revealItem, RevealToasts, vibrate, type NoticeItem, type RevealNoticeView } from "@features/journey/notices";
@@ -588,8 +589,8 @@ function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerI
       name: definition?.name ?? item.customName ?? (isCustomEquipmentId(String(item.equipmentRef.entityId)) ? "Item da campanha indisponível" : String(item.equipmentRef.entityId)),
       ...(definition?.tags.includes(INACTIVE_ITEM_TAG) ? { inactive: true } : {}),
       category: definition?.category,
-      unitWeightGrams: definition?.weightGrams,
-      unitValueCp: definition?.valueCp,
+      unitWeightGrams: definition?.weightKnown === false ? undefined : definition?.weightGrams,
+      unitValueCp: definition?.valueKnown === false ? undefined : definition?.valueCp,
       properties: definition?.properties,
       consumable: definition?.consumable,
       ...(definition?.description ? { description: definition.description } : {}),
@@ -1151,6 +1152,7 @@ function JourneyRoute({ registry, campaign, campaignRole, isAccountMaster, match
   const creaturesService = registry.journey.creatures;
   const reveals = useRevealNoticesContext();
   const activityFocus = useActivityFocus();
+  const castFavorites = useCastFavorites(viewerId ? String(viewerId) : undefined, campaignId ? String(campaignId) : undefined);
   // Aba Itens: só o mestre lê as sugestões dos jogadores; para o jogador nada é carregado.
   const itemsBoard = useCampaignItemsBoardData(registry, campaignId, viewerId, master && Boolean(registry.journey.items), syncHydration);
   const publishedCreatureCatalog = registry.creatures?.wildShape.listCatalog({});
@@ -1350,7 +1352,7 @@ function JourneyRoute({ registry, campaign, campaignRole, isAccountMaster, match
   const creaturesPanel = !campaignId || !creaturesService ? undefined : master
     ? <Creatures {...sheetTools} focusId={focusedActivity?.kind === "guess" ? focusedActivity.subjectId : undefined} onFocusHandled={activityFocus.clearFocus} imageStore={creatureImageStore} campaignId={campaignId ? String(campaignId) : undefined} viewerId={viewerId ? String(viewerId) : undefined} creatures={data.creatures} guesses={data.guesses} players={data.players} loading={!data.loaded} proposals={data.proposals} proposalLoading={!data.loaded} proposalError={data.proposalError} onReviewProposal={onReviewProposal} onSuggestStatBlock={onSuggestCreatureStatBlock("master")} bookCreatures={publishedCreatureCatalog?.ok ? publishedCreatureCatalog.value : undefined} expandedCatalog={expandedCatalog} {...creatureActions} />
     : !campaignId || !creaturesService ? undefined
-      : <PlayerCreatures notices={reveals.notices} focus={reveals.focused} onFocusHandled={reveals.clearFocus} onSeen={reveals.dismiss} imageStore={creatureImageStore} campaignId={campaignId ? String(campaignId) : undefined} sightings={data.sightings} guesses={data.guesses} loading={!data.loaded} proposals={data.proposals} proposalLoading={!data.loaded} proposalError={data.proposalError} onSubmitProposal={onSubmitProposal} onSuggestStatBlock={onSuggestCreatureStatBlock("player-beast")} onSaveGuess={viewerId ? (creatureId, guess) => mutate(creaturesService.saveGuess({ campaignId, creatureId, accountId: viewerId, ...guess })) : undefined} />;
+      : <PlayerCreatures favorites={castFavorites.favorites} onToggleFavorite={castFavorites.toggle} onFavoriteNote={castFavorites.setNote} notices={reveals.notices} focus={reveals.focused} onFocusHandled={reveals.clearFocus} onSeen={reveals.dismiss} imageStore={creatureImageStore} campaignId={campaignId ? String(campaignId) : undefined} sightings={data.sightings} guesses={data.guesses} loading={!data.loaded} proposals={data.proposals} proposalLoading={!data.loaded} proposalError={data.proposalError} onSubmitProposal={onSubmitProposal} onSuggestStatBlock={onSuggestCreatureStatBlock("player-beast")} onSaveGuess={viewerId ? (creatureId, guess) => mutate(creaturesService.saveGuess({ campaignId, creatureId, accountId: viewerId, ...guess })) : undefined} />;
 
   const publication = registry.journey.mapPublication;
   const journeyService = registry.journey.service;
@@ -1371,8 +1373,7 @@ function JourneyRoute({ registry, campaign, campaignRole, isAccountMaster, match
     publication={master && publication ? { canPublish: publication.canPublish(), publish: (map) => publication.publish(map), share: (map, audience) => publication.share(map, audience) } : undefined}
     players={data.players} />;
   const authors = master && viewerId ? [{ id: String(viewerId), name: "Mestre" }, ...data.players.map((player) => ({ id: String(player.accountId), name: player.name }))] : undefined;
-  const sessionMatch = campaignId && master ? matchRoute(`/session/${campaignId}`) : undefined;
-  const creatureCounts = { npc: 0, enemy: 0, animal: 0, unknown: 0 };
+    const creatureCounts = { npc: 0, enemy: 0, animal: 0, unknown: 0 };
   for (const creature of data.creatures) creatureCounts[creature.kind] += 1;
   const objectives = activeCampaign?.objectives.length ?? 0;
   const activeQuests = activeCampaign?.quests.filter((quest) => quest.status === "active").length ?? 0;
@@ -1398,7 +1399,7 @@ function JourneyRoute({ registry, campaign, campaignRole, isAccountMaster, match
     journalPanel={<JournalRoute registry={registry} campaign={campaign} viewerId={viewerId ? String(viewerId) : undefined} role={role} authors={authors} authorFilter={journalAuthor} refreshKey={syncHydration} onSaved={reload} />}
     creaturesPanel={creaturesPanel}
     creaturesPending={master ? 0 : reveals.notices.length}
-    sessionsPanel={sessionMatch ? <SessionRoute registry={registry} match={sessionMatch} campaign={campaign} canManage={master} syncState={syncState} syncMessage={syncMessage} syncHydration={syncHydration} onRefreshSync={onRefreshSync} /> : undefined}
+    sessionsPanel={campaignId ? <SessionRoute registry={registry} match={matchRoute(`/session/${campaignId}`)} campaign={campaign} canManage={master} syncState={syncState} syncMessage={syncMessage} syncHydration={syncHydration} onRefreshSync={onRefreshSync} /> : undefined}
     participantsPanel={master || campaignRole === "player" ? <CollaborationRoute registry={registry} campaign={campaign} navigate={navigate} view="participants" playerOnly={campaignRole === "player"} syncState={syncState} syncMessage={syncMessage} syncHydration={syncHydration} onRefreshSync={onRefreshSync} /> : undefined}
     {...(master && campaignId && viewerId && registry.journey.items ? {
       itemsPending: itemsBoard.pendingCount,
@@ -1465,16 +1466,26 @@ function SessionRoute({ registry, match, campaign, canManage = false, syncState,
   // O jogador só conhece as criaturas que o mestre revelou a ele (avistamentos); a lista completa é do mestre.
   const creaturesService = registry.journey.creatures;
   const [sightings, setSightings] = useState<readonly CreatureSighting[]>([]);
+  const [guesses, setGuesses] = useState<readonly CreatureGuess[]>([]);
   useEffect(() => {
     let active = true;
-    if (canManageHere || !activeCampaignId || !viewerAccountId || !creaturesService) { setSightings([]); return () => { active = false; }; }
+    if (canManageHere || !activeCampaignId || !viewerAccountId || !creaturesService) { setSightings([]); setGuesses([]); return () => { active = false; }; }
     void creaturesService.listSightings(activeCampaignId, viewerAccountId).then((result) => { if (active) setSightings(result.ok ? result.value : []); });
+    void creaturesService.listGuesses(activeCampaignId, viewerAccountId).then((result) => { if (active) setGuesses(result.ok ? result.value : []); });
     return () => { active = false; };
   }, [canManageHere, activeCampaignId, viewerAccountId, creaturesService, syncHydration]);
-  const revealed = sightings.flatMap((sighting) => sighting.revealed.name?.trim() ? [{ id: sighting.creatureId, kind: sighting.kind ?? "unknown", name: sighting.revealed.name, description: "", linkedEntityIds: [], createdAt: sighting.createdAt, updatedAt: sighting.updatedAt } satisfies import("@domain/contracts/campaign").NpcRecord] : []);
+  // Mesma leitura do Elenco do jogador: nome revelado, ou "Presença desconhecida"; categoria revelada ou palpite.
+  const known = sightings.map((sighting) => {
+    const guess = guesses.find((entry) => entry.creatureId === sighting.creatureId);
+    const view = playerView(sighting, guess);
+    const hint = view.kindIsGuess ? " · seu palpite" : sighting.kind === undefined ? " · categoria desconhecida" : "";
+    return { sighting, view, label: `${CREATURE_KIND_LABELS[view.kind]}${hint}`, name: `${view.title}${view.titleIsGuess ? " (seu palpite)" : ""}` };
+  });
+  const revealed = known.map(({ sighting, view, name }) => ({ id: sighting.creatureId, kind: view.kind, name, description: "", linkedEntityIds: [], createdAt: sighting.createdAt, updatedAt: sighting.updatedAt } satisfies import("@domain/contracts/campaign").NpcRecord));
+  const npcLabels = Object.fromEntries(known.map(({ sighting, label }) => [String(sighting.creatureId), label]));
   const legacy = canManageHere && campaign?.value && campaign.value.id === activeCampaignId ? campaign.value.npcs : [];
   const npcs = !canManageHere ? revealed : [...legacy.filter((npc) => !creatures.some((creature) => creature.id === npc.id)), ...creatures.map((creature) => ({ id: creature.id, kind: creature.kind, name: creature.name, description: creature.description, linkedEntityIds: [], ...(creature.characterRef ? { characterRef: creature.characterRef } : {}), createdAt: creature.createdAt, updatedAt: creature.updatedAt }))];
-  return <Component session={registry.session} authSession={session} campaignId={activeCampaignId} characters={characters} npcs={npcs} canManage={canManageHere} syncState={syncState ?? "local"} syncMessage={syncMessage} syncHydration={syncHydration} onRefreshSync={onRefreshSync} />;
+  return <Component session={registry.session} authSession={session} campaignId={activeCampaignId} characters={characters} npcs={npcs} npcLabels={canManageHere ? undefined : npcLabels} canManage={canManageHere} syncState={syncState ?? "local"} syncMessage={syncMessage} syncHydration={syncHydration} onRefreshSync={onRefreshSync} />;
 }
 
 function campaignStatus(status: StoreStatus | undefined): "idle" | "loading" | "error" | "saving" {

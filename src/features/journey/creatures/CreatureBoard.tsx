@@ -8,6 +8,7 @@ import {
   CREATURE_GUESS_FIELDS,
   CREATURE_KINDS,
   guessCount,
+  leadingInteger,
   revealFor,
   setRevealField,
   setRevealPresence,
@@ -20,6 +21,7 @@ import {
 } from "@domain/campaign/creatures";
 import type { AccountId, Uuid } from "@domain/contracts/ids";
 import type { CreatureStatBlock } from "@domain/creatures";
+import { digitsOnly } from "@components/ui/numberKeys";
 import { StatBlock } from "@components/creatures/StatBlock";
 import { StatBlockEditor } from "@components/creatures/StatBlockEditor";
 import { CreatureProposalBoard } from "./CreatureProposalBoard";
@@ -49,7 +51,7 @@ type Focus = AccountId | typeof ALL;
 const EMPTY_CONTENT: CreatureContent = { kind: "unknown", name: "", appearance: "", race: "", description: "", hitPoints: "", armorClass: "", abilities: "", notes: "" };
 
 function contentOf(creature: CreatureRecord): CreatureContent {
-  return { kind: creature.kind, name: creature.name, appearance: creature.appearance, race: creature.race, description: creature.description, hitPoints: creature.hitPoints, armorClass: creature.armorClass, abilities: creature.abilities, notes: creature.notes, ...(creature.characterRef ? { characterRef: creature.characterRef } : {}), ...(creature.statBlock ? { statBlock: creature.statBlock } : {}), ...(creature.image ? { image: creature.image } : {}) };
+  return { kind: creature.kind, name: creature.name, appearance: creature.appearance, race: creature.race, description: creature.description, hitPoints: leadingInteger(creature.hitPoints), armorClass: leadingInteger(creature.armorClass), abilities: creature.abilities, notes: creature.notes, ...(creature.characterRef ? { characterRef: creature.characterRef } : {}), ...(creature.statBlock ? { statBlock: creature.statBlock } : {}), ...(creature.image ? { image: creature.image } : {}) };
 }
 
 function fieldValue(creature: CreatureRecord, field: CreatureField): string {
@@ -146,14 +148,14 @@ function CreatureForm({ draft, onChange, onStatBlockValidityChange, onSuggestSta
 }) {
   const baseId = useId();
   const wideClass = (wide?: boolean) => [styles.fieldCell, wide ? styles.wide : ""].filter(Boolean).join(" ");
-  const text = (field: keyof CreatureContent, label: string, options: { readonly multiline?: boolean; readonly max: number; readonly placeholder?: string; readonly wide?: boolean; readonly hint?: string }) => {
+  const text = (field: keyof CreatureContent, label: string, options: { readonly multiline?: boolean; readonly numeric?: boolean; readonly max: number; readonly placeholder?: string; readonly wide?: boolean; readonly hint?: string }) => {
     const hintId = options.hint ? `${baseId}-${String(field)}` : undefined;
     return <div className={wideClass(options.wide)}>
       <label className={styles.field}>
         <span>{label}</span>
         {options.multiline
           ? <textarea rows={3} maxLength={options.max} placeholder={options.placeholder} aria-describedby={hintId} value={String(draft[field] ?? "")} onChange={(event) => onChange({ [field]: event.currentTarget.value })} />
-          : <input maxLength={options.max} placeholder={options.placeholder} aria-describedby={hintId} value={String(draft[field] ?? "")} onChange={(event) => onChange({ [field]: event.currentTarget.value })} />}
+          : <input maxLength={options.max} {...(options.numeric ? { inputMode: "numeric" as const, pattern: "[0-9]*", autoComplete: "off" } : {})} placeholder={options.placeholder} aria-describedby={hintId} value={String(draft[field] ?? "")} onChange={(event) => onChange({ [field]: options.numeric ? digitsOnly(event.currentTarget.value) : event.currentTarget.value })} />}
       </label>
       {options.hint ? <small id={hintId} className={styles.fieldHint}>{options.hint}</small> : null}
     </div>;
@@ -184,8 +186,8 @@ function CreatureForm({ draft, onChange, onStatBlockValidityChange, onSuggestSta
 
     <FormSection icon={<Sword size={20} weight="duotone" />} title="Resumo para a mesa" hint="Anotações rápidas em texto livre. Os números exatos ficam no bloco estatístico abaixo.">
       {text("race", "Raça ou espécie", { max: 80, placeholder: "Ex.: lobo atroz", hint: "Povo ou espécie da criatura." })}
-      {text("hitPoints", "Pontos de vida", { max: 40, placeholder: "Ex.: 37 (5d10+10)", hint: "Valor médio e, se quiser, os dados." })}
-      {text("armorClass", "Classe de armadura", { max: 40, placeholder: "Ex.: 14", hint: "O que um ataque precisa tirar para acertar." })}
+      {text("hitPoints", "Pontos de vida", { numeric: true, max: 4, placeholder: "Ex.: 37", hint: "Só o número (a média). Os dados de vida ficam no bloco estatístico." })}
+      {text("armorClass", "Classe de armadura", { numeric: true, max: 4, placeholder: "Ex.: 14", hint: "O que um ataque precisa tirar para acertar." })}
       {text("abilities", "Habilidades e magias", { multiline: true, max: 1200, placeholder: "Ataques, magias, resistências…", wide: true, hint: "Lembrete do que a criatura faz de especial." })}
     </FormSection>
 

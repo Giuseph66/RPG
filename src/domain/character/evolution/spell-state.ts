@@ -111,6 +111,7 @@ function activeInvocationIds(character: Character, selections: readonly ChoiceSe
 
 function applySelections(pack: RulePack, active: readonly CastingSource[], selections: readonly ChoiceSelection[], next: Mutable, options: SpellSyncOptions, newId: NewId): void {
   for (const selection of selections) {
+    if (selection.choiceId === "ranger.cantrips.2") continue; // Fonte própria de Guerreiro Druídico.
     const parsed = parseEvolutionChoiceId(selection.choiceId);
     if (!parsed || selection.selectedIds.length === 0) continue;
     const sourceKey = SUBCLASS_BONUS_CANTRIPS[parsed.key]?.classId ?? parsed.key;
@@ -157,74 +158,58 @@ function applyAutomaticSpells(character: Character, pack: RulePack, active: read
     next.sources[warlockIndex] = { ...source, knownSpellRefs: withoutRef(source.knownSpellRefs, familiar), preparedSpellRefs: withoutRef(source.preparedSpellRefs, familiar) };
     next.prepared = next.prepared.filter((entry) => !(entry.castingSourceId === source.id && sameRef(entry.spellRef, familiar)));
   }
-  const shadowFeature = "way-of-shadow-feature-level-3";
-  const shadowActive = character.classes.some((entry) => String(entry.classId) === "monk" && String(entry.subclassId) === "way-of-shadow" && entry.level >= 3);
-  const shadowSpells = ["ilusao-menor", "escuridao", "visao-no-escuro", "passos-sem-pegadas", "silencio"]
-    .map((spellId) => ref(spellId)).filter((spellRef) => pack.spells.has(spellRef.entityId));
-  let shadowIndex = next.sources.findIndex((entry) => String(entry.grantingRef.entityId) === shadowFeature);
-  if (shadowActive && shadowIndex < 0) {
-    next.sources.push({ id: newId("feature-casting-source"), grantingRef: { rulesetId: pack.manifest.id, entityId: asEntityId(shadowFeature) }, sourceKind: "feature", ability: "wis", knownSpellRefs: [], preparedSpellRefs: [], spellbookRefs: [], resourcePoolIds: [], requiresFeatureResource: true });
-    shadowIndex = next.sources.length - 1;
-  }
-  if (shadowIndex >= 0) {
-    const source = next.sources[shadowIndex];
-    if (shadowActive) {
-      const kiPool = next.resources.find((resource) => String(resource.definitionRef.entityId) === "monk.ki" && resource.definitionRef.rulesetId === pack.manifest.id)?.id;
-      next.sources[shadowIndex] = {
-        ...source,
-        knownSpellRefs: shadowSpells,
-        featureSpellResources: shadowSpells.filter((spellRef) => String(spellRef.entityId) !== "ilusao-menor" && kiPool)
-          .map((spellRef) => ({ spellRef, resourceId: kiPool as Uuid, amount: 2 })),
-        featureSpellOverrides: shadowSpells.filter((spellRef) => String(spellRef.entityId) !== "ilusao-menor")
-          .map((spellRef) => ({ spellRef, ignoreMaterialComponents: true })),
-      };
-    }
-    else {
-      next.sources.splice(shadowIndex, 1);
-      next.prepared = next.prepared.filter((entry) => entry.castingSourceId !== source.id);
-      next.spellbook = next.spellbook.filter((entry) => entry.castingSourceId !== source.id);
-    }
-  }
-  const elementalFeature = "way-of-the-four-elements-feature-level-3";
-  const elementalActive = character.classes.some((entry) => String(entry.classId) === "monk" && String(entry.subclassId) === "way-of-the-four-elements" && entry.level >= 3);
-  const elementalSpells: Readonly<Record<string, string>> = {
-    "rush-of-the-gale-spirits": "lufada-de-vento",
-    "fist-of-four-thunders": "onda-trovejante",
-    "gong-of-the-summit": "despedacar",
-    "clench-of-the-north-wind": "imobilizar-pessoa",
-    "ride-the-wind": "voo",
-    "flames-of-the-phoenix": "fireball",
-    "mist-stance": "forma-gasosa",
-    "eternal-mountain-defense": "pele-de-pedra",
-    "wave-of-rolling-earth": "muralha-de-pedra",
-    "river-of-hungry-flame": "muralha-de-fogo",
-    "breath-of-winter": "cone-de-frio",
+}
+
+/** As duas tradições usam o mesmo Chi da classe e nunca criam um segundo saldo.
+ * Reconcilia também fichas anteriores à inclusão de magias por Chi. */
+export function reconcileMonkSpells(character: Character, pack: RulePack, selections: readonly ChoiceSelection[] = [], newId?: NewId): Character {
+  const monk = character.classes.find((entry) => entry.classId === "monk" && entry.level >= 3);
+  const tradition = monk?.subclassId;
+  if (!monk || (tradition !== "way-of-shadow" && tradition !== "way-of-the-four-elements")) return character;
+  const shadow = tradition === "way-of-shadow";
+  const featureId = asEntityId(`${tradition}-feature-level-3`);
+  const ref = (id: string): DefinitionRef => ({ rulesetId: pack.manifest.id, entityId: asEntityId(id) });
+  const prior = character.castingSources.find((source) => source.sourceKind === "feature" && sameRef(source.grantingRef, ref(featureId)));
+  const ki = character.resources.find((resource) => sameRef(resource.definitionRef, ref("monk.ki")) && resource.ownerInstanceId === character.id);
+  const disciplines: Readonly<Record<string, readonly [string, number]>> = {
+    "sweeping-cinder-strike": ["maos-flamejantes", 3],
+    "rush-of-the-gale-spirits": ["lufada-de-vento", 3],
+    "fist-of-four-thunders": ["onda-trovejante", 3],
+    "gong-of-the-summit": ["despedacar", 6],
+    "clench-of-the-north-wind": ["imobilizar-pessoa", 6],
+    "ride-the-wind": ["voo", 11],
+    "flames-of-the-phoenix": ["fireball", 11],
+    "mist-stance": ["forma-gasosa", 11],
+    "eternal-mountain-defense": ["pele-de-pedra", 17],
+    "wave-of-rolling-earth": ["muralha-de-pedra", 17],
+    "river-of-hungry-flame": ["muralha-de-fogo", 17],
+    "breath-of-winter": ["cone-de-frio", 17],
   };
-  let elementalIndex = next.sources.findIndex((entry) => String(entry.grantingRef.entityId) === elementalFeature);
-  if (elementalActive && elementalIndex < 0) {
-    next.sources.push({ id: newId("feature-casting-source"), grantingRef: { rulesetId: pack.manifest.id, entityId: asEntityId(elementalFeature) }, sourceKind: "feature", ability: "wis", knownSpellRefs: [], preparedSpellRefs: [], spellbookRefs: [], resourcePoolIds: [], requiresFeatureResource: true });
-    elementalIndex = next.sources.length - 1;
-  }
-  if (elementalIndex >= 0) {
-    if (!elementalActive) {
-      const [source] = next.sources.splice(elementalIndex, 1);
-      next.prepared = next.prepared.filter((entry) => entry.castingSourceId !== source.id);
-      next.spellbook = next.spellbook.filter((entry) => entry.castingSourceId !== source.id);
-    } else {
-      const monkLevel = Math.max(0, ...character.classes.filter((entry) => String(entry.classId) === "monk").map((entry) => entry.level));
-      const choices = [...character.choices, ...selections];
-      const selected = new Set(choices.filter((entry) => /^way-of-the-four-elements\.disciplines\.(3|6|11|17)$/.test(entry.choiceId)).flatMap((entry) => entry.selectedIds.map((option) => String(option.entityId))));
-      const learnedSpells = [...selected].flatMap((optionId) => {
-        const match = /^elemental-discipline\.(.+)$/.exec(optionId);
-        const spellId = match ? elementalSpells[match[1]] : undefined;
-        return spellId && pack.spells.has(asEntityId(spellId)) ? [ref(spellId)] : [];
+  const choices = new Map([...character.choices, ...selections].map((choice) => [choice.choiceId, choice]));
+  const spellIds = shadow ? ["ilusao-menor", "escuridao", "visao-no-escuro", "passos-sem-pegadas", "silencio"]
+    : [...choices.values()].flatMap((choice) => {
+      const match = /^way-of-the-four-elements\.disciplines\.(3|6|11|17)$/.exec(choice.choiceId);
+      if (!match || Number(match[1]) > monk.level) return [];
+      return choice.selectedIds.flatMap((option) => {
+        const key = /^elemental-discipline\.(.+)$/.exec(option.entityId)?.[1];
+        const rule = key && disciplines[key];
+        return rule && rule[1] <= monk.level && option.rulesetId === pack.manifest.id ? [rule[0]] : [];
       });
-      const kiPool = next.resources.find((resource) => String(resource.definitionRef.entityId) === "monk.ki" && resource.definitionRef.rulesetId === pack.manifest.id)?.id;
-      const resources = learnedSpells.flatMap((spellRef) => kiPool ? [{ spellRef, resourceId: kiPool, amount: (pack.spells.get(spellRef.entityId)?.level ?? 0) + 1, amountPerSlotLevel: 1 }] : []);
-      const source = next.sources[elementalIndex];
-      next.sources[elementalIndex] = { ...source, knownSpellRefs: learnedSpells, requiresFeatureResource: true, featureSpellResources: resources, featureSpellOverrides: learnedSpells.map((spellRef) => ({ spellRef, ignoreMaterialComponents: true })) };
-    }
-  }
+    });
+  const knownSpellRefs = [...new Set(spellIds)].map(ref).filter((entry) => pack.spells.has(entry.entityId));
+  const paid = knownSpellRefs.filter((entry) => entry.entityId !== "ilusao-menor");
+  const source: CastingSourceState = {
+    id: prior?.id ?? (newId ?? idFactory(character, {}))("feature-casting-source"),
+    grantingRef: ref(featureId), sourceKind: "feature", ability: "wis", knownSpellRefs,
+    preparedSpellRefs: [], spellbookRefs: [], resourcePoolIds: [], requiresFeatureResource: true,
+    featureSpellResources: ki ? paid.map((spellRef) => {
+      const spell = pack.spells.get(spellRef.entityId)!;
+      return { spellRef, resourceId: ki.id, amount: shadow ? 2 : spell.level + 1,
+        ...(!shadow && spell.higherLevels.kind !== "none" ? { amountPerSlotLevel: 1 } : {}) };
+    }) : [],
+    featureSpellOverrides: paid.map((spellRef) => ({ spellRef, ignoreMaterialComponents: true })),
+  };
+  return { ...character, castingSources: prior ? character.castingSources.map((entry) => entry === prior ? source : entry) : [...character.castingSources, source] };
 }
 
 /** Reconciles choices whose grants are conditional, so changing a pact does not leave stale spells. */
@@ -610,6 +595,17 @@ export function syncSpellcasting(character: Character, pack: RulePack, selection
   applySelections(pack, active, selections, next, options, newId);
   applyAutomaticSpells(character, pack, active, selections, next, options, newId);
   reconcileWarlockBook(character, pack, selections, next, newId);
+  // Fichas antigas guardavam também truques do estilo (até os já trocados) na classe.
+  // Restaure em seguida as concessões reais da subclasse, como Mãos Mágicas do Enxame.
+  if (character.choices.some((choice) => choice.choiceId === "ranger.cantrips.2")) {
+    next.sources = next.sources.map((source) => source.grantingRef.entityId !== "ranger" ? source : {
+      ...source,
+      knownSpellRefs: source.knownSpellRefs.filter((entry) => {
+        const spell = pack.spells.get(entry.entityId);
+        return spell?.level !== 0 || !spell.classes.includes(asEntityId("druid"));
+      }),
+    });
+  }
   applySubclassGrants(character, pack, active, next);
   applyTerrainSpells(character, pack, active, selections, next);
   applyRacialSpells(character, pack, selections, next, options, newId);
@@ -623,5 +619,5 @@ export function syncSpellcasting(character: Character, pack: RulePack, selection
     const existing = character.hitDiceSpent.find((dice) => dice.classId === entry.classId);
     return existing ?? { classId: entry.classId, hitDie: pack.classes.get(entry.classId)?.hitDie ?? (8 as const), spent: 0 };
   });
-  return { ...character, castingSources: next.sources, spellSlots: next.slots, spellbookEntries: next.spellbook, preparedSelections: next.prepared, resources: next.resources, hitDiceSpent };
+  return reconcileMonkSpells({ ...character, castingSources: next.sources, spellSlots: next.slots, spellbookEntries: next.spellbook, preparedSelections: next.prepared, resources: next.resources, hitDiceSpent }, pack, selections, newId);
 }

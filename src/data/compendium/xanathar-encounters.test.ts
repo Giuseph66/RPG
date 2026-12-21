@@ -18,6 +18,12 @@ describe("Xanathar encounter tables", () => {
     const incomplete = XANATHAR_EXTRACTED_ENCOUNTER_TABLES.find((table) => table.id === "extracted-0")!;
     expect(encounterCoverage(incomplete).missing).toContain(93);
     expect(incomplete.preliminary).toBe(true);
+    for (const table of all) {
+      const expected = table.id === "extracted-0" ? [9, 10, 11, 12, 13, 14, 15, 16, 17, 93]
+        : table.id === "extracted-40" ? [46] : [];
+      expect(encounterCoverage(table), table.id).toEqual({ missing: expected, overlapping: [] });
+      expect(table.rows.every(([from, to, text]) => from >= 1 && to <= 100 && from <= to && text.trim().length > 0)).toBe(true);
+    }
     expect(encounterCoverage(XANATHAR_ENCOUNTER_TABLES[0]!)).toEqual({ missing: [], overlapping: [] });
   });
   it("uses the correct rows at boundaries and rejects invalid dice", () => {

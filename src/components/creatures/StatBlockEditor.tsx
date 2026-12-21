@@ -7,6 +7,7 @@ import { CREATURE_TYPES, isCreatureStatBlock, type CreatureAction, type Creature
 import type { AppError, Result } from "@domain/contracts/errors";
 import { abilityModifier, SKILL_ABILITY } from "@domain/rules/core/modifiers";
 import { Button, InlineStatus } from "@components/ui";
+import { guardNumberKeys } from "@components/ui/numberKeys";
 import { SKILL_LABELS, StatBlock } from "./StatBlock";
 import styles from "./stat-block-editor.module.css";
 
@@ -176,7 +177,7 @@ export function StatBlockEditor({ value, name, onChange, onValidityChange, creat
 
   const update = (next: CreatureStatBlock) => { setBlock(next); onChange(next); };
   const numeric = (label: string, current: number, onValue: (next: number) => void, { full, hint, min = 0, step = 1 }: NumericOptions = {}) =>
-    cell(labelText(label, full), (describedBy) => <input type="number" min={min} step={step} value={current} aria-describedby={describedBy} onChange={(event) => onValue(Number(event.currentTarget.value))} />, hint);
+    cell(labelText(label, full), (describedBy) => <input type="number" inputMode={step < 1 ? "decimal" : "numeric"} onKeyDown={guardNumberKeys({ negative: min < 0, decimal: step < 1 })} min={min} step={step} value={current} aria-describedby={describedBy} onChange={(event) => onValue(Number(event.currentTarget.value))} />, hint);
   const text = (label: string, current: string | undefined, onValue: (next: string) => void, options: { readonly full?: string; readonly hint?: string; readonly placeholder?: string } = {}) =>
     cell(labelText(label, options.full), (describedBy) => <input value={current ?? ""} placeholder={options.placeholder} aria-describedby={describedBy} onChange={(event) => onValue(event.currentTarget.value)} />, options.hint);
 
@@ -283,7 +284,7 @@ export function StatBlockEditor({ value, name, onChange, onValidityChange, creat
     const kind = key === "savingThrows" ? `Teste de resistência de ${ABILITY_NAMES[ability]}` : label;
     return <div className={styles.rollRow} data-state={state} key={entry}>
       <label htmlFor={inputId} className={styles.rollName}>{label}<small>{ABILITY_LABELS[ability]}</small><span id={statusId} className={styles.rollStatus}>{status}</span></label>
-      <input id={inputId} type="number" step={1} value={listed ?? ""} placeholder={formatBonus(auto)} disabled={locked} aria-label={`${kind}: bônus`} aria-describedby={statusId} onChange={(event) => updateRoll(key, entry, optionalNumber(event.currentTarget.value))} />
+      <input id={inputId} type="number" inputMode="numeric" onKeyDown={guardNumberKeys({ negative: true, decimal: false })} step={1} value={listed ?? ""} placeholder={formatBonus(auto)} disabled={locked} aria-label={`${kind}: bônus`} aria-describedby={statusId} onChange={(event) => updateRoll(key, entry, optionalNumber(event.currentTarget.value))} />
       <button type="button" className={styles.profToggle} aria-pressed={listed === proficient} disabled={locked} aria-label={`${kind}: proficiente (${formatBonus(proficient)})`} title={`Proficiente: ${formatBonus(auto)} do atributo ${formatBonus(proficiency)} de proficiência`} onClick={() => updateRoll(key, entry, listed === proficient ? undefined : proficient)}>Prof.</button>
     </div>;
   };
@@ -341,13 +342,13 @@ export function StatBlockEditor({ value, name, onChange, onValidityChange, creat
           {challenge ? <div className={styles.fraction} role="group" aria-labelledby={challengeLabelId} aria-describedby={challengeHintId}>
             <label className={styles.fractionPart}>
               <span className={styles.visuallyHidden}>ND — numerador</span>
-              <input type="number" min={0} step={1} value={challenge.numerator} onChange={(event) => update({ ...block, challengeRating: { ...challenge, numerator: Number(event.currentTarget.value) } })} />
+              <input type="number" inputMode="numeric" onKeyDown={guardNumberKeys({ negative: false, decimal: false })} min={0} step={1} value={challenge.numerator} onChange={(event) => update({ ...block, challengeRating: { ...challenge, numerator: Number(event.currentTarget.value) } })} />
               <small aria-hidden="true">numerador</small>
             </label>
             <span className={styles.slash} aria-hidden="true">/</span>
             <label className={styles.fractionPart}>
               <span className={styles.visuallyHidden}>ND — denominador</span>
-              <input type="number" min={1} step={1} value={challenge.denominator} onChange={(event) => update({ ...block, challengeRating: { ...challenge, denominator: Number(event.currentTarget.value) } })} />
+              <input type="number" inputMode="numeric" onKeyDown={guardNumberKeys({ negative: false, decimal: false })} min={1} step={1} value={challenge.denominator} onChange={(event) => update({ ...block, challengeRating: { ...challenge, denominator: Number(event.currentTarget.value) } })} />
               <small aria-hidden="true">denominador</small>
             </label>
             <span className={styles.challengeResult}>ND {formatChallenge(challenge)}</span>
@@ -369,7 +370,7 @@ export function StatBlockEditor({ value, name, onChange, onValidityChange, creat
             <label htmlFor={inputId} className={styles.abilityName} title={ABILITY_NAMES[ability]}>{ABILITY_LABELS[ability]}<span className={styles.visuallyHidden}> — {ABILITY_NAMES[ability]}</span></label>
             <span id={modifierId} className={styles.modifier} title={`Modificador de ${ABILITY_NAMES[ability]}`}><span className={styles.visuallyHidden}>modificador </span>{formatModifier(score)}</span>
           </div>
-          <input id={inputId} type="number" min={0} step={1} value={score} aria-describedby={modifierId} onChange={(event) => updateAbility(ability, Number(event.currentTarget.value))} />
+          <input id={inputId} type="number" inputMode="numeric" onKeyDown={guardNumberKeys({ negative: false, decimal: false })} min={0} step={1} value={score} aria-describedby={modifierId} onChange={(event) => updateAbility(ability, Number(event.currentTarget.value))} />
         </div>;
       })}</div>
     </Section>
@@ -418,9 +419,9 @@ export function StatBlockEditor({ value, name, onChange, onValidityChange, creat
           {text("Nome da ação", action.name, (next) => updateAction(index, { name: next }), { placeholder: "Ex.: Mordida" })}
           <label className={styles.field}><span className={styles.labelText}>Descrição</span><textarea rows={2} value={action.description} disabled={locked} onChange={(event) => updateAction(index, { description: event.currentTarget.value })} /></label>
           <div className={styles.fields}>
-            {cell(labelText("Bônus de ataque"), (describedBy) => <input type="number" value={action.attackBonus ?? ""} disabled={locked} aria-describedby={describedBy} onChange={(event) => updateAction(index, { attackBonus: optionalNumber(event.currentTarget.value) })} />, "Somado ao d20 para acertar. Deixe vazio se não houver jogada de ataque.")}
-            {cell(labelText("Alcance corpo a corpo · m"), (describedBy) => <input type="number" min="0" step="0.5" value={action.reachCm === undefined ? "" : action.reachCm / 100} disabled={locked} aria-describedby={describedBy} onChange={(event) => updateAction(index, { reachCm: optionalNumber(event.currentTarget.value) === undefined ? undefined : Math.round(optionalNumber(event.currentTarget.value)! * 100) as CreatureAction["reachCm"] })} />, "Até onde o golpe chega, ex.: 1,5.")}
-            {cell(labelText("Alcance à distância · m"), (describedBy) => <input type="number" min="0" step="0.5" value={action.rangeCm === undefined ? "" : action.rangeCm / 100} disabled={locked} aria-describedby={describedBy} onChange={(event) => updateAction(index, { rangeCm: optionalNumber(event.currentTarget.value) === undefined ? undefined : Math.round(optionalNumber(event.currentTarget.value)! * 100) as CreatureAction["rangeCm"] })} />, "Alcance de ataques à distância; vazio se não houver.")}
+            {cell(labelText("Bônus de ataque"), (describedBy) => <input type="number" inputMode="numeric" onKeyDown={guardNumberKeys({ negative: true, decimal: false })} value={action.attackBonus ?? ""} disabled={locked} aria-describedby={describedBy} onChange={(event) => updateAction(index, { attackBonus: optionalNumber(event.currentTarget.value) })} />, "Somado ao d20 para acertar. Deixe vazio se não houver jogada de ataque.")}
+            {cell(labelText("Alcance corpo a corpo · m"), (describedBy) => <input type="number" inputMode="decimal" onKeyDown={guardNumberKeys({ negative: false, decimal: true })} min="0" step="0.5" value={action.reachCm === undefined ? "" : action.reachCm / 100} disabled={locked} aria-describedby={describedBy} onChange={(event) => updateAction(index, { reachCm: optionalNumber(event.currentTarget.value) === undefined ? undefined : Math.round(optionalNumber(event.currentTarget.value)! * 100) as CreatureAction["reachCm"] })} />, "Até onde o golpe chega, ex.: 1,5.")}
+            {cell(labelText("Alcance à distância · m"), (describedBy) => <input type="number" inputMode="decimal" onKeyDown={guardNumberKeys({ negative: false, decimal: true })} min="0" step="0.5" value={action.rangeCm === undefined ? "" : action.rangeCm / 100} disabled={locked} aria-describedby={describedBy} onChange={(event) => updateAction(index, { rangeCm: optionalNumber(event.currentTarget.value) === undefined ? undefined : Math.round(optionalNumber(event.currentTarget.value)! * 100) as CreatureAction["rangeCm"] })} />, "Alcance de ataques à distância; vazio se não houver.")}
           </div>
           <label className={styles.switch}>
             <input type="checkbox" role="switch" checked={Boolean(action.damage?.length)} disabled={locked} onChange={(event) => updateAction(index, { damage: event.currentTarget.checked ? [{ damageType: "piercing", formula: { quantity: 1, faces: 6 } }] : undefined })} />
@@ -428,8 +429,8 @@ export function StatBlockEditor({ value, name, onChange, onValidityChange, creat
             <span>Tem dano</span>
           </label>
           {damage ? <div className={styles.fields}>
-            {cell(labelText("Dados de dano"), () => <span className={styles.inlineNumber}><input aria-label={`Quantidade de dados da ação ${index + 1}`} type="number" min="1" value={formula?.quantity ?? 1} disabled={locked} onChange={(event) => updateAction(index, { damage: [{ ...damage, formula: { ...(formula ?? { quantity: 1, faces: 6 }), quantity: Math.max(1, Number(event.currentTarget.value) || 1) } }, ...(action.damage?.slice(1) ?? [])] })} /><span>d</span><input aria-label={`Faces dos dados da ação ${index + 1}`} type="number" min="1" value={formula?.faces ?? 6} disabled={locked} onChange={(event) => updateAction(index, { damage: [{ ...damage, formula: { ...(formula ?? { quantity: 1, faces: 6 }), faces: Math.max(1, Number(event.currentTarget.value) || 6) as DiceFaces } }, ...(action.damage?.slice(1) ?? [])] })} /></span>, "Quantidade × faces, ex.: 2 d 6.")}
-            {cell(labelText("Bônus fixo de dano"), (describedBy) => <input type="number" value={damage.flatBonus ?? ""} disabled={locked} aria-describedby={describedBy} onChange={(event) => updateAction(index, { damage: [{ ...damage, flatBonus: optionalNumber(event.currentTarget.value) }, ...(action.damage?.slice(1) ?? [])] })} />, "Somado ao total dos dados, ex.: 3.")}
+            {cell(labelText("Dados de dano"), () => <span className={styles.inlineNumber}><input aria-label={`Quantidade de dados da ação ${index + 1}`} type="number" inputMode="numeric" onKeyDown={guardNumberKeys({ negative: false, decimal: false })} min="1" value={formula?.quantity ?? 1} disabled={locked} onChange={(event) => updateAction(index, { damage: [{ ...damage, formula: { ...(formula ?? { quantity: 1, faces: 6 }), quantity: Math.max(1, Number(event.currentTarget.value) || 1) } }, ...(action.damage?.slice(1) ?? [])] })} /><span>d</span><input aria-label={`Faces dos dados da ação ${index + 1}`} type="number" inputMode="numeric" onKeyDown={guardNumberKeys({ negative: false, decimal: false })} min="1" value={formula?.faces ?? 6} disabled={locked} onChange={(event) => updateAction(index, { damage: [{ ...damage, formula: { ...(formula ?? { quantity: 1, faces: 6 }), faces: Math.max(1, Number(event.currentTarget.value) || 6) as DiceFaces } }, ...(action.damage?.slice(1) ?? [])] })} /></span>, "Quantidade × faces, ex.: 2 d 6.")}
+            {cell(labelText("Bônus fixo de dano"), (describedBy) => <input type="number" inputMode="numeric" onKeyDown={guardNumberKeys({ negative: true, decimal: false })} value={damage.flatBonus ?? ""} disabled={locked} aria-describedby={describedBy} onChange={(event) => updateAction(index, { damage: [{ ...damage, flatBonus: optionalNumber(event.currentTarget.value) }, ...(action.damage?.slice(1) ?? [])] })} />, "Somado ao total dos dados, ex.: 3.")}
             {cell(labelText("Tipo de dano"), (describedBy) => <select value={damage.damageType} disabled={locked} aria-describedby={describedBy} onChange={(event) => updateAction(index, { damage: [{ ...damage, damageType: event.currentTarget.value as DamageType }, ...(action.damage?.slice(1) ?? [])] })}>{DAMAGE_TYPES.map((type) => <option key={type} value={type}>{DAMAGE_LABELS[type]}</option>)}</select>, "Define resistências e imunidades que se aplicam.")}
           </div> : null}
         </div>;
@@ -442,7 +443,7 @@ export function StatBlockEditor({ value, name, onChange, onValidityChange, creat
         <div className={styles.entryHeading}><strong>Sentido {index + 1}</strong><Button type="button" size="sm" variant="ghost" disabled={locked} onClick={() => updateSense(index, undefined)}><Trash size={15} aria-hidden="true" /> Remover</Button></div>
         {text("Sentido", sense.kind, (next) => updateSense(index, { ...sense, kind: next }), { hint: "Ex.: visão no escuro, faro, sentido sísmico." })}
         <div className={styles.fields}>
-          {cell(labelText("Alcance · m"), () => <input type="number" min="0" step="0.5" value={sense.rangeCm === undefined ? "" : sense.rangeCm / 100} disabled={locked} onChange={(event) => { const meters = optionalNumber(event.currentTarget.value); updateSense(index, { ...sense, rangeCm: meters === undefined ? undefined : Math.round(meters * 100) as CreatureSense["rangeCm"] }); }} />)}
+          {cell(labelText("Alcance · m"), () => <input type="number" inputMode="decimal" onKeyDown={guardNumberKeys({ negative: false, decimal: true })} min="0" step="0.5" value={sense.rangeCm === undefined ? "" : sense.rangeCm / 100} disabled={locked} onChange={(event) => { const meters = optionalNumber(event.currentTarget.value); updateSense(index, { ...sense, rangeCm: meters === undefined ? undefined : Math.round(meters * 100) as CreatureSense["rangeCm"] }); }} />)}
           {text("Descrição", sense.description, (next) => updateSense(index, { ...sense, description: next || undefined }))}
         </div>
       </div>)}

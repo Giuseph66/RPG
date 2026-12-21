@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerE
 import type { EncounterCombatant, EncounterState } from "@domain/session";
 import { Button, Input } from "@components/ui";
 import { Crown, DotsSixVertical, FlagCheckered, Plus, SkipForward, X } from "@phosphor-icons/react";
+import { CombatName } from "./CombatName";
+import { VisibilitySwitch } from "./VisibilitySwitch";
 import { encounterKey, moveWithinTie, orderCombatants, tieRange } from "./encounter-order";
 import styles from "./session.module.css";
 
@@ -43,14 +45,19 @@ function InitiativeField({ combatant, name, onCommit }: { readonly combatant: En
     }} />;
 }
 
-export function EncounterBoard({ title, stored, options, nameOf, onSave, onFinish, canManage }: {
+export function EncounterBoard({ title, defaultTitle, stored, options, nameOf, onSave, onFinish, canManage, visible, onVisible }: {
+  /** Nome mostrado: o do mestre, ou "Combate N". */
   readonly title: string;
+  /** Nome padrão, para o campo voltar a ele quando o mestre apaga o nome. */
+  readonly defaultTitle: string;
   readonly stored: EncounterState;
   readonly options: readonly CombatOption[];
   readonly nameOf: (key: string) => string;
   readonly onSave: (encounter: EncounterState) => Promise<void>;
   readonly onFinish: () => void;
   readonly canManage: boolean;
+  readonly visible: boolean;
+  readonly onVisible: (visible: boolean) => void;
 }) {
   const [selected, setSelected] = useState("");
   const [initiative, setInitiative] = useState("");
@@ -148,7 +155,8 @@ export function EncounterBoard({ title, stored, options, nameOf, onSave, onFinis
   };
 
   return <div className={styles.encounter}>
-    <header className={styles.encounterHeading}><h4>{title}</h4><span className={styles.roundBadge}>Rodada <strong>{encounter.round}</strong></span></header>
+    <header className={styles.encounterHeading}>
+      <h4>{canManage ? <CombatName value={encounter.name ?? ""} fallback={defaultTitle} onCommit={(name) => change((current) => { const { name: _old, ...rest } = current; return name ? { ...rest, name } : rest; })} /> : title}</h4><span className={styles.headerEnd}>{canManage ? <VisibilitySwitch visible={visible} onChange={onVisible} /> : null}<span className={styles.roundBadge}>Rodada <strong>{encounter.round}</strong></span></span></header>
     {canManage && available.length ? <form className={styles.encounterAdd} onSubmit={(event) => { event.preventDefault(); add(); }}>
       <label><span>Colocar na luta</span><select value={selected} onChange={(event) => setSelected(event.currentTarget.value)}><option value="">Personagem ou criatura</option>{available.map((option) => <option key={option.key} value={option.key}>{option.name} · {option.label}</option>)}</select></label>
       <Input label="Iniciativa" type="number" step={1} value={initiative} onChange={(event) => setInitiative(event.currentTarget.value)} placeholder="Depois" />
@@ -168,7 +176,7 @@ export function EncounterBoard({ title, stored, options, nameOf, onSave, onFinis
         {canManage && hasTie ? last > first ? <button type="button" className={styles.dragHandle} data-handle={key} aria-label={`Mover ${nameOf(key)} no empate de iniciativa ${combatant.initiative}. Posição ${index - first + 1} de ${last - first + 1}. Use as setas para cima e para baixo.`}
           onPointerDown={(event) => onPointerDown(event, index)} onPointerMove={onPointerMove} onPointerUp={() => endDrag(true)} onPointerCancel={() => endDrag(false)} onKeyDown={(event) => onHandleKey(event, index)}><DotsSixVertical size={22} weight="bold" aria-hidden="true" /></button> : <span className={styles.dragSpace} aria-hidden="true" /> : null}
         <span className={styles.turnNumber}>{combatant.waiting ? "–" : index + 1}</span>
-        <span className={styles.turnCopy}><strong>{nameOf(key)}</strong><small>{active ? <span className={styles.activeTurn}><Crown size={14} aria-hidden="true" /> Em turno</span> : null}<span>{[option?.label, hitPoints, bonus].filter(Boolean).join(" · ")}</span></small></span>
+        <span className={styles.turnCopy}><strong>{nameOf(key)}</strong><small>{active ? <span className={styles.activeTurn}><Crown size={14} aria-hidden="true" /> Em turno</span> : null}<span>{(canManage ? [option?.label, hitPoints, bonus] : [key.startsWith("npc:") ? option?.label : undefined]).filter(Boolean).join(" · ")}</span></small></span>
         {canManage ? <InitiativeField combatant={combatant} name={nameOf(key)} onCommit={(score) => setScore(key, score)} />
           : <span className={styles.initiativeValue}><span className={styles.visuallyHidden}>Iniciativa </span>{combatant.waiting ? "–" : combatant.initiative}</span>}
         {canManage ? <Button size="sm" variant="ghost" className={styles.removeCombatant} aria-label={"Tirar " + nameOf(key) + " da luta"} onClick={() => remove(key)}><X size={16} aria-hidden="true" /></Button> : null}

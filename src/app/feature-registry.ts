@@ -11,7 +11,7 @@ import type { CharacterProgressionProps } from "@features/character/progression"
 import type { CharacterSelectionProps } from "@features/character/selection";
 import type { CharacterSheetProps, SheetPortrait } from "@features/character/sheet";
 import type { CampaignLogPort } from "@application/ports/campaign-log";
-import type { ActionCommitResult, ActionsProps } from "@features/actions";
+import type { ActionCommitResult, ActionsProps, ActionsRationRequest } from "@features/actions";
 import type { InventoryIntent, InventoryProps } from "@features/inventory";
 import type { CampaignIntent, CampaignPanelProps, CampaignRecordIntent, CampaignRecordsProps, JourneyCampaignProps } from "@features/journey/campaign";
 import type { JournalEditorProps, JournalEntryListProps, JournalIntent } from "@features/journey/journal";
@@ -194,7 +194,17 @@ export function createFeatureRegistry(dependencies: FeatureRegistryDependencies)
   const actionsPending = dependencies.actionDispatcher ? [] : ["ActionDispatcher (dispatcher de comandos CORE-002 pendente)"];
   const actions = {
     pendingDependencies: actionsPending,
-    bindProps: (props: ActionsProps): ActionsProps => ({ ...props, onIntent: props.onIntent ?? dependencies.actionDispatcher }),
+    bindProps: (props: ActionsProps): ActionsProps => {
+      const inventoryDispatcher = dependencies.inventoryDispatcher;
+      // "Comer ração" reaproveita as operações de inventário já existentes: diminui a quantidade
+      // da pilha ou, quando era a última ração, remove a pilha.
+      const eatRation = inventoryDispatcher
+        ? (request: ActionsRationRequest) => inventoryDispatcher(request.quantity > 1
+          ? { kind: "set-quantity", itemId: request.itemId, quantity: request.quantity - 1 }
+          : { kind: "remove", itemId: request.itemId, equipped: false })
+        : undefined;
+      return { ...props, onIntent: props.onIntent ?? dependencies.actionDispatcher, ...(props.onEatRation ?? eatRation ? { onEatRation: props.onEatRation ?? eatRation } : {}) };
+    },
   };
 
   const inventoryPending = dependencies.inventoryDispatcher ? [] : ["InventoryDispatcher (comandos de inventário pendentes)"];

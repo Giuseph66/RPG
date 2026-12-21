@@ -7,6 +7,7 @@ import { Header } from "./Header";
 import { OverlayHost } from "./OverlayHost";
 import { PrimaryNavigation } from "./PrimaryNavigation";
 import { RouteFallback } from "./RouteFallback";
+import { SectionDrawer } from "./SectionDrawer";
 import type { AppShellProps } from "./layout.types";
 import styles from "./layout.module.css";
 
@@ -44,6 +45,8 @@ export function AppShell({
   const routeKey = `${route.path}:${route.kind}`;
   /** The chat is immersive: on small screens the app bar and bottom nav fold away until the user asks for them. */
   const immersiveRoute = route.kind === "chat";
+  // Índice lateral só nas telas compridas: a ficha aberta e Ações. Jornada já tem abas à vista e telas curtas.
+  const hasSectionIndex = route.kind === "actions" || (route.kind === "character" && Boolean(route.params.id) && !route.params.mode);
   const [barsShown, setBarsShown] = useState(false);
   useEffect(() => { setBarsShown(false); }, [routeKey]);
   const collapsed = immersiveRoute && !barsShown;
@@ -92,6 +95,7 @@ export function AppShell({
           )}
         </main>
       </div>
+      {bootState === "ready" && hasSectionIndex ? <SectionDrawer mainRef={mainRef} routeKey={routeKey} /> : null}
       <OverlayHost>{diceOverlayController ? <DiceOverlay controller={diceOverlayController} settingsStore={settingsStore} /> : null}</OverlayHost>
     </div>
     </ShellChromeContext.Provider>

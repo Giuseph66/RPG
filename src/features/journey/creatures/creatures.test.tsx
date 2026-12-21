@@ -236,6 +236,20 @@ describe("fechar ao clicar fora", () => {
 });
 
 describe("PlayerCreatureBoard (jogador)", () => {
+  it("o campo de pontos de vida do palpite só aceita números e limpa o texto de palpites antigos", async () => {
+    const onSaveGuess = vi.fn(async (_id: unknown, guess: unknown) => ok(guess as never));
+    const guess = { id: "g", campaignId: sighting.campaignId, creatureId: sighting.creatureId, accountId: tester, schemaVersion: CREATURE_SCHEMA_VERSION, revision: asRevision(1), name: "", note: "", fields: { hitPoints: "uns 30" }, createdAt: at, updatedAt: at };
+    const { container, unmount } = await mount(<PlayerCreatureBoard sightings={[sighting]} guesses={[guess as never]} onSaveGuess={onSaveGuess as never} />);
+    await click(byText(container, "button", "Presença desconhecida"));
+    const input = document.body.querySelector('input[inputmode="numeric"]') as HTMLInputElement;
+    expect(input.value).toBe("30");
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    setter.call(input, "4a5x");
+    await fireEvent(input, new Event("input", { bubbles: true }));
+    expect(input.value).toBe("45");
+    await unmount();
+  });
+
   const sighting: CreatureSighting = { id: `${creature.id}__${tester}`, campaignId: creature.campaignId, creatureId: creature.id, accountId: tester, schemaVersion: CREATURE_SCHEMA_VERSION, revision: asRevision(1), revealed: { appearance: "Um vulto enorme" }, createdAt: at, updatedAt: at };
 
   it("mostra só o que foi revelado e envia o palpite do jogador", async () => {
@@ -259,7 +273,7 @@ describe("PlayerCreatureBoard (jogador)", () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(note, "Ronda a ponte");
     await fireEvent(note, new Event("input", { bubbles: true }));
     await click(byText(dialog, "button[type='submit']", "Guardar palpite"));
-    expect(onSaveGuess).toHaveBeenCalledWith(creature.id, { kind: "enemy", name: "Lobo do pântano", note: "Ronda a ponte", fields: { hitPoints: "uns 30" } });
+    expect(onSaveGuess).toHaveBeenCalledWith(creature.id, { kind: "enemy", name: "Lobo do pântano", note: "Ronda a ponte", fields: { hitPoints: "30" } });
     await unmount();
   });
 
@@ -275,6 +289,39 @@ describe("PlayerCreatureBoard (jogador)", () => {
     expect(compare.querySelector("[data-verdict='close']")?.textContent).toContain("Você achou: uns 35");
     // Habilidades continuam mistério: o palpite existe, mas não há revelação para comparar.
     expect(compare.textContent).not.toContain("mordida");
+    await unmount();
+  });
+});
+
+describe("favoritos do elenco", () => {
+  const other: CreatureSighting = { ...{ id: "x__t", campaignId: creature.campaignId, creatureId: asUuid("00000000-0000-4000-8000-00000000c002"), accountId: tester, schemaVersion: CREATURE_SCHEMA_VERSION, revision: asRevision(1), createdAt: at, updatedAt: at }, revealed: { name: "Bruxa" } };
+  const wolfSighting: CreatureSighting = { ...other, id: "y__t", creatureId: creature.id, revealed: { name: "Lobo atroz" } };
+
+  it("estrela no cartão favorita, filtra, põe os favoritos primeiro e mostra a mensagem", async () => {
+    const onToggle = vi.fn();
+    const favorites = { [wolfSighting.creatureId]: { note: "O mais intrigante", at } };
+    const { container, unmount } = await mount(<PlayerCreatureBoard sightings={[other, wolfSighting]} favorites={favorites} onToggleFavorite={onToggle} onFavoriteNote={vi.fn()} />);
+    const names = () => [...container.querySelectorAll("li > button[data-kind] strong")].map((item) => item.textContent);
+    expect(names()).toEqual(["Lobo atroz", "Bruxa"]);
+    expect(container.textContent).toContain("“O mais intrigante”");
+    await click(container.querySelector('button[aria-label="Favoritar Bruxa"]')!);
+    expect(onToggle).toHaveBeenCalledWith(other.creatureId);
+    expect(container.querySelector('button[aria-label="Tirar Lobo atroz dos favoritos"]')).toBeTruthy();
+    await click(byText(container, "button", "Favoritos"));
+    expect(names()).toEqual(["Lobo atroz"]);
+    await unmount();
+  });
+
+  it("na ficha da criatura a pessoa escreve a mensagem do favorito, com limite", async () => {
+    const onNote = vi.fn();
+    const { container, unmount } = await mount(<PlayerCreatureBoard sightings={[wolfSighting]} favorites={{ [wolfSighting.creatureId]: { note: "", at } }} onToggleFavorite={vi.fn()} onFavoriteNote={onNote} />);
+    await click(byText(container, "button[data-kind]", "Lobo atroz"));
+    const input = document.body.querySelector('[aria-label="Favorito"] input') as HTMLInputElement;
+    expect(input.maxLength).toBe(140);
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Gosto dele");
+    await fireEvent(input, new Event("input", { bubbles: true }));
+    expect(onNote).toHaveBeenCalledWith(wolfSighting.creatureId, "Gosto dele");
+    expect(input.placeholder).toContain("só neste aparelho");
     await unmount();
   });
 });
@@ -466,7 +513,7 @@ describe("criatura do livro como base de um animal", () => {
     expect(document.body.textContent).not.toContain("Escolher criatura-base");
     expect(document.body.textContent).toContain("Copiado de Lobo.");
     expect(dialog.querySelector<HTMLInputElement>("input[maxlength='80']")!.value).toBe("Lobo");
-    expect(labelled(dialog, "Pontos de vida").value).toBe("11 (2d8+2)");
+    expect(labelled(dialog, "Pontos de vida").value).toBe("11");
     expect(labelled(dialog, "Classe de armadura").value).toBe("13");
     expect(labelled(dialog, "Habilidades e magias", "textarea").value).toContain("Mordida");
     expect(labelled(dialog, "Nome no bloco").value).toBe("Lobo");

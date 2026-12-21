@@ -46,6 +46,11 @@ export interface InventoryCatalogOption {
   readonly custom?: boolean;
   /** Resumo do que o item faz, mostrado no seletor. */
   readonly summary?: string;
+  /**
+   * Empilhável no domínio: uma nova unidade soma na instância existente. Ausente = não empilha
+   * (itens da campanha não estão no rule pack, então o domínio também não empilha).
+   */
+  readonly stackable?: boolean;
 }
 
 /** Sugestão de item enviada por este jogador, com a decisão do mestre. */
@@ -81,6 +86,7 @@ export interface InventoryCustomItems {
 
 /** Carga carregada comparada à capacidade do livro (cap. 7): 7,5 kg × Força. */
 export interface InventoryCarrying {
+  readonly unknownWeightCount?: number;
   readonly totalGrams: number;
   readonly capacityGrams: number;
   /** Variação "Sobrecarga" (p.178): acima de 2,5 kg × Força, deslocamento −3 m. */
@@ -95,7 +101,7 @@ export interface InventoryProps {
   readonly items: readonly InventoryItemView[];
   readonly currency: Currency;
   /** Derived effects are injected; the UI never recalculates rules. */
-  readonly impact?: Pick<EquipmentImpact, "armorClass" | "properties" | "weightGrams" | "encumbrance" | "explanations" | "equipped">;
+  readonly impact?: Partial<Pick<EquipmentImpact, "unknownWeightCount">> & Pick<EquipmentImpact, "armorClass" | "properties" | "weightGrams" | "encumbrance" | "explanations" | "equipped">;
   readonly status?: InventoryStatus;
   readonly error?: unknown;
   readonly onIntent?: (intent: InventoryIntent) => void;

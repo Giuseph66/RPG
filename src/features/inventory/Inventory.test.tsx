@@ -304,4 +304,69 @@ describe("Inventory", () => {
     expect(reopened.value).toBe("");
     await unmount();
   });
+
+  it("busca tolerante no modal: sem acento, maiúsculas, plural ou ordem das palavras", async () => {
+    const catalog = [
+      { equipmentRef: { rulesetId: "phb" as never, entityId: "rations" as never }, name: "Rações de viagem (1 dia)", category: "consumable" },
+      { equipmentRef: { rulesetId: "phb" as never, entityId: "hempen-rope" as never }, name: "Corda de cânhamo", category: "adventuring-gear" },
+      { equipmentRef: { rulesetId: "phb" as never, entityId: "leather" as never }, name: "Armadura de couro", category: "armor" },
+    ];
+    const { container, unmount } = await mount(<Inventory items={[]} currency={currency} onIntent={vi.fn()} catalog={catalog} />);
+    const open = [...container.querySelectorAll("button")].find((button) => button.textContent === "Adicionar item") as HTMLElement;
+    open.click();
+    await Promise.resolve();
+    const search = document.querySelector('[role="dialog"] input[type="search"]') as HTMLInputElement;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    const namesFor = async (text: string) => {
+      setValue?.call(search, text);
+      await fireEvent(search, new Event("input", { bubbles: true }));
+      return [...document.querySelectorAll('[role="dialog"] li button')].map((button) => button.querySelector("span")?.textContent?.trim() ?? "");
+    };
+    expect(await namesFor("racao")).toEqual(["Rações de viagem (1 dia)"]);
+    expect(await namesFor("RAÇÃO")).toEqual(["Rações de viagem (1 dia)"]);
+    expect(await namesFor("racoes")).toEqual(["Rações de viagem (1 dia)"]);
+    expect(await namesFor("de couro armadura")).toEqual(["Armadura de couro"]);
+    expect(await namesFor("corda canhamo")).toEqual(["Corda de cânhamo"]);
+    expect(await namesFor("amuleto")).toEqual([]);
+    await unmount();
+  });
+
+  it("mostra o selo 'Já na mochila' e avisa o que acontece ao adicionar um item já possuído", async () => {
+    const onIntent = vi.fn();
+    const catalog = [
+      { equipmentRef: { rulesetId: "phb" as never, entityId: "rations" as never }, name: "Rações de viagem (1 dia)", category: "consumable", stackable: true },
+      { equipmentRef: { rulesetId: "phb" as never, entityId: "hempen-rope" as never }, name: "Corda de cânhamo", category: "adventuring-gear", stackable: false },
+    ];
+    const items = [
+      { ...item("rations", 2), name: "Rações de viagem (1 dia)", category: "consumable" },
+      item("hempen-rope", 1),
+    ];
+    const { container, unmount } = await mount(<Inventory items={items} currency={currency} onIntent={onIntent} catalog={catalog} />);
+    const open = [...container.querySelectorAll("button")].find((button) => button.textContent === "Adicionar item") as HTMLElement;
+    open.click();
+    await Promise.resolve();
+    const search = document.querySelector('[role="dialog"] input[type="search"]') as HTMLInputElement;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    setValue?.call(search, "racao");
+    await fireEvent(search, new Event("input", { bubbles: true }));
+    const rationOption = document.querySelector('[role="dialog"] li button') as HTMLElement;
+    expect(rationOption.textContent).toContain("Já na mochila ×2");
+    rationOption.click();
+    await Promise.resolve();
+    expect(onIntent).toHaveBeenLastCalledWith({ kind: "add", equipmentRef: catalog[0]!.equipmentRef, quantity: 1 });
+    expect(container.textContent).toContain("Rações de viagem (1 dia) já estava na mochila: agora são 3.");
+
+    open.click();
+    await Promise.resolve();
+    const again = document.querySelector('[role="dialog"] input[type="search"]') as HTMLInputElement;
+    setValue?.call(again, "corda");
+    await fireEvent(again, new Event("input", { bubbles: true }));
+    const ropeOption = document.querySelector('[role="dialog"] li button') as HTMLElement;
+    expect(ropeOption.textContent).toContain("Já na mochila ×1");
+    ropeOption.click();
+    await Promise.resolve();
+    expect(onIntent).toHaveBeenLastCalledWith({ kind: "add", equipmentRef: catalog[1]!.equipmentRef, quantity: 1 });
+    expect(container.textContent).toContain("Você já tem 1 Corda de cânhamo; adicionada outra cópia (este item não empilha).");
+    await unmount();
+  });
 });

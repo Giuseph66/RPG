@@ -265,3 +265,27 @@
 .detail [data-fresh] { padding-inline: var(--spacing-sm); background: color-mix(in srgb, var(--color-xp) 9%, transparent); }
 .detailPart[data-fresh] { padding-block: var(--spacing-sm); border-radius: var(--radius-control); }
 @media (max-width: 620px) { .revealIntro li > * { min-height: var(--size-touch-target); } }
+
+/* Favoritos do Elenco: estrela sobre o cartão, mensagem curta e filtro. */
+.cardItem { position: relative; }
+.cardItem .cardTop { padding-right: 2.5rem; }
+.favoriteStar { position: absolute; z-index: 1; top: 0; right: 0; display: grid; place-items: center; width: var(--size-touch-target, 44px); height: var(--size-touch-target, 44px); color: var(--color-text-muted); background: none; border: 0; border-radius: var(--radius-surface); cursor: pointer; }
+.favoriteStar[aria-pressed="true"] { color: var(--color-secondary); }
+.favoriteStar:hover { color: var(--color-secondary); }
+.favoriteStar:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -4px; }
+.card:has(~ .favoriteStar[aria-pressed="true"]), .favoriteStar[aria-pressed="true"] ~ .card { border-color: color-mix(in srgb, var(--color-secondary) 60%, var(--color-border-soft)); }
+.cardFavNote { display: -webkit-box; overflow: hidden; color: var(--color-secondary); font-size: .8rem; font-style: italic; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.favoriteFilter { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.25rem; padding: 0 .75rem; color: var(--color-text-muted); background: transparent; border: 1px solid var(--color-border-soft); border-radius: var(--radius-pill); font: 600 .8rem var(--typography-body-font-family); cursor: pointer; }
+.favoriteFilter small { font-variant-numeric: tabular-nums; opacity: .75; }
+.favoriteFilter[aria-pressed="true"] { color: var(--color-secondary); border-color: var(--color-secondary); background: color-mix(in srgb, var(--color-secondary) 12%, var(--color-surface)); }
+
+.favoriteBox { display: flex; align-items: center; gap: .25rem; min-height: 2.5rem; }
+.favoriteToggle { display: grid; flex: none; place-items: center; width: 2.5rem; height: 2.5rem; color: var(--color-text-muted); background: transparent; border: 0; border-radius: 50%; cursor: pointer; }
+.favoriteToggle[aria-pressed="true"] { color: var(--color-secondary); background: color-mix(in srgb, var(--color-secondary) 14%, transparent); }
+.favoriteToggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.favoriteHint { color: var(--color-text-muted); font-size: .82rem; }
+.favoriteNote { position: relative; display: block; flex: 1; min-width: 0; }
+.favoriteNote input { box-sizing: border-box; width: 100%; min-height: 2.5rem; padding: 0 3.2rem 0 .25rem; color: var(--color-text); background: transparent; border: 0; border-bottom: 1px solid var(--color-border-soft); border-radius: 0; font: italic .9rem var(--typography-body-font-family); }
+.favoriteNote input:focus-visible { border-bottom-color: var(--color-secondary); outline: none; }
+.favoriteNote small { position: absolute; right: .25rem; top: 50%; color: var(--color-text-muted); font-size: .7rem; font-variant-numeric: tabular-nums; opacity: 0; transform: translateY(-50%); transition: opacity .15s; pointer-events: none; }
+.favoriteNote:focus-within small { opacity: 1; }

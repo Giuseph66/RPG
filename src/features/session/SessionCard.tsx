@@ -1,12 +1,13 @@
 import { useState } from "react";
 
 import { Button, ConfirmModal, InlineStatus, Input } from "@components/ui";
-import type { CampaignSession } from "@domain/session";
+import { combatTitle, nextCombatNumber, type CampaignSession } from "@domain/session";
 import type { AccountId } from "@domain/contracts/ids";
 import type { SessionService } from "@application/session";
 import { ArrowCounterClockwise, CaretDown, Check, CircleNotch, FlagCheckered, Play } from "@phosphor-icons/react";
 
 import { Combats } from "./Combats";
+import { Attendance } from "./Attendance";
 import type { SessionCharacterOption, SessionPanelProps } from "./types";
 import { customTitle, useSessionAutosave, type AutosaveState, type SessionWriteQueue, type TextField } from "./useSessionAutosave";
 import styles from "./session.module.css";
@@ -41,6 +42,7 @@ export interface SessionCardProps {
   readonly accountId: AccountId;
   readonly characters: readonly SessionCharacterOption[];
   readonly npcs: NonNullable<SessionPanelProps["npcs"]>;
+  readonly npcLabels?: SessionPanelProps["npcLabels"];
   readonly canManage: boolean;
   readonly queue: SessionWriteQueue;
   readonly onSaved: (session: CampaignSession) => void;
@@ -49,7 +51,7 @@ export interface SessionCardProps {
 type Confirm = "finish-combat" | "reopen-session";
 
 /** Uma sessão da mesa: a linha resume; aberta, o mestre edita tudo ali mesmo, sem botão de salvar. */
-export function SessionCard({ item, open, onToggle, service, accountId, characters, npcs, canManage, queue, onSaved }: SessionCardProps) {
+export function SessionCard({ item, open, onToggle, service, accountId, characters, npcs, npcLabels, canManage, queue, onSaved }: SessionCardProps) {
   const edit = useSessionAutosave({ item, service, accountId, characters, queue, onSaved });
   // O conteúdo só é montado quando aberto pela primeira vez e depois fica: recolher não pode descartar um rascunho.
   const [visited, setVisited] = useState(open);
@@ -119,15 +121,14 @@ export function SessionCard({ item, open, onToggle, service, accountId, characte
         ? <div className={styles.readSummary}><h3>Resumo da sessão</h3><p>{summary}</p></div>
         : <p className={styles.empty}>{item.status === "planned" ? "Esta sessão ainda não aconteceu." : "O mestre ainda não escreveu um resumo desta sessão."}</p>}
 
-      {characters.length ? canManage ? <fieldset className={styles.attendance}>
-        <legend>Presença <small>{present.length} de {characters.length}</small></legend>
-        {characters.map((character) => <label key={String(character.id)} className={styles.presence}><input type="checkbox" checked={edit.isPresent(String(character.id))} onChange={(event) => edit.setPresent(String(character.id), event.currentTarget.checked)} /><Check size={15} weight="bold" aria-hidden="true" /><span>{character.name}</span></label>)}
-      </fieldset> : <p className={styles.empty}>{present.length ? `Presentes: ${present.map((character) => character.name).join(", ")}` : "Presença ainda não marcada."}</p> : null}
+      {characters.length ? <Attendance canManage={canManage} characters={characters} present={present} isPresent={(id) => edit.isPresent(id)} onToggle={(id, on) => edit.setPresent(id, on)} /> : null}
 
-      <Combats item={item} characters={characters} present={present} npcs={npcs} canManage={canManage}
+      <Combats item={item} characters={characters} present={present} npcs={npcs} npcLabels={npcLabels} canManage={canManage}
         onSave={(encounter) => run(() => service.setEncounter(item.id, accountId, encounter))}
         onFinish={() => setConfirm("finish-combat")}
-        onReopen={(combatId) => void run(() => service.reopenCombat(item.id, accountId, combatId))} />
+        onReopen={(combatId) => void run(() => service.reopenCombat(item.id, accountId, combatId))}
+        onRename={(combatId, name) => void run(() => service.renameCombat(item.id, accountId, combatId, name))}
+        onVisibility={(combatId, visible) => void run(() => service.setCombatVisibility(item.id, accountId, combatId, visible))} />
 
       {problem ? <InlineStatus tone="error" assertive>{problem}</InlineStatus> : null}
       {canManage ? <footer className={styles.cardFooter}>
@@ -138,7 +139,7 @@ export function SessionCard({ item, open, onToggle, service, accountId, characte
           : <><p className={styles.hint}>Acabou por hoje? Dá para reabrir depois, se precisar.</p><Button variant="secondary" busy={busy} disabled={busy} onClick={() => void changeStatus(() => service.end(item.id, accountId))}><FlagCheckered size={16} aria-hidden="true" /> Encerrar sessão</Button></>}
       </footer> : null}
 
-      <ConfirmModal open={confirm === "finish-combat"} title="Encerrar combate" targetName={`Combate ${(item.combats?.length ?? 0) + 1}`}
+      <ConfirmModal open={confirm === "finish-combat"} title="Encerrar combate" targetName={combatTitle(item.encounter ?? {}, nextCombatNumber(item.combats))}
         description="Ele vai para o histórico da sessão, com a ordem de iniciativa e as rodadas. Você pode reabri-lo depois."
         confirmLabel="Encerrar combate" onClose={() => setConfirm(undefined)} onConfirm={() => { setConfirm(undefined); void run(() => service.finishCombat(item.id, accountId)); }} />
       <ConfirmModal open={confirm === "reopen-session"} title="Reabrir sessão" targetName={`Sessão ${item.number}${name ? ` · ${name}` : ""}`}

@@ -26,6 +26,12 @@ export interface EncounterState {
   /** Maior iniciativa age primeiro; entre empatados vale a ordem desta lista. */
   readonly combatants: readonly EncounterCombatant[];
   readonly startedAt?: IsoTimestamp;
+  /** Posição do combate na sessão (1, 2, 3…): dá o nome padrão "Combate N" e não muda quando um antigo é reaberto. */
+  readonly number?: number;
+  /** Nome dado pelo mestre; ausente = nome padrão. Os jogadores leem. */
+  readonly name?: string;
+  /** Liberado para os jogadores verem. Ausente ou falso = só o mestre vê (combate em preparo). */
+  readonly visible?: boolean;
 }
 
 /**
@@ -34,10 +40,23 @@ export interface EncounterState {
  */
 export interface SessionCombat {
   readonly id: Uuid;
+  readonly number?: number;
+  readonly name?: string;
+  readonly visible?: boolean;
   readonly round: number;
   readonly combatants: readonly EncounterCombatant[];
   readonly startedAt?: IsoTimestamp;
   readonly endedAt: IsoTimestamp;
+}
+
+/** Nome de um combate: o que o mestre escreveu, ou "Combate N". `fallbackNumber` vale para combates antigos sem número. */
+export function combatTitle(combat: { readonly number?: number; readonly name?: string }, fallbackNumber: number): string {
+  return combat.name?.trim() || `Combate ${combat.number ?? fallbackNumber}`;
+}
+
+/** Maior número de combate já usado nesta sessão, mais um. Combates antigos, sem número, contam pela posição. */
+export function nextCombatNumber(combats: readonly { readonly number?: number }[] = []): number {
+  return Math.max(0, ...combats.map((combat, index) => combat.number ?? index + 1)) + 1;
 }
 
 /** Nome de uma sessão que ninguém batizou. */

@@ -1,5 +1,5 @@
 import { type EquipmentDefinition } from "@domain/contracts/definitions/equipment";
-import { copper, definition, PHB_GEAR_TABLE, PHB_GEAR } from "./common";
+import { copper, definition, source, PHB_GEAR_TABLE, PHB_GEAR } from "./common";
 
 type GearSpec = {
   id: string;
@@ -184,8 +184,19 @@ const backgroundGrants: readonly GearSpec[] = [
   return { id: id!, name: name!, valueGold: 0, weightGrams, abstract: true };
 });
 
+/** Uma dose cobre uma conjuração. O livro informa o custo, mas não o peso. */
+const circleMaterials = [
+  { id: "magic-circle-powder", name: "Pó de prata e ferro (Círculo Mágico)", gold: 100 },
+  { id: "teleportation-circle-inks", name: "Giz e tintas (Círculo de Teletransporte)", gold: 50 },
+].map(({ id, name, gold }) => ({
+  ...definition({ id, name, category: "adventuring-gear", properties: [], stackable: true,
+    sourceRefs: [source("Capítulo 11 — Magias", 227, 226, name)], weightGrams: 0, valueCp: copper(gold) }),
+  weightKnown: false,
+}));
+
 export const gear: readonly EquipmentDefinition[] = [
   ...staticGear.map(makeGear),
+  ...circleMaterials,
   ...ammunition.map(makeGear),
   ...active.map(makeGear),
   ...focus.map(makeGear),

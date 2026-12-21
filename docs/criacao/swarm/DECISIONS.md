@@ -157,3 +157,13 @@ SESSÃO — o jogador só vê criaturas que o mestre revelou a ele (avistamentos
 
 JORNADA — a aba **Criaturas** saiu (mestre e jogador); `/creatures` e `/journey/creatures` levam ao Elenco. O catálogo ampliado entrou no seletor de criatura-base do Elenco, aba **Ampliadas**, com o mesmo critério do Compêndio: só fichas completas (`includeReferences: false`), 40 por página; as referências sem ficha de combate ficam de fora.
 
+SESSÃO — nome do combate: editável (padrão "Combate N"), no combate de agora e nos do histórico; Enter ou sair do campo grava, Esc desiste, escrever o nome padrão de volta apaga o nome. O número é guardado no combate (`number`) e não muda ao reabrir um antigo; combate novo usa o maior número usado + 1. Os jogadores leem o nome, e a tela avisa o mestre.
+
+
+SESSÃO — jogador acessa as sessões pela aba Sessões da Jornada (antes só o mestre via; "Abrir mesa" caía na Jornada sem a aba). Combate nasce oculto: o mestre libera com o checkbox "Visível para os jogadores", no combate de agora ou no histórico. Combate oculto não aparece para o jogador (nome, ordem, histórico). Nome de combate encerrado vira texto; edição só no combate de agora e no novo. Cards de sessão separados por contorno e espaço.
+
+SESSÃO — aba Sessões agora aparece para o jogador (o filtro que a escondia foi removido; o painel já é só leitura para ele). Visibilidade do combate virou switch (ligado = visível, desligado = oculto), à direita do título do combate, nas cores de confirmação do tema (verde-oliva ligado, cinza desligado).
+
+SESSÃO — presença compacta: uma linha "Presentes X de Y" com botão "Editar" que abre uma lista rolável (grade que se ajusta à largura). Para o jogador, só a linha com os nomes. Não há mais chips por personagem, para caber com 11+ pessoas no celular e no desktop.
+
+SESSÃO — o jogador vê as criaturas do combate exatamente como o Elenco dele mostra (`playerView`): nome revelado, ou "Presença desconhecida"; categoria revelada, ou o palpite dele ("Animal · seu palpite"), ou "categoria desconhecida". Detalhes de ficha (PV, bônus, "Personagem") são só do mestre. Presença: pílulas no desktop; linha compacta "Presentes X de Y" + Editar só em tela estreita (≤700px).

@@ -21,6 +21,7 @@ export function XanatharEncounters() {
     {roll !== undefined ? <p aria-live="polite">d100: {roll} · {drawXanatharEncounter(table, roll) ?? "Faixa indisponível; consulte a fonte."}</p> : null}
     <p>Guia de Xanathar, p. {table.pages}. {table.preliminary ? "Texto extraído por OCR, com revisão pendente: confira na fonte antes de usar." : "Tabela revisada."}</p>
     {coverage.missing.length ? <p>Resultados ausentes: {coverage.missing.join(", ")}.</p> : null}
+    {table.id === "extracted-0" ? <p>Entradas sem numeração na página 92 para consulta do mestre — 1 coruja, 2d4 falcões de sangue e 1d6 bandidos.</p> : null}
     {coverage.overlapping.length ? <p>Resultados sobrepostos: {coverage.overlapping.join(", ")}.</p> : null}
     <details><summary>Consultar entradas da tabela</summary><ul>{table.rows.map(([from, to, description], index) => <li key={`${from}-${to}-${index}`}>{from === to ? from : `${from}–${to}`} · {description}</li>)}</ul></details>
   </section>;

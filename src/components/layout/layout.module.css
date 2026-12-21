@@ -44,7 +44,7 @@
 .navShortLabel { display: none; }
 .navigationRule { height: 1px; margin: auto var(--spacing-sm) var(--spacing-md); background: color-mix(in srgb, var(--color-border) 55%, transparent); }
 .navUtility { width: 100%; }
-.main { flex: 1; min-width: 0; padding: clamp(var(--spacing-lg), 3vw, 3rem) clamp(var(--spacing-lg), 3vw, 3.75rem); overflow-wrap: anywhere; }
+.main { flex: 1; min-width: 0; padding: clamp(var(--spacing-md), 1.5vw, 1.5rem) clamp(var(--spacing-lg), 3vw, 3.75rem); overflow-wrap: anywhere; }
 .utilityMain { padding-top: var(--spacing-xl); }
 .routeMount { width: 100%; min-width: 0; }
 .routeContent, .stateContent { max-width: 48rem; }
@@ -115,7 +115,7 @@
   .shellBody { margin-top: calc(-1 * (var(--app-bar-height) + 1px) * var(--chrome-collapse)); padding-bottom: calc((var(--size-nav-height) + env(safe-area-inset-bottom)) * (1 - var(--chrome-collapse)) + var(--spacing-xl)); }
   /* Once folded, take the bars out of sight and out of the tab order. */
   .appShell[data-immersive] .header, .appShell[data-immersive] .navigation { visibility: hidden; transition: visibility 0s linear calc(var(--motion-transition) * 1.6); }
-  .main { padding: var(--spacing-xl) var(--spacing-md); }
+  .main { padding: var(--spacing-md); }
 }
 @media (max-width: 420px) {
   .headerInner { gap: var(--spacing-xs); }

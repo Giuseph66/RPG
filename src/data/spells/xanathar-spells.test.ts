@@ -1,5 +1,4 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import sourceSpells from "../../../docs/xanathar/magias.json";
 import { describe, expect, it } from "vitest";
 import { DICE_FACES } from "@domain/contracts/primitives";
 import { supportsTableResolution } from "@domain/spells";
@@ -12,7 +11,7 @@ interface DocSpell {
   readonly id: string; readonly nivel: number; readonly ritual: boolean; readonly concentracao: boolean;
   readonly tempo_conjuracao: string; readonly alcance: string; readonly duracao: string; readonly classes: readonly string[];
 }
-const docs: readonly DocSpell[] = JSON.parse(readFileSync(resolve(process.cwd(), "docs/xanathar/magias.json"), "utf8"));
+const docs: readonly DocSpell[] = sourceSpells;
 const classIds: Readonly<Record<string, string>> = {
   Bardo: "bard", Bruxo: "warlock", Clérigo: "cleric", Druida: "druid", Feiticeiro: "sorcerer", Mago: "wizard", Paladino: "paladin", Patrulheiro: "ranger",
 };

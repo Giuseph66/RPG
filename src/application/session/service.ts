@@ -1,7 +1,7 @@
 import { type AccountId, isUuid, type Uuid } from "@domain/contracts/ids";
 import { appError, err, ok, type AppError, type Result } from "@domain/contracts/errors";
 import { asRevision, type Revision } from "@domain/contracts/versioning";
-import { defaultSessionTitle, SESSION_SCHEMA_VERSION, type CampaignSession, type EncounterState, type SessionAttendance, type SessionCombat } from "@domain/session";
+import { defaultSessionTitle, nextCombatNumber, SESSION_SCHEMA_VERSION, type CampaignSession, type EncounterState, type SessionAttendance, type SessionCombat } from "@domain/session";
 import { changedFieldsOf, type SyncOutboxService, toJsonSnapshot } from "@application/sync";
 import { type Clock } from "@application/ports/clock";
 import { type IdGenerator } from "@application/ports/id-generator";
@@ -70,6 +70,10 @@ export interface SessionService {
   reopen(id: Uuid, accountId: AccountId): Promise<Result<CampaignSession, AppError>>;
   /** Encerra o combate atual e o guarda no histórico da sessão (vazio, só o descarta). */
   finishCombat(id: Uuid, accountId: AccountId): Promise<Result<CampaignSession, AppError>>;
+  /** Dá nome a um combate do histórico; vazio volta ao padrão "Combate N". */
+  renameCombat(id: Uuid, accountId: AccountId, combatId: Uuid, name: string): Promise<Result<CampaignSession, AppError>>;
+  /** Libera ou esconde um combate dos jogadores. `combatId` ausente = o combate de agora. */
+  setCombatVisibility(id: Uuid, accountId: AccountId, combatId: Uuid | undefined, visible: boolean): Promise<Result<CampaignSession, AppError>>;
   /** Tira um combate do histórico e o devolve como combate atual, com iniciativas e ordem como ficaram. */
   reopenCombat(id: Uuid, accountId: AccountId, combatId: Uuid): Promise<Result<CampaignSession, AppError>>;
   setEncounter(id: Uuid, accountId: AccountId, encounter: EncounterState | undefined, expectedRevision?: Revision): Promise<Result<CampaignSession, AppError>>;
@@ -121,8 +125,12 @@ function validateEncounter(encounter: EncounterState | undefined): Result<Encoun
   if (encounter.activeCombatantKey && !keys.has(encounter.activeCombatantKey)) {
     return err(appError.validation("encounter", "O turno atual precisa pertencer a um participante do encontro."));
   }
-  return ok({ round: encounter.round, ...(encounter.activeCombatantKey ? { activeCombatantKey: encounter.activeCombatantKey } : {}), combatants });
+  if (encounter.number !== undefined && (!Number.isInteger(encounter.number) || encounter.number < 1)) return err(appError.validation("encounter", "Número do combate inválido."));
+  const name = typeof encounter.name === "string" ? encounter.name.trim().slice(0, MAX_COMBAT_NAME) : "";
+  return ok({ round: encounter.round, ...(encounter.visible === true ? { visible: true } : {}), ...(encounter.activeCombatantKey ? { activeCombatantKey: encounter.activeCombatantKey } : {}), ...(encounter.number === undefined ? {} : { number: encounter.number }), ...(name ? { name } : {}), combatants });
 }
+
+const MAX_COMBAT_NAME = 80;
 
 function withUpdatedAt(session: CampaignSession, patch: Partial<CampaignSession>, clock: Clock): CampaignSession {
   return { ...session, ...patch, updatedAt: clock.now() };
@@ -189,7 +197,7 @@ export function createSessionService(options: SessionServiceOptions): SessionSer
   function archiveCombat(session: CampaignSession): Partial<CampaignSession> {
     const { encounter } = session;
     if (!encounter?.combatants.length) return { encounter: undefined };
-    const combat: SessionCombat = { id: idGenerator.uuid(), round: encounter.round, combatants: encounter.combatants, ...(encounter.startedAt ? { startedAt: encounter.startedAt } : {}), endedAt: clock.now() };
+    const combat: SessionCombat = { id: idGenerator.uuid(), number: encounter.number ?? nextCombatNumber(session.combats), ...(encounter.name ? { name: encounter.name } : {}), ...(encounter.visible ? { visible: true } : {}), round: encounter.round, combatants: encounter.combatants, ...(encounter.startedAt ? { startedAt: encounter.startedAt } : {}), endedAt: clock.now() };
     return { encounter: undefined, combats: [...(session.combats ?? []), combat] };
   }
 
@@ -250,6 +258,26 @@ export function createSessionService(options: SessionServiceOptions): SessionSer
       const { endedAt: _endedAt, id: _id, ...rest } = combat;
       return ok(withUpdatedAt(current, { encounter: rest, combats: current.combats!.filter((entry) => entry.id !== combatId) }, clock));
     }),
+    /** Mostra ou esconde um combate dos jogadores, no histórico ou no combate de agora. */
+    setCombatVisibility: (id, accountId, combatId, visible) => mutate(id, accountId, (current) => {
+      if (combatId === undefined) {
+        if (!current.encounter) return err(appError.notFound("combat", "atual"));
+        const { visible: _was, ...rest } = current.encounter;
+        return ok(withUpdatedAt(current, { encounter: { ...rest, ...(visible ? { visible: true } : {}) } }, clock));
+      }
+      const combat = current.combats?.find((entry) => entry.id === combatId);
+      if (!combat) return err(appError.notFound("combat", combatId));
+      const { visible: _was, ...rest } = combat;
+      return ok(withUpdatedAt(current, { combats: current.combats!.map((entry) => entry.id === combatId ? { ...rest, ...(visible ? { visible: true } : {}) } : entry) }, clock));
+    }),
+    renameCombat: (id, accountId, combatId, name) => mutate(id, accountId, (current) => {
+      const combat = current.combats?.find((entry) => entry.id === combatId);
+      if (!combat) return err(appError.notFound("combat", combatId));
+      const { name: _old, ...rest } = combat;
+      const trimmed = name.trim().slice(0, MAX_COMBAT_NAME);
+      // Nome vazio volta ao padrão "Combate N".
+      return ok(withUpdatedAt(current, { combats: current.combats!.map((entry) => entry.id === combatId ? { ...rest, ...(trimmed ? { name: trimmed } : {}) } : entry) }, clock));
+    }),
     finishCombat: (id, accountId) => mutate(id, accountId, (current) => ok(withUpdatedAt(current, archiveCombat(current), clock))),
     updateDetails: (id, accountId, patch, base) => mutate(id, accountId, (current) => {
       if (patch.number !== undefined && (!Number.isInteger(patch.number) || patch.number < 1)) {
@@ -272,7 +300,7 @@ export function createSessionService(options: SessionServiceOptions): SessionSer
     setEncounter: (id, accountId, encounter, expectedRevision) => mutate(id, accountId, (current) => {
       const valid = validateEncounter(encounter);
       if (!valid.ok) return valid;
-      const running = valid.value && { ...valid.value, startedAt: current.encounter?.startedAt ?? clock.now() };
+      const running = valid.value && { ...valid.value, startedAt: current.encounter?.startedAt ?? clock.now(), number: valid.value.number ?? current.encounter?.number ?? nextCombatNumber(current.combats), ...(current.encounter?.visible || valid.value.visible ? { visible: true } : {}) };
       return ok(withUpdatedAt(current, { encounter: running }, clock));
     }, expectedRevision),
     get: (id) => repository.get(id),

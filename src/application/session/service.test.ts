@@ -119,6 +119,40 @@ describe("SessionService", () => {
     expect(unwrap(await service.list(campaignId))[0]!.combats).toHaveLength(2);
   });
 
+  it("dá nome aos combates, mantém a numeração ao reabrir e volta ao padrão com o nome vazio", async () => {
+    const service = createSessionService({ repository: new IndexedDbSessionRepository(database, clock), authorization, clock, idGenerator: ids });
+    const { id } = unwrap(await service.create({ campaignId, accountId: master, number: 1 }));
+    unwrap(await service.start(id, master));
+    const fight = (extra: object = {}) => ({ round: 1, combatants: [{ entityType: "character" as const, entityId: characterId, initiative: 5 }], ...extra });
+    // O primeiro combate recebe o número 1 sozinho e nasce sem nome (vale o padrão "Combate 1").
+    const first = unwrap(await service.setEncounter(id, master, fight()));
+    expect(first.encounter).toMatchObject({ number: 1 });
+    expect(first.encounter).not.toHaveProperty("name");
+    expect(unwrap(await service.setEncounter(id, master, fight({ number: 1, name: "  Emboscada na ponte  " }))).encounter).toMatchObject({ number: 1, name: "Emboscada na ponte" });
+    expect(unwrap(await service.finishCombat(id, master)).combats).toMatchObject([{ number: 1, name: "Emboscada na ponte" }]);
+    unwrap(await service.setEncounter(id, master, fight()));
+    const two = unwrap(await service.finishCombat(id, master));
+    expect(two.combats).toMatchObject([{ number: 1 }, { number: 2 }]);
+    const [one, second] = two.combats!;
+    // Renomear um combate do histórico; nome vazio volta ao padrão.
+    expect(unwrap(await service.renameCombat(id, master, second!.id, "  Chefão da torre "))).toMatchObject({ combats: [{ name: "Emboscada na ponte" }, { name: "Chefão da torre", number: 2 }] });
+    const reset = unwrap(await service.renameCombat(id, master, second!.id, "   "));
+    expect(reset.combats![1]).not.toHaveProperty("name");
+    expect(await service.renameCombat(id, master, asUuid("99999999-9999-4999-8999-999999999999"), "x")).toMatchObject({ ok: false, error: { code: "not-found" } });
+    expect(await service.renameCombat(id, player, second!.id, "x")).toMatchObject({ ok: false, error: { code: "membership-forbidden" } });
+    // Reabrir o 1 devolve nome e número; o próximo combate novo não repete um número já usado.
+    expect(unwrap(await service.reopenCombat(id, master, one!.id)).encounter).toMatchObject({ number: 1, name: "Emboscada na ponte" });
+    unwrap(await service.finishCombat(id, master));
+    expect(unwrap(await service.setEncounter(id, master, fight())).encounter).toMatchObject({ number: 3 });
+    // Encerrar a sessão no meio da luta guarda nome e número.
+    unwrap(await service.setEncounter(id, master, fight({ number: 3, name: "Fuga" })));
+    expect(unwrap(await service.end(id, master)).combats!.at(-1)).toMatchObject({ number: 3, name: "Fuga" });
+    // Nome gigante é cortado; número inválido é recusado.
+    unwrap(await service.reopen(id, master));
+    expect(unwrap(await service.setEncounter(id, master, fight({ name: "x".repeat(200) }))).encounter!.name).toHaveLength(80);
+    expect(await service.setEncounter(id, master, fight({ number: 0 }))).toMatchObject({ ok: false, error: { code: "validation-error" } });
+  });
+
   it("rejeita jogador antes de qualquer escrita local", async () => {
     const repository = new IndexedDbSessionRepository(database, clock);
     const service = createSessionService({ repository, authorization, clock, idGenerator: ids });

@@ -33,8 +33,9 @@ export function equipmentCatalog(pack: RulePack | undefined): readonly Inventory
       equipmentRef: { rulesetId: pack.manifest.id, entityId: definition.id },
       name: definition.name,
       category: definition.category,
-      unitWeightGrams: definition.weightGrams,
-      unitValueCp: definition.valueCp,
+      unitWeightGrams: definition.weightKnown === false ? undefined : definition.weightGrams,
+      unitValueCp: definition.valueKnown === false ? undefined : definition.valueCp,
+      stackable: definition.stackable,
     }))
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
@@ -48,9 +49,11 @@ export function equipmentInfo(pack: RulePack | undefined, entityId: string): She
 export function carryingFor(character: Character, derived: CharacterDerived | undefined, pack: RulePack | undefined): InventoryCarrying | undefined {
   const strength = derived?.abilityScores.find((entry) => entry.ability === "str")?.score.value;
   if (strength === undefined || !pack) return undefined;
+  const unknownWeightCount = character.inventory.reduce((sum, item) => sum + (pack.equipment.get(item.equipmentRef.entityId)?.weightKnown === false ? item.quantity : 0), 0);
   const totalGrams = character.inventory.reduce((sum, item) => sum + Number(pack.equipment.get(item.equipmentRef.entityId)?.weightGrams ?? 0) * item.quantity, 0);
   return {
     totalGrams,
+    ...(unknownWeightCount ? { unknownWeightCount } : {}),
     capacityGrams: carryingCapacityGrams(strength),
     ...encumbranceThresholdsGrams(strength),
     strengthScore: strength,

@@ -1,4 +1,5 @@
 import type { CreatureContent, CreatureGuess, CreatureKind, CreatureProposal, CreatureRecord, CreatureSighting } from "@domain/campaign/creatures";
+import type { CastFavorites } from "@domain/campaign/creatures/favorites";
 import type { RevealNotice } from "@domain/campaign/creatures/reveal-notices";
 import type { AppError, Result } from "@domain/contracts/errors";
 import type { AccountId, EntityId, Uuid } from "@domain/contracts/ids";
@@ -68,6 +69,10 @@ export interface GuessDraft {
 }
 
 export interface PlayerCreatureBoardProps extends CreatureImageProps {
+  /** Favoritos pessoais deste aparelho (mensagem curta incluída); ausente, o recurso não aparece. */
+  readonly favorites?: CastFavorites;
+  readonly onToggleFavorite?: (creatureId: string) => void;
+  readonly onFavoriteNote?: (creatureId: string, note: string) => void;
   /** O que o mestre revelou e o jogador ainda não abriu. */
   readonly notices?: readonly RevealNotice[];
   /** Revelação pedida por um aviso ou pelo histórico: abre a criatura com ela em destaque. */

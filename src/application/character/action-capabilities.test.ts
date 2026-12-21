@@ -454,6 +454,33 @@ describe("deriveActionCapabilities", () => {
     expect(withOption.capability).toMatchObject({ spellAllowsFocus: true, spellRequiresMaterial: true });
   });
 
+  it("Sudário das Sombras permite Invisibilidade à vontade sem gastar Chi nem espaço", () => {
+    const loaded = loadPhbPtBrLocal2017();
+    if (!loaded.ok) throw new Error(loaded.error.message);
+    const source = { ...character().castingSources[0], sourceKind: "feature" as const, ability: "cha" as const,
+      grantingRef: ref("invocacao-sudario-das-sombras"), knownSpellRefs: [], preparedSpellRefs: [ref("invisibilidade")] };
+    const char = character({ classes: [{ classId: asEntityId("warlock"), level: 15, choices: [] }], castingSources: [source] });
+    const actions = deriveActionCapabilities(char, derivedFor(char), loaded.value, fakeIdGenerator());
+    const spells = actions.capabilities.filter((item) => item.kind === "spell");
+    expect(spells).toHaveLength(1);
+    expect(spells[0]).toMatchObject({ label: "Invisibilidade (à vontade)", status: "available" });
+    const cast = actions.executions.get(spells[0].id)!.resolve({ character: char, rolls: new Map(), spellComponentContext: { materialProvided: true, focusUsed: false } });
+    expect(cast).toMatchObject({ status: "success", nextState: { resources: char.resources, spellSlots: char.spellSlots, concentration: { sourceRef: ref("invisibilidade") } } });
+  });
+
+  it("Golpe do arco abrasador cobra 2 Chi e usa ação bônus", () => {
+    const loaded = loadPhbPtBrLocal2017();
+    if (!loaded.ok) throw new Error(loaded.error.message);
+    const char = character({ classes: [{ classId: asEntityId("monk"), subclassId: asEntityId("way-of-the-sun-soul"), level: 6, choices: [] }],
+      castingSources: [], resources: [{ ...character().resources[0], ownerInstanceId: minimalCharacter.id, definitionRef: ref("monk.ki"), spent: 0 }] });
+    const actions = deriveActionCapabilities(char, { ...derivedFor(char), resourceCapacities: [{ definitionRef: ref("monk.ki"), capacity: exp(6) }] }, loaded.value, fakeIdGenerator());
+    const option = actions.capabilities.find((item) => item.label === "Golpe do arco abrasador")!;
+    expect(option).toMatchObject({ status: "available", actionCost: "bonus-action", preview: { status: "success" } });
+    const result = actions.executions.get(option.id)!.resolve({ character: char, rolls: new Map() });
+    expect(result).toMatchObject({ status: "success", nextState: { resources: [{ spent: 2 }] } });
+    expect(char.resources[0].spent).toBe(0);
+  });
+
   it("registra magia narrativa assistida sem forçar a ficha como alvo ou dispensar o custo", () => {
     const spell: SpellDefinition = {
       ...knownSpell, automationStatus: "assisted", damage: [],

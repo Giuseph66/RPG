@@ -120,6 +120,7 @@ export interface ActionCapability {
   readonly spellAllowsFocus?: boolean;
   /** `true` quando o componente material exige seleção de item do inventário. */
   readonly spellMaterialRequiresTrackedItem?: boolean;
+  readonly spellReagentName?: string;
   /** IDs de rolagens que o dispatcher executa somente após a confirmação do jogador. */
   readonly rollsOnConfirm?: readonly Uuid[];
 }
@@ -153,6 +154,14 @@ export interface ActionIntent {
   readonly spellComponentContext?: SpellComponentContext;
 }
 
+/** Pilha de rações (`rations`) que perde uma unidade quando a pessoa toca em "Comer ração". */
+export interface ActionsRationRequest {
+  /** Instância do inventário que recebe o desconto. */
+  readonly itemId: Uuid;
+  /** Quantidade atual da pilha, antes do desconto (1 significa que a pilha some). */
+  readonly quantity: number;
+}
+
 export type ActionCommitResult = void | RuleResult | Promise<void | RuleResult>;
 
 export type ActionsStatus = "idle" | "loading" | "error";
@@ -178,6 +187,12 @@ export interface ActionsProps {
   readonly walkSpeedCm?: number;
   /** Leva ao inventário (painel de carga). */
   readonly onOpenInventory?: () => void;
+  /**
+   * Baixa 1 ração de viagem direto da aba Ações. Quem monta a página liga isto às operações de
+   * inventário (diminuir a quantidade; remover a pilha quando era a última). Ausente = o botão
+   * "Comer ração" aparece desabilitado (ficha somente leitura).
+   */
+  readonly onEatRation?: (request: ActionsRationRequest) => void;
   /** Histórico da mesa (rolagens e estado das fichas), quando a ficha está numa campanha. */
   readonly historyPanel?: ReactNode;
   readonly capabilities?: readonly ActionCapability[];

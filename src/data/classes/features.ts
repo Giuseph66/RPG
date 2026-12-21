@@ -73,8 +73,8 @@ const classAndSubclassFeatures: readonly FeatureDefinition[] = featureIds.map((f
     choices: SUBCLASS_FEATURE_CHOICES[featureId] ?? [],
     // Artes Sombrias concede Ilusão Menor como fonte própria de magia. O descritor
     // é necessário para que a derivação reconheça a origem criada pela evolução.
-    ...(featureId === "way-of-shadow-feature-level-3"
-      ? { spellcastingSource: { ability: "wis" as const, spellListClassId: asEntityId("wizard") } }
+    ...(featureId === "way-of-shadow-feature-level-3" || featureId === "way-of-the-four-elements-feature-level-3"
+      ? { spellcastingSource: { ability: "wis" as const } }
       : {}),
     automationStatus: FEATURE_PENDING_DECISIONS[featureId]?.length ? "blocked" : "assisted",
     pendingDecisionIds: FEATURE_PENDING_DECISIONS[featureId] ?? [],

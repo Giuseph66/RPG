@@ -96,10 +96,11 @@ describe("SessionPanel", () => {
     expect(mounted.container.textContent).not.toContain("Nova sessão");
     expect(mounted.container.textContent).not.toContain("Encerrar sessão");
     expect(mounted.container.textContent).not.toContain("Salvar notas");
-    expect(mounted.container.textContent).toContain("Combate 1");
-    expect(mounted.container.textContent).toContain("PV 7/10");
-    expect(mounted.container.textContent).toContain("Em turno");
-    expect(mounted.container.textContent).toContain("Rodada 2");
+    // Combate oculto: o jogador não vê a luta nem o nome dela enquanto o mestre não liberar.
+    expect(mounted.container.textContent).not.toContain("Combate 1");
+    expect(mounted.container.textContent).not.toContain("PV 7/10");
+    // Jogador não vê o combate enquanto o mestre não liberar (ver o teste de visibilidade).
+    expect(mounted.container.textContent).not.toContain("Em turno");
     expect(mounted.container.textContent).not.toContain("Próximo turno");
     expect(mounted.container.textContent).not.toContain("combate novo");
     expect(mounted.container.textContent).not.toContain("Encerrar combate");
@@ -297,6 +298,39 @@ describe("SessionPanel", () => {
       await mounted.unmount();
     });
 
+    it("no celular a presença vira uma linha só, com lista ao tocar em Editar", async () => {
+      const hero = (n: number) => ({ id: asUuid(`00000000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`), name: `Herói ${n}`, playerId: accountId });
+      const characters = Array.from({ length: 11 }, (_, index) => hero(index + 1));
+      const item = { ...plannedSession(), attendance: characters.slice(0, 3).map((character) => ({ characterId: character.id, playerId: accountId, present: true })) } as Item;
+      const { service, items } = liveSession(item);
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({ matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+      try {
+        const mounted = await mount(panel(service, { characters }));
+        expect(mounted.container.textContent).toContain("Presentes 3 de 11");
+        expect(mounted.container.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
+        await press(mounted.container, "Editar"); await wait(0);
+        expect(mounted.container.querySelectorAll('input[type="checkbox"]')).toHaveLength(11);
+        await act(async () => { mounted.container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[10]!.click(); }); await wait(0);
+        expect((items.get(String(item.id)) as unknown as { attendance: unknown[] }).attendance).toHaveLength(11);
+        await mounted.unmount();
+      } finally { window.matchMedia = original; }
+    });
+
+    it("jogador: criatura liberada sem nome aparece como no Elenco, e personagens não mostram PV nem bônus", async () => {
+      const hero = { id: asUuid("00000000-0000-4000-8000-0000000000c1"), name: "Artemis", playerId: accountId, initiative: 2, hitPoints: { current: 9, maximum: 10 } };
+      const stranger = { id: asUuid("00000000-0000-4000-8000-0000000000b1"), kind: "animal" as const, name: "Presença desconhecida", description: "", linkedEntityIds: [], createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" };
+      const item = { ...plannedSession(), status: "active", encounter: { round: 1, visible: true, combatants: [{ entityType: "npc" as const, entityId: stranger.id, initiative: 14 }, { entityType: "character" as const, entityId: hero.id, initiative: 12 }] } } as unknown as Item;
+      const { service } = liveSession(item);
+      const mounted = await mount(panel(service, { canManage: false, characters: [hero], npcs: [stranger], npcLabels: { [stranger.id]: "Animal · seu palpite" } }));
+      const rows = [...mounted.container.querySelectorAll("ol li")].map((row) => row.textContent ?? "");
+      expect(rows[0]).toContain("Presença desconhecida");
+      expect(rows[0]).toContain("Animal · seu palpite");
+      expect(rows[1]).toContain("Artemis");
+      expect(rows[1]).not.toMatch(/PV|bônus|Personagem/);
+      await mounted.unmount();
+    });
+
     it("encerrar deixa a sessão no lugar e dá para reabrir", async () => {
       const active = { ...plannedSession(), number: 4, title: "Agora", status: "active" } as Item;
       const other = { ...plannedSession(), id: asUuid("00000000-0000-4000-8000-0000000000a2"), number: 3, title: "Antes" } as Item;
@@ -358,7 +392,7 @@ describe("SessionPanel", () => {
       expect(mounted.container.textContent).toContain("2 rodadas");
       expect(mounted.container.textContent).toContain("Contra Lobo");
       await press(mounted.container, "Novo combate com estas criaturas"); await wait(0);
-      expect(mounted.container.textContent).toContain("Combate 2");
+      expect(mounted.container.querySelector<HTMLInputElement>('h4 input[aria-label="Nome do combate"]')!.value).toBe("Combate 2");
       expect(stored().encounter!.combatants).toHaveLength(3);
       expect(stored().encounter!.combatants.every((entry) => entry.waiting)).toBe(true);
       expect(stored().combats).toHaveLength(1);
@@ -395,17 +429,52 @@ describe("SessionPanel", () => {
       const known = { id: asUuid("00000000-0000-4000-8000-0000000000b1"), kind: "animal" as const, name: "Lobo", description: "", linkedEntityIds: [], createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" };
       const hidden = asUuid("00000000-0000-4000-8000-0000000000b2");
       const entry = (id: string, initiative: number, entityType: "npc" | "character" = "npc") => ({ entityType, entityId: asUuid(id), initiative });
-      const item = { ...plannedSession(), status: "active", notes: "O dragão é o rei traidor", summary: "", encounter: { round: 1, combatants: [entry(known.id, 15), entry(hidden, 20), entry(hero.id, 10, "character")] },
+      const item = { ...plannedSession(), status: "active", notes: "O dragão é o rei traidor", summary: "", encounter: { round: 1, visible: true, combatants: [entry(known.id, 15), entry(hidden, 20), entry(hero.id, 10, "character")] },
         combats: [{ id: asUuid("00000000-0000-4000-8000-0000000000d1"), round: 2, endedAt: "2026-01-01T00:00:00Z", combatants: [entry(hidden, 9)] }] } as unknown as Item;
       const { service } = liveSession(item);
       const mounted = await mount(panel(service, { canManage: false, characters: [hero], npcs: [known] }));
       const text = () => mounted.container.textContent ?? "";
       expect(mounted.container.querySelector("textarea")).toBeNull();
       expect(text()).not.toContain("rei traidor");
+      // Combate liberado pelo mestre: o jogador vê só quem conhece.
       expect([...mounted.container.querySelectorAll("ol li strong")].map((node) => node.textContent)).toEqual(["Lobo", "Artemis"]);
       // O combate antigo só tinha uma criatura que o jogador não conhece: não há o que mostrar dele.
       expect(text()).not.toContain("Combates encerrados");
       expect(text()).not.toContain("Criatura removida");
+      await mounted.unmount();
+    });
+
+    it("nome do combate: padrão \"Combate N\", editável no combate de agora e no histórico", async () => {
+      const hero = { id: asUuid("00000000-0000-4000-8000-0000000000c1"), name: "Artemis", playerId: accountId, initiative: 2 };
+      const past = { id: asUuid("00000000-0000-4000-8000-0000000000d1"), number: 1, round: 2, endedAt: "2026-01-01T00:00:00Z", combatants: [{ entityType: "character" as const, entityId: hero.id, initiative: 12 }] };
+      const item = { ...plannedSession(), status: "active", combats: [past], encounter: { round: 1, number: 2, combatants: [{ entityType: "character" as const, entityId: hero.id, initiative: 0, waiting: true as const }] } } as unknown as Item;
+      const { service, items } = liveSession(item);
+      const renameCombat = vi.fn(async (id: unknown, _account: unknown, combatId: string, name: string) => {
+        const current = items.get(String(id)) as unknown as { combats: { id: string; name?: string }[]; revision: number };
+        const next = { ...current, revision: current.revision + 1, combats: current.combats.map((entry) => entry.id === combatId ? { ...entry, name } : entry) } as unknown as Item;
+        items.set(String(id), next); return ok(next);
+      });
+      Object.assign(service, { renameCombat });
+      const mounted = await mount(panel(service, { characters: [hero] }));
+      const liveName = () => mounted.container.querySelector<HTMLInputElement>('h4 input[aria-label="Nome do combate"]')!;
+      const pastName = () => mounted.container.querySelector<HTMLInputElement>('details input[aria-label="Nome do combate"]')!;
+      const encounter = () => (items.get(String(item.id)) as unknown as { encounter: { name?: string; number: number } }).encounter;
+      expect(liveName().value).toBe("Combate 2");
+      expect(mounted.container.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("false");
+
+      await type(liveName(), "Chefão da torre"); await leave(liveName()); await wait(0);
+      expect(encounter()).toMatchObject({ name: "Chefão da torre", number: 2 });
+      expect(liveName().value).toBe("Chefão da torre");
+      // Escrever o nome padrão de volta é o mesmo que não ter nome.
+      await type(liveName(), "Combate 2"); await leave(liveName()); await wait(0);
+      expect(encounter()).not.toHaveProperty("name");
+      expect(liveName().value).toBe("Combate 2");
+
+      // Combate encerrado vira texto: o nome só se edita no combate de agora ou no novo.
+      await act(async () => { [...mounted.container.querySelectorAll("summary")].find((entry) => entry.textContent?.includes("Combate 1"))!.click(); });
+      expect(mounted.container.querySelector('details input[aria-label="Nome do combate"]')).toBeNull();
+      expect([...mounted.container.querySelectorAll("summary strong")].map((entry) => entry.textContent)).toEqual(["Combate 1"]);
+      expect(renameCombat).not.toHaveBeenCalled();
       await mounted.unmount();
     });
 

@@ -21,9 +21,11 @@ describe("JourneyCampaign", () => {
     const mounted = await mount(<JourneyCampaign campaigns={[]} role="master" itemsPanel={<p>Gestão de itens</p>} itemsPending={2} onTabChange={onTabChange} />);
     const tab = [...mounted.container.querySelectorAll('[role="tab"]')].find((candidate) => candidate.textContent === "Itens (2)")!;
     expect(tab).toBeTruthy();
-    expect(mounted.container.textContent).not.toContain("Gestão de itens");
+    // A aba fica montada desde a abertura da Jornada, mas escondida até ser escolhida.
+    const panel = () => [...mounted.container.querySelectorAll('[role="tabpanel"]')].find((candidate) => candidate.textContent?.includes("Gestão de itens"));
+    expect(panel()?.hasAttribute("hidden")).toBe(true);
     await fireEvent(tab, new MouseEvent("click", { bubbles: true }));
-    expect(mounted.container.textContent).toContain("Gestão de itens");
+    expect(panel()?.hasAttribute("hidden")).toBe(false);
     expect(onTabChange).toHaveBeenLastCalledWith("items");
     await mounted.unmount();
   });

@@ -96,6 +96,7 @@ export const xanatharFeatures: readonly FeatureDefinition[] = raw.flatMap((entry
     const resourceId = spec?.resource;
     const effects: FeatureEffectDescriptor[] = [
       ...(resourceId ? [{ kind: "grants-resource" as const, resourceRef: ref(resourceId) }] : []),
+      ...(spec?.initiativeAbility ? [{ kind: "initiative-bonus" as const, modifierAbility: spec.initiativeAbility }] : []),
       ...(spec?.modifiers ?? []).map((modifier): FeatureEffectDescriptor => ({
         kind: "modifier", modifier: { ...modifier, sourceRef: featureSource, predicate: modifier.predicate ?? { kind: "always" } },
       })),

@@ -643,9 +643,19 @@ export function deriveCharacter(
   if (!skillsResult.ok) return skillsResult;
   const savesResult = deriveSaves(abilities, effectiveRules, form);
   if (!savesResult.ok) return savesResult;
-  const initiative = numeric(modifierByAbility(abilities, "dex").value, matchingModifiers(effectiveRules.modifiers, { kind: "initiative" }), modifierByAbility(abilities, "dex").contributions);
-  if (!initiative.ok) return initiative;
   const dexterity = modifierByAbility(abilities, "dex");
+  let initiativeBase = dexterity.value;
+  const initiativeSources = [...dexterity.contributions];
+  for (const feature of effectiveRules.features) {
+    for (const effect of feature.effects) {
+      if (effect.kind !== "initiative-bonus") continue;
+      const bonus = modifierByAbility(abilities, effect.modifierAbility).value;
+      initiativeBase += bonus;
+      initiativeSources.push(contribution({ rulesetId: pack.manifest.id, entityId: feature.id }, bonus, feature.name));
+    }
+  }
+  const initiative = numeric(initiativeBase, matchingModifiers(effectiveRules.modifiers, { kind: "initiative" }), initiativeSources);
+  if (!initiative.ok) return initiative;
   const strengthScore = abilities.find((entry) => entry.ability === "str")?.score.value;
   if (strengthScore === undefined) return err(appError.unresolvedRule("Habilidade Força não foi derivada."));
   // Inventory impact is the single source for equipped armor/shield math. Its

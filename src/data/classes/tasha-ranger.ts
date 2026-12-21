@@ -6,6 +6,7 @@ import type { OptionalRuleContentPack, OptionalClassFeatureReplacement, Optional
 import type { ResourceDefinition } from "@domain/contracts/definitions/resource";
 import type { SpellDefinition } from "@domain/contracts/definitions/spell";
 import { tashaPrimalCompanions, tashaSummonedCreatures } from "@data/creatures/supplement-creatures";
+import { xanatharSpells } from "@data/spells/xanathar";
 import { PHB_PTBR_LOCAL_2017_ID } from "@data/rulepacks/manifest";
 
 const sourceId = asRulesetId("tasha-cauldron-of-everything");
@@ -26,7 +27,7 @@ const feature = (
   choices: readonly ChoiceDefinition[] = [],
 ): FeatureDefinition => ({
   id: asEntityId(id), name, tags: ["tasha", "ranger-option"], sourceRefs: [source(page, section)], activation,
-  eligibility, effects,
+  eligibility, effects: effects.some((effect) => effect.kind === "narrative") ? effects : [...effects, { kind: "narrative", description }],
   resourceCosts: effects.flatMap((effect) => effect.kind === "grants-resource" ? [{ resourceRef: effect.resourceRef, amount: 1 }] : []),
   choices, automationStatus: "assisted", pendingDecisionIds: [],
 });
@@ -48,6 +49,7 @@ const druidCantripChoice: ChoiceDefinition = {
   id: "ranger.cantrips.2", kind: "cantrip", count: { min: 2, max: 2 },
   optionSet: { kind: "explicit", options: [
     "bordao-mistico", "chicote-de-espinhos", "consertar", "criar-chamas", "druidismo", "orientacao", "rajada-de-veneno", "resistencia",
+    ...xanatharSpells.filter((spell) => spell.level === 0 && spell.classes.includes(asEntityId("druid"))).map((spell) => spell.id),
   ].map(ref) },
   prerequisites: minRanger(2), unique: true, sourceRefs: [source(52, "Estilos de Luta: Guerreiro Druídico")],
 };

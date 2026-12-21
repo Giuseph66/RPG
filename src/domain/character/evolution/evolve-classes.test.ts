@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { asEntityId, asIsoTimestamp, asPackVersion, asRulesetId, asUuid, type Uuid } from "@domain/contracts/ids";
+import { deriveActionCapabilities } from "@application/character/action-capabilities";
+import { asCentimeters } from "@domain/contracts/primitives";
+import { asCommandId, asEntityId, asIsoTimestamp, asPackVersion, asRulesetId, asUuid, type Uuid } from "@domain/contracts/ids";
 import type { Character } from "@domain/contracts/character";
 import type { ChoiceSelection } from "@domain/contracts/primitives";
 import { loadPhbPtBrLocal2017 } from "@data/rulepacks/phb-ptbr-local-2017";
@@ -80,6 +82,45 @@ describe("evolução: escolhas específicas de cada classe", () => {
     expect(level3.ok).toBe(true);
     const wrongLevel = evolve(ranger, "ranger", 3, { subclassId: "hunter-conclave", choices: [pick("hunter-conclave.superior-defense.15", ["superior-hunters-defense.evasion"], 3)] });
     expect(wrongLevel.ok).toBe(false);
+  });
+
+  it.each(["way-of-shadow", "way-of-the-four-elements"])("Monge nível 3 gasta 2 Chi e recupera magias de fichas antigas em %s", (subclassId) => {
+    const shadow = subclassId === "way-of-shadow";
+    const monk = create("monk", [], { str: 10, dex: 16, con: 14, int: 10, wis: 14, cha: 8 });
+    const level3 = advance(monk, "monk", 3, { 3: { subclassId, choices: shadow ? [] : [
+      pick("way-of-the-four-elements.disciplines.3", ["elemental-discipline.sweeping-cinder-strike"], 3),
+    ] } });
+    const spells = level3.castingSources.flatMap((source) => source.knownSpellRefs.map((entry) => entry.entityId));
+    expect(spells).toEqual(shadow ? ["ilusao-menor", "escuridao", "visao-no-escuro", "passos-sem-pegadas", "silencio"] : ["maos-flamejantes"]);
+    const legacy = { ...level3, castingSources: shadow ? level3.castingSources.map((source) => ({
+      ...source, knownSpellRefs: [ref("ilusao-menor")], featureSpellResources: [], spellListClassId: asEntityId("wizard"),
+    })) : [] };
+    const derived = deriveCharacter(legacy, pack, { gameTime: { day: 0, hour: 0, minute: 0 }, availableActions: [], tablePolicies: [] });
+    if (!derived.ok) throw new Error(derived.error.message);
+    const actions = (char: Character) => deriveActionCapabilities(char, derived.value, pack, { uuid: idGenerator, commandId: () => asCommandId(idGenerator()) });
+    const { capabilities, executions } = actions(legacy);
+    const options = capabilities.filter((option) => option.kind === "spell");
+    expect(options).toHaveLength(shadow ? 5 : 1);
+    if (shadow) {
+      const minor = options.find((option) => option.id.endsWith(":ilusao-menor"))!;
+      expect(minor).toMatchObject({ status: "available", spellAllowsFocus: false, spellRequiresMaterial: true });
+      const illusion = executions.get(minor.id)!.resolve({ character: legacy, rolls: new Map(),
+        spellTargetContext: { targetIds: [], pointCm: { x: asCentimeters(100), y: asCentimeters(100) } },
+        spellComponentContext: { materialProvided: true, focusUsed: false },
+      });
+      expect(illusion).toMatchObject({ status: "success", nextState: { resources: legacy.resources } });
+    }
+    const paid = options.find((option) => option.id.includes(shadow ? ":escuridao:" : ":maos-flamejantes:"))!;
+    expect(paid).toMatchObject({ status: "available", spellRequiresMaterial: false, label: expect.stringContaining("2 Chi") });
+    const cast = executions.get(paid.id)!.resolve({ character: legacy, rolls: new Map(), spellTargetContext: shadow
+      ? { targetIds: [], pointCm: { x: asCentimeters(100), y: asCentimeters(100) } } : { targetIds: [legacy.id] } });
+    if (cast.status !== "success") throw new Error(JSON.stringify(cast));
+    const chi = (char: Character) => char.resources.find((item) => item.definitionRef.entityId === "monk.ki")?.spent;
+    expect(chi(legacy)).toBe(0);
+    expect(chi(cast.nextState)).toBe(2);
+    expect(cast.nextState.spellSlots).toEqual(legacy.spellSlots);
+    expect(actions(cast.nextState).capabilities.find((item) => item.id === paid.id)?.status).toBe("blocked");
+    expect(actions(cast.nextState).executions.has(paid.id)).toBe(false);
   });
 
   it("Monge dos Quatro Elementos: disciplina avançada exige o nível da classe", () => {

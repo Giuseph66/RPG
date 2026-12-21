@@ -207,12 +207,24 @@ function isTextArray(value: unknown): value is readonly string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
+/** PV e CA são números. Registros antigos escritos como "37 (5d10+10)" continuam válidos para não travar a edição. */
+const NUMERIC_SUMMARY = /^\d{1,4}(\s*\([^)]{0,30}\))?$/;
+
+/** Primeiro número inteiro de um texto antigo ("uns 30" → "30"); vazio se não houver. */
+export function leadingInteger(value: string | undefined): string {
+  return /\d{1,4}/.exec(value ?? "")?.[0] ?? "";
+}
+
 export function validateCreatureContent(input: CreatureContent): Result<CreatureContent, AppError> {
   if (!record(input)) return err(appError.validation("creature", "Registro de criatura inválido."));
   if (!isCreatureKind(input.kind)) return err(appError.validation("kind", "Categoria de criatura inválida."));
   const textFields = ["name", "appearance", "race", "description", "hitPoints", "armorClass", "abilities", "notes"] as const;
   for (const field of textFields) {
     if (typeof input[field] !== "string") return err(appError.validation(field, `${CREATURE_FIELD_LABELS[field as CreatureTextField] ?? "Notas do mestre"} deve ser texto.`));
+  }
+  for (const field of ["hitPoints", "armorClass"] as const) {
+    const value = input[field].trim();
+    if (value && !NUMERIC_SUMMARY.test(value)) return err(appError.validation(field, `${CREATURE_FIELD_LABELS[field]} aceita só números.`));
   }
   if (input.characterRef !== undefined && typeof input.characterRef !== "string") return err(appError.validation("characterRef", "Referência de personagem inválida."));
   const name = input.name.trim();
@@ -318,6 +330,7 @@ export function validateGuessContent(input: GuessContent): Result<GuessContent, 
   for (const field of CREATURE_GUESS_FIELDS) {
     const value = input.fields?.[field]?.trim();
     if (!value) continue;
+    if ((field === "hitPoints" || field === "armorClass") && !/^\d{1,4}$/.test(value)) return err(appError.validation(field, `${CREATURE_FIELD_LABELS[field]} aceita só números.`));
     if (value.length > TEXT_LIMITS[field]) return err(appError.validation(field, `${CREATURE_FIELD_LABELS[field]} aceita até ${TEXT_LIMITS[field]} caracteres.`));
     fields[field] = value;
   }
