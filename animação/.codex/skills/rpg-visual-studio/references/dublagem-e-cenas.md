@@ -3,6 +3,11 @@
 ## Quem decide o quê
 O usuário entrega o roteiro. Transforme-o em planos, falas, cartas e sons sem mudar história, falas ou desfecho. Se algo conflitar com a ficha ou as regras, avise e proponha; não troque por conta própria. Leia `personagens/<id>/v<atual>/personagem.json` (`ficha`, `combate`, `interpretacao`) antes de animar.
 
+## Revisar uma dublagem existente
+Use a V5 da Batalha do Dragão Escarlate como referência de som aprovada pelo usuário. Consulte [remontagem-v5.md](../../../../skill/rpg-visual-studio/references/remontagem-v5.md) antes de regravar. O guia preserva o processo, as tomadas e a mixagem exata. O elenco proposto para gravação futura é diferente do áudio aprovado.
+
+Ouça o vídeo, depois as falas isoladas e as audições. Preserve as boas interpretações, corrija só os trechos problemáticos e compare o resultado no MP4. A remontagem local reutiliza arquivos e dispensa chave, API e novos créditos. Se faltar interpretação ou texto, identifique os IDs a regravar e respeite a autorização de gasto vigente.
+
 ## Dublagem (local, gratuita)
 Kokoro-82M gera a voz-base em português do Brasil; Qwen3-TTS 1.7B Base grava as falas com ela; faster-whisper confere. As vozes são sintéticas: não clone pessoas reais sem consentimento.
 
@@ -20,7 +25,7 @@ $V/venv/bin/python $K/conferir.py cenas/<cena> <video.mp4>                 # áu
 Cuidados aprendidos:
 - Meça o tom: homem 85–150 Hz, mulher 160–210 Hz. Só a fada (Iris) é aguda. O `VoiceDesign` do Qwen saiu com sotaque estrangeiro e vozes finas; não use.
 - Palavra embolada se resolve melhor reescrevendo a frase do que repetindo a tomada. Em roteiro do usuário, peça antes de trocar o texto.
-- Não engrosse a voz do dragão na mixagem: ela já é grave e fica ininteligível.
+- Preserve o grave do dragão local já processado. Para Callum da V4, a V5 aplicou pitch 0,946 uma vez sobre os WAVs de entrada. Evite somar dois tratamentos.
 - Confira sempre o mp4 final; a mixagem já saiu sem vozes uma vez. Reconhecimento de fala não julga sotaque nem emoção: quem aprova é o usuário.
 
 ## ElevenLabs (preferida pelo usuário: menos monótona)
