@@ -12,3 +12,4 @@ node_modules/.tmp/
 
 # vídeos renderizados: acima do limite de 100 MB do GitHub
 animação/renders/**/*.mp4
+!animação/renders/**/*-leve.mp4
