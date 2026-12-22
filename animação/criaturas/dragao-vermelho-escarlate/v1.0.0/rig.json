@@ -1,0 +1,59 @@
+{
+  "criatura": "dragao-vermelho-escarlate",
+  "versao": "1.0.0",
+  "corpo": "dragao",
+  "vista": "lado-dir",
+  "ampliacao": 1,
+  "juntas": [
+    {
+      "id": "dragao-vermelho-escarlate-lado-dir-corpo",
+      "nome": "corpo",
+      "pai": null,
+      "pivo": [
+        -82.29,
+        -798.17
+      ],
+      "ordem": 0
+    },
+    {
+      "id": "dragao-vermelho-escarlate-lado-dir-asa-perto",
+      "nome": "asa-perto",
+      "pai": "dragao-vermelho-escarlate-lado-dir-corpo",
+      "pivo": [
+        230.09,
+        -942.72
+      ],
+      "ordem": 1
+    },
+    {
+      "id": "dragao-vermelho-escarlate-lado-dir-asa-longe",
+      "nome": "asa-longe",
+      "pai": "dragao-vermelho-escarlate-lado-dir-corpo",
+      "pivo": [
+        230.09,
+        -942.72
+      ],
+      "ordem": 2
+    },
+    {
+      "id": "dragao-vermelho-escarlate-lado-dir-cabeca",
+      "nome": "cabeca",
+      "pai": "dragao-vermelho-escarlate-lado-dir-corpo",
+      "pivo": [
+        1078.77,
+        -1596.98
+      ],
+      "ordem": 3
+    },
+    {
+      "id": "dragao-vermelho-escarlate-lado-dir-mandibula",
+      "nome": "mandibula",
+      "pai": "dragao-vermelho-escarlate-lado-dir-cabeca",
+      "pivo": [
+        0,
+        59.25
+      ],
+      "ordem": 4
+    }
+  ]
+}

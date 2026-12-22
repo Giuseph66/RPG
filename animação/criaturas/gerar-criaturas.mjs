@@ -35,7 +35,7 @@ for (const id of ids) {
   const out = join(AQUI, id, 'v1.0.0');
   mkdirSync(join(out, 'vistas'), { recursive: true });
   const amp = Cr.ampliacaoFicha ?? 1;
-  const pre = Cr.corpo === 'aracnideo' ? 'a-' : 'q-';
+  const pre = { aracnideo: 'a-', dragao: 'd-' }[Cr.corpo] ?? 'q-';
   for (const v of ['lado-dir', 'lado-esq']) {
     const r = svgPersonagem(Cr, { vista: v, pose: lib.poses[pre + 'parado'], estilo, altura: 700, prefixo: `${id}-${v}-`, ampliacao: amp });
     salvar(r.svg, join(out, 'vistas', `${v}.svg`));
@@ -54,7 +54,7 @@ if (ids.length === todas.length) {
   const Ah = anatomia(REFERENCIA);
   const maxT = Math.max(Ah.total, ...lista.map((c) => renderCriatura(c, { estilo }).anat.total)) * 1.08;
   const cam = { x: -maxT * 0.75, y: -maxT, w: maxT * 1.5, h: maxT * 1.04 };
-  const itens = [{ ent: REFERENCIA, opts: { estilo, silhueta: 0.3, sombraChao: false }, rotulo: 'Humano 1,75 m', cam }, ...lista.map((c) => ({ ent: c, opts: { estilo, vista: 'lado-dir', pose: lib.poses[(c.corpo === 'aracnideo' ? 'a-' : 'q-') + 'parado'] }, rotulo: `${c.nome} (${c.regras?.tamanho ?? ''})`, cam }))];
+  const itens = [{ ent: REFERENCIA, opts: { estilo, silhueta: 0.3, sombraChao: false }, rotulo: 'Humano 1,75 m', cam }, ...lista.map((c) => ({ ent: c, opts: { estilo, vista: 'lado-dir', pose: lib.poses[({ aracnideo: 'a-', dragao: 'd-' }[c.corpo] ?? 'q-') + 'parado'] }, rotulo: `${c.nome} (${c.regras?.tamanho ?? ''})`, cam }))];
   const g = grade(itens, { colunas: 6, celW: 300, celH: 300, titulo: 'Bestiário em escala' });
   salvar(g.svg, join(AQUI, 'bestiario-escala.svg'));
 }

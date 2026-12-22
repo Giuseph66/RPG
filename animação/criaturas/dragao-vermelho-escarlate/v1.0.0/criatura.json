@@ -1,0 +1,77 @@
+{
+  "tipo": "criatura",
+  "versao": "1.0.0",
+  "aprovacao": "rascunho",
+  "historico": [
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-22",
+      "mudanca": "Primeira versão no estilo B, criada para a cena de batalha do grupo."
+    }
+  ],
+  "id": "dragao-vermelho-escarlate",
+  "nome": "Dragão vermelho escarlate",
+  "corpo": "dragao",
+  "dimensoes": {
+    "alturaCm": 300,
+    "comprimentoCm": 1400,
+    "envergaduraCm": 1600
+  },
+  "paleta": {
+    "escama": "#c4202b",
+    "sombra": "#7d1226",
+    "ventre": "#e7a45c",
+    "membrana": "#8c1c34",
+    "chifre": "#2b2027",
+    "garra": "#241a20",
+    "espinho": "#4a1020",
+    "olho": "#ffd23c",
+    "brasa": "#ff8a2a"
+  },
+  "regras": {
+    "fonte": "Criação própria (proposta): nenhum livro do projeto traz a ficha de um dragão vermelho. O Guia de Xanathar só o cita em tabelas de encontro.",
+    "tipo": "Dragão",
+    "tamanho": "Enorme",
+    "nd": "20",
+    "deslocamento": "12 m, escalada 12 m, voo 24 m",
+    "tracosVisuais": [
+      "escamas escarlates e ventre dourado em placas",
+      "chifres negros varridos para trás",
+      "brasa visível no peito e na garganta antes do sopro",
+      "cauda com ponta de lança",
+      "asas com membrana vinho"
+    ],
+    "caracteristicas": {
+      "ca": 21,
+      "pv": "372 (24d12 + 216)",
+      "atributos": {
+        "FOR": 29,
+        "DES": 10,
+        "CON": 28,
+        "INT": 18,
+        "SAB": 15,
+        "CAR": 22
+      },
+      "imunidade": "fogo, veneno",
+      "sentidos": "percepção às cegas 18 m, visão no escuro 36 m",
+      "idiomas": "Comum, Dracônico"
+    },
+    "acoes": [
+      "Ataques Múltiplos: Presença Aterradora + mordida + duas garras",
+      "Mordida +15: 2d10 + 9 perfurante + 4d6 fogo, alcance 4,5 m",
+      "Garra +15: 2d6 + 9 cortante, alcance 3 m",
+      "Presença Aterradora: 36 m, CD 20 Sabedoria ou amedrontado por 1 minuto",
+      "Sopro Escarlate (recarga 5–6): cone de 27 m, CD 23 Destreza, 22d6 fogo, metade se passar",
+      "Ações lendárias (3): Detectar, Cauda +15 2d8 + 9, Bater de Asas CD 23",
+      "Resistência Lendária (3/dia)"
+    ],
+    "sinalVisual": "O peito acende um turno antes do sopro: aviso justo para a mesa.",
+    "ndNota": "Porte entre o dragão vermelho adulto (ND 17) e o ancião (ND 24) do catálogo ampliado. Pedido do usuário: dragão tenebroso, não uma luta para vencer no nível 3."
+  },
+  "fontes": {
+    "tamanho": "proposta",
+    "forma": "proposta",
+    "paleta": "pedido do usuário (vermelho escarlate) + proposta",
+    "regras": "proposta"
+  }
+}
