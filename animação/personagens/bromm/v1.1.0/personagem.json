@@ -1,0 +1,205 @@
+{
+  "$schema": "../../../skill/rpg-visual-studio/schemas/character.schema.json",
+  "tipo": "humanoide",
+  "versao": "1.1.0",
+  "aprovacao": "rascunho",
+  "armadura": [],
+  "adornos": [
+    {
+      "tipo": "folhas",
+      "cor": "#6b8a4a"
+    },
+    {
+      "tipo": "flores",
+      "cor": "#9a7ac8"
+    }
+  ],
+  "acessorios": [],
+  "id": "bromm",
+  "nome": "Bromm",
+  "especie": "anao",
+  "classe": "druida",
+  "idadeAparente": "adulto maduro",
+  "alturaCm": 150,
+  "corpo": {
+    "tipo": "largo"
+  },
+  "paleta": {
+    "pele": "#d9a27f",
+    "olhos": "#1c1512"
+  },
+  "rosto": {
+    "orelhas": "humana",
+    "nariz": "grande",
+    "sobrancelhaEspessura": 0.065
+  },
+  "cabelo": {
+    "estilo": "cacheado",
+    "cor": "#7a4a2e"
+  },
+  "barba": {
+    "estilo": "longa-trancada",
+    "cor": "#6e4e3a",
+    "contas": "#b98a4a"
+  },
+  "roupa": {
+    "tunica": {
+      "cor": "#5f6b3e",
+      "comprimento": "joelho",
+      "barra": "rasgada",
+      "manga": "longa",
+      "mangaCor": "#c8b89a"
+    },
+    "calca": {
+      "cor": "#6b5a48"
+    },
+    "botas": {
+      "cor": "#6a4a30",
+      "altura": "joelho"
+    },
+    "capa": {
+      "cor": "#55623a",
+      "comprimento": "joelho",
+      "capuz": "abaixado",
+      "barra": "rasgada"
+    },
+    "cinto": {
+      "cor": "#5a3d29",
+      "fivela": "#b98a4a"
+    },
+    "bandoleira": {
+      "cor": "#5a3d29",
+      "fivela": "#b98a4a"
+    },
+    "bracadeiras": {
+      "cor": "#6a4a30"
+    }
+  },
+  "equipamento": [
+    {
+      "item": "varinha-bromm",
+      "encaixe": "mao-R"
+    },
+    {
+      "item": "escudo-bromm",
+      "encaixe": "costas"
+    },
+    {
+      "item": "bolsa-bromm",
+      "encaixe": "cinto-R"
+    },
+    {
+      "item": "bolsa-bromm",
+      "encaixe": "cinto-L"
+    }
+  ],
+  "permanentes": [
+    "anão",
+    "1,50 m",
+    "barba longa trançada com contas",
+    "cabelo castanho cacheado",
+    "túnica e capa verde-musgo com folhas",
+    "mangas de lã bege",
+    "escudo redondo nas costas"
+  ],
+  "modificaveis": [
+    "folhas/flores presas na roupa",
+    "expressão",
+    "pose"
+  ],
+  "desconhecidas": [],
+  "fontes": {
+    "especie": "confirmado",
+    "classe": "confirmado",
+    "alturaCm": "confirmado",
+    "cabelo": "referencia",
+    "barba": "referencia",
+    "roupa": "referencia",
+    "adornos": "referencia",
+    "equipamento": "referencia",
+    "ficha": "ficha do app (jornada Fora do Abismo, 2026-12-21)",
+    "combate": "confirmado (usuário) + ficha"
+  },
+  "referencias": [
+    "referencias/Bromm1.png",
+    "referencias/Bromm2.png",
+    "referencias/Bromm3.png"
+  ],
+  "historico": [
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-16",
+      "mudanca": "Primeira conversão das referências para o estilo cartoon (proposta B provisória)."
+    },
+    {
+      "versao": "1.1.0",
+      "data": "2026-12-22",
+      "mudanca": "Varinha de teixo na mão (pedido do usuário: ele não usa cajado), formas selvagens conhecidas, dados de combate."
+    }
+  ],
+  "nomeCompleto": "Bromm",
+  "ficha": {
+    "nivel": 3,
+    "classes": [
+      "Druida"
+    ],
+    "subclasse": "Círculo da Lua",
+    "antecedente": "Eremita",
+    "pv": 24,
+    "ca": 15,
+    "atributos": {
+      "FOR": 13,
+      "DES": 14,
+      "CON": 15,
+      "INT": 11,
+      "SAB": 16,
+      "CAR": 9
+    },
+    "pericias": [
+      "Medicina",
+      "Percepção",
+      "Natureza",
+      "Religião"
+    ],
+    "magias": [
+      "Palavra Curativa",
+      "Curar Ferimentos",
+      "Bom Fruto",
+      "Onda Trovejante",
+      "Névoa Obscurecente",
+      "Chicote de Espinhos"
+    ],
+    "recursos": [
+      "Forma Selvagem (2 usos)"
+    ],
+    "formasVistas": [
+      "Urso marrom",
+      "Lobo atroz",
+      "Aranha gigante"
+    ],
+    "ataques": [
+      "Bordão +3 (1d6+1)"
+    ],
+    "equipamento": [
+      "Bordão",
+      "Escudo",
+      "Armadura de couro",
+      "Kit de herbalismo",
+      "Foco druídico de teixo"
+    ]
+  },
+  "combate": {
+    "alcance": "corpo a corpo (forma selvagem) e cura",
+    "resumo": "Vira fera para lutar na linha de frente; cura um alvo por vez, a si ou a um aliado. Não conjura enquanto está transformado.",
+    "assinatura": [
+      "Forma Selvagem: urso marrom",
+      "Palavra Curativa"
+    ],
+    "expressoes": [
+      "determinacao",
+      "preocupacao",
+      "alegria"
+    ],
+    "corMagia": "#8fdc6a"
+  }
+}

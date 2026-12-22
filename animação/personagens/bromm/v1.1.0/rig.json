@@ -1,0 +1,161 @@
+{
+  "personagem": "bromm",
+  "versao": "1.1.0",
+  "vista": "frente",
+  "estilo": "B-illustrated",
+  "unidade": "px do personagem (pés em y=0)",
+  "alturaPx": 411,
+  "cabecaPx": 105,
+  "juntas": [
+    {
+      "id": "bromm-frente-raiz",
+      "nome": "raiz",
+      "pai": null,
+      "pivo": [
+        0,
+        -146.64
+      ],
+      "ordem": 0
+    },
+    {
+      "id": "bromm-frente-tronco",
+      "nome": "tronco",
+      "pai": "bromm-frente-raiz",
+      "pivo": [
+        0,
+        -146.64
+      ],
+      "ordem": 1
+    },
+    {
+      "id": "bromm-frente-coxa-R",
+      "nome": "coxa-R",
+      "pai": "bromm-frente-raiz",
+      "pivo": [
+        -28.78,
+        -146.64
+      ],
+      "ordem": 2
+    },
+    {
+      "id": "bromm-frente-canela-R",
+      "nome": "canela-R",
+      "pai": "bromm-frente-coxa-R",
+      "pivo": [
+        -28.78,
+        -73.32
+      ],
+      "ordem": 3
+    },
+    {
+      "id": "bromm-frente-pe-R",
+      "nome": "pe-R",
+      "pai": "bromm-frente-canela-R",
+      "pivo": [
+        -28.78,
+        -11.73
+      ],
+      "ordem": 4
+    },
+    {
+      "id": "bromm-frente-coxa-L",
+      "nome": "coxa-L",
+      "pai": "bromm-frente-raiz",
+      "pivo": [
+        28.78,
+        -146.64
+      ],
+      "ordem": 5
+    },
+    {
+      "id": "bromm-frente-canela-L",
+      "nome": "canela-L",
+      "pai": "bromm-frente-coxa-L",
+      "pivo": [
+        28.78,
+        -73.32
+      ],
+      "ordem": 6
+    },
+    {
+      "id": "bromm-frente-pe-L",
+      "nome": "pe-L",
+      "pai": "bromm-frente-canela-L",
+      "pivo": [
+        28.78,
+        -11.73
+      ],
+      "ordem": 7
+    },
+    {
+      "id": "bromm-frente-braco-R",
+      "nome": "braco-R",
+      "pai": "bromm-frente-tronco",
+      "pivo": [
+        -65.13,
+        -282.73
+      ],
+      "ordem": 8
+    },
+    {
+      "id": "bromm-frente-antebraco-R",
+      "nome": "antebraco-R",
+      "pai": "bromm-frente-braco-R",
+      "pivo": [
+        -65.13,
+        -201.07
+      ],
+      "ordem": 9
+    },
+    {
+      "id": "bromm-frente-mao-R",
+      "nome": "mao-R",
+      "pai": "bromm-frente-antebraco-R",
+      "pivo": [
+        -65.13,
+        -130.31
+      ],
+      "ordem": 10
+    },
+    {
+      "id": "bromm-frente-braco-L",
+      "nome": "braco-L",
+      "pai": "bromm-frente-tronco",
+      "pivo": [
+        65.13,
+        -282.73
+      ],
+      "ordem": 11
+    },
+    {
+      "id": "bromm-frente-antebraco-L",
+      "nome": "antebraco-L",
+      "pai": "bromm-frente-braco-L",
+      "pivo": [
+        65.13,
+        -201.07
+      ],
+      "ordem": 12
+    },
+    {
+      "id": "bromm-frente-mao-L",
+      "nome": "mao-L",
+      "pai": "bromm-frente-antebraco-L",
+      "pivo": [
+        65.13,
+        -130.31
+      ],
+      "ordem": 13
+    },
+    {
+      "id": "bromm-frente-cabeca",
+      "nome": "cabeca",
+      "pai": "bromm-frente-tronco",
+      "pivo": [
+        0,
+        -301.71
+      ],
+      "ordem": 14
+    }
+  ]
+}

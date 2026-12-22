@@ -1,0 +1,213 @@
+{
+  "$schema": "../../../skill/rpg-visual-studio/schemas/character.schema.json",
+  "tipo": "humanoide",
+  "versao": "1.1.0",
+  "aprovacao": "rascunho",
+  "armadura": [],
+  "adornos": [],
+  "acessorios": [
+    {
+      "tipo": "gargantilha",
+      "cor": "#2a2024",
+      "gema": "#9a5ac8"
+    },
+    {
+      "tipo": "enfeites-cabelo",
+      "cor": "#9a5ac8"
+    }
+  ],
+  "id": "iris",
+  "nome": "Iris",
+  "especie": "fada",
+  "classe": "feiticeira",
+  "idadeAparente": "adulta jovem",
+  "alturaCm": 120,
+  "corpo": {
+    "tipo": "esguio",
+    "forma": "feminina"
+  },
+  "paleta": {
+    "pele": "#efd3c4",
+    "olhos": "#2e2433",
+    "magia": "#c79bff"
+  },
+  "rosto": {
+    "orelhas": "pontuda",
+    "nariz": "pequeno",
+    "cilios": true,
+    "sobrancelhaEspessura": 0.04
+  },
+  "cabelo": {
+    "estilo": "ondulado-longo",
+    "cor": "#1a1620"
+  },
+  "barba": {
+    "estilo": "nenhuma"
+  },
+  "roupa": {
+    "tunica": {
+      "cor": "#4a2850",
+      "comprimento": "canela",
+      "barra": "rasgada",
+      "manga": "longa",
+      "mangaCor": "#5a3270",
+      "padrao": "estrelas",
+      "corPadrao": "#c9a24a",
+      "camadas": [
+        {
+          "cor": "#b9a0c8",
+          "comprimento": "tornozelo",
+          "barra": "rasgada"
+        }
+      ]
+    },
+    "corpete": {
+      "cor": "#4a3024",
+      "laco": "#c9a24a"
+    },
+    "calca": {
+      "cor": "#2a2228"
+    },
+    "botas": {
+      "cor": "#3a2a24",
+      "altura": "joelho"
+    },
+    "capa": {
+      "cor": "#4b2a63",
+      "comprimento": "tornozelo",
+      "capuz": "abaixado",
+      "barra": "rasgada"
+    },
+    "cinto": {
+      "cor": "#5a3d29",
+      "fivela": "#c9a24a"
+    }
+  },
+  "asas": {
+    "cor": "#b8c4f0",
+    "opacidade": 0.5
+  },
+  "equipamento": [
+    {
+      "item": "varinha-iris",
+      "encaixe": "mao-R"
+    },
+    {
+      "item": "bolsa-iris",
+      "encaixe": "cinto-R"
+    },
+    {
+      "item": "bolsa-iris",
+      "encaixe": "cinto-L"
+    },
+    {
+      "item": "rapieira-iris",
+      "encaixe": "cinto-L",
+      "sobrescrever": {
+        "offsetCinto": 0.95
+      }
+    }
+  ],
+  "permanentes": [
+    "fada",
+    "1,20 m",
+    "asas translúcidas azul-lilás",
+    "cabelo preto longo ondulado preso no alto",
+    "corpete de couro",
+    "saia ameixa e lilás em camadas",
+    "capa roxa",
+    "varinha com cristal roxo"
+  ],
+  "modificaveis": [
+    "expressão",
+    "pose"
+  ],
+  "desconhecidas": [
+    "cor dos olhos"
+  ],
+  "fontes": {
+    "especie": "confirmado",
+    "classe": "confirmado",
+    "alturaCm": "confirmado",
+    "cabelo": "referencia",
+    "roupa": "referencia",
+    "asas": "referencia",
+    "acessorios": "referencia",
+    "equipamento": "referencia",
+    "paleta.olhos": "proposta",
+    "ficha": "ficha do app (jornada Fora do Abismo, 2026-12-21)",
+    "combate": "proposta"
+  },
+  "referencias": [
+    "referencias/Iris1.jpeg",
+    "referencias/Iris2.jpeg"
+  ],
+  "historico": [
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-16",
+      "mudanca": "Primeira conversão das referências para o estilo cartoon (proposta B provisória)."
+    },
+    {
+      "versao": "1.1.0",
+      "data": "2026-12-22",
+      "mudanca": "Ficha: rapieira no cinto, magias e voo; combate marcado como proposta."
+    }
+  ],
+  "nomeCompleto": "Iris",
+  "ficha": {
+    "nivel": 3,
+    "classes": [
+      "Feiticeira 3"
+    ],
+    "subclasse": "Magia Selvagem",
+    "antecedente": "Forasteiro",
+    "pv": 14,
+    "ca": 10,
+    "pericias": [
+      "Arcanismo",
+      "Intuição",
+      "Atletismo",
+      "Sobrevivência"
+    ],
+    "magias": [
+      "Raio de Fogo",
+      "Luz",
+      "Raio de Gelo",
+      "Toque Chocante",
+      "Druidismo",
+      "Mísseis Mágicos",
+      "Onda Trovejante",
+      "Orbe Cromática",
+      "Passo Nebuloso",
+      "Fogo das Fadas"
+    ],
+    "recursos": [
+      "3 pontos de feitiçaria",
+      "Metamagia Potencializada e Acelerada",
+      "Voo 9 m"
+    ],
+    "equipamento": [
+      "Varinha (foco arcano)",
+      "Rapieira",
+      "Adaga",
+      "2 kits de primeiros-socorros"
+    ],
+    "pendencia": "Atributos-base todos em 10: ficha parece incompleta."
+  },
+  "combate": {
+    "alcance": "distância, voando",
+    "resumo": "Proposta (ainda não vista em combate): luta do alto, revela o alvo e bombardeia com orbes.",
+    "assinatura": [
+      "Fogo das Fadas",
+      "Orbe Cromática",
+      "Mísseis Mágicos"
+    ],
+    "expressoes": [
+      "alegria",
+      "concentracao",
+      "determinacao"
+    ],
+    "corMagia": "#c79bff"
+  }
+}

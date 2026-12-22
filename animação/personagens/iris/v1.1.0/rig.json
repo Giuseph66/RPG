@@ -1,0 +1,161 @@
+{
+  "personagem": "iris",
+  "versao": "1.1.0",
+  "vista": "frente",
+  "estilo": "B-illustrated",
+  "unidade": "px do personagem (pés em y=0)",
+  "alturaPx": 329,
+  "cabecaPx": 73,
+  "juntas": [
+    {
+      "id": "iris-frente-raiz",
+      "nome": "raiz",
+      "pai": null,
+      "pivo": [
+        0,
+        -133.12
+      ],
+      "ordem": 0
+    },
+    {
+      "id": "iris-frente-tronco",
+      "nome": "tronco",
+      "pai": "iris-frente-raiz",
+      "pivo": [
+        0,
+        -133.12
+      ],
+      "ordem": 1
+    },
+    {
+      "id": "iris-frente-coxa-R",
+      "nome": "coxa-R",
+      "pai": "iris-frente-raiz",
+      "pivo": [
+        -23.13,
+        -133.12
+      ],
+      "ordem": 2
+    },
+    {
+      "id": "iris-frente-canela-R",
+      "nome": "canela-R",
+      "pai": "iris-frente-coxa-R",
+      "pivo": [
+        -23.13,
+        -66.56
+      ],
+      "ordem": 3
+    },
+    {
+      "id": "iris-frente-pe-R",
+      "nome": "pe-R",
+      "pai": "iris-frente-canela-R",
+      "pivo": [
+        -23.13,
+        -10.65
+      ],
+      "ordem": 4
+    },
+    {
+      "id": "iris-frente-coxa-L",
+      "nome": "coxa-L",
+      "pai": "iris-frente-raiz",
+      "pivo": [
+        23.13,
+        -133.12
+      ],
+      "ordem": 5
+    },
+    {
+      "id": "iris-frente-canela-L",
+      "nome": "canela-L",
+      "pai": "iris-frente-coxa-L",
+      "pivo": [
+        23.13,
+        -66.56
+      ],
+      "ordem": 6
+    },
+    {
+      "id": "iris-frente-pe-L",
+      "nome": "pe-L",
+      "pai": "iris-frente-canela-L",
+      "pivo": [
+        23.13,
+        -10.65
+      ],
+      "ordem": 7
+    },
+    {
+      "id": "iris-frente-braco-R",
+      "nome": "braco-R",
+      "pai": "iris-frente-tronco",
+      "pivo": [
+        -21.62,
+        -228.94
+      ],
+      "ordem": 8
+    },
+    {
+      "id": "iris-frente-antebraco-R",
+      "nome": "antebraco-R",
+      "pai": "iris-frente-braco-R",
+      "pivo": [
+        -21.62,
+        -163.11
+      ],
+      "ordem": 9
+    },
+    {
+      "id": "iris-frente-mao-R",
+      "nome": "mao-R",
+      "pai": "iris-frente-antebraco-R",
+      "pivo": [
+        -21.62,
+        -106.06
+      ],
+      "ordem": 10
+    },
+    {
+      "id": "iris-frente-braco-L",
+      "nome": "braco-L",
+      "pai": "iris-frente-tronco",
+      "pivo": [
+        21.62,
+        -228.94
+      ],
+      "ordem": 11
+    },
+    {
+      "id": "iris-frente-antebraco-L",
+      "nome": "antebraco-L",
+      "pai": "iris-frente-braco-L",
+      "pivo": [
+        21.62,
+        -163.11
+      ],
+      "ordem": 12
+    },
+    {
+      "id": "iris-frente-mao-L",
+      "nome": "mao-L",
+      "pai": "iris-frente-antebraco-L",
+      "pivo": [
+        21.62,
+        -106.06
+      ],
+      "ordem": 13
+    },
+    {
+      "id": "iris-frente-cabeca",
+      "nome": "cabeca",
+      "pai": "iris-frente-tronco",
+      "pivo": [
+        0,
+        -253.07
+      ],
+      "ordem": 14
+    }
+  ]
+}

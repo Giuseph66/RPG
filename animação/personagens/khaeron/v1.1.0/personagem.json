@@ -1,0 +1,243 @@
+{
+  "$schema": "../../../skill/rpg-visual-studio/schemas/character.schema.json",
+  "tipo": "humanoide",
+  "versao": "1.1.0",
+  "aprovacao": "rascunho",
+  "armadura": [],
+  "adornos": [],
+  "acessorios": [
+    {
+      "tipo": "chifre-testa",
+      "cor": "#1e1a22"
+    },
+    {
+      "tipo": "correntes",
+      "cor": "#8d969c"
+    }
+  ],
+  "id": "khaeron",
+  "nome": "Khaeron",
+  "especie": "humano",
+  "origem": "pacto demoníaco (praticamente tiefling, meio demônio)",
+  "classe": "bruxo",
+  "idadeAparente": "adulto jovem",
+  "alturaCm": 178,
+  "corpo": {
+    "tipo": "atletico",
+    "bracoMecanico": "R",
+    "corMetal": "#5f6469",
+    "cicatrizes": [
+      {
+        "membro": "L",
+        "local": "braco",
+        "tipo": "costura"
+      },
+      {
+        "membro": "L",
+        "local": "antebraco",
+        "tipo": "costura"
+      }
+    ]
+  },
+  "paleta": {
+    "pele": "#dcc6b4",
+    "olhos": "#c0302a",
+    "magia": "#ff4a3d"
+  },
+  "rosto": {
+    "orelhas": "humana",
+    "nariz": "pequeno",
+    "sobrancelhaEspessura": 0.05,
+    "marcas": [
+      {
+        "tipo": "faixa-olhos",
+        "cor": "#4a181c",
+        "opacidade": 0.42
+      }
+    ]
+  },
+  "cabelo": {
+    "estilo": "espetado",
+    "cor": "#d6d6da"
+  },
+  "barba": {
+    "estilo": "nenhuma"
+  },
+  "roupa": {
+    "tunica": {
+      "cor": "#24222a",
+      "comprimento": "coxa",
+      "manga": "sem",
+      "padrao": "trelica",
+      "corPadrao": "#5a1e22"
+    },
+    "casaco": {
+      "cor": "#7a1e22",
+      "comprimento": "joelho",
+      "fecho": "aberto",
+      "barra": "rasgada"
+    },
+    "calca": {
+      "cor": "#26242a"
+    },
+    "botas": {
+      "cor": "#2a2628",
+      "altura": "joelho",
+      "placas": true,
+      "amarracao": false
+    },
+    "cinto": {
+      "cor": "#2a2224",
+      "fivela": "#9aa3a8"
+    },
+    "cachecol": {
+      "cor": "#8e2a26",
+      "barra": "rasgada",
+      "ponta": 0.9
+    },
+    "bracadeiras": {
+      "cor": "#2a2426"
+    }
+  },
+  "equipamento": [
+    {
+      "item": "rolo-khaeron",
+      "encaixe": "costas"
+    },
+    {
+      "item": "bolsa-khaeron",
+      "encaixe": "cinto-L"
+    },
+    {
+      "item": "tomo-khaeron",
+      "encaixe": "cinto-R"
+    },
+    {
+      "item": "foice-khaeron",
+      "encaixe": "cinto-L",
+      "sobrescrever": {
+        "offsetCinto": 0.95
+      }
+    }
+  ],
+  "permanentes": [
+    "humano com pacto demoníaco",
+    "1,78 m",
+    "braço direito mecânico",
+    "braço esquerdo com cicatrizes costuradas",
+    "cabelo prateado espetado",
+    "olhos vermelhos",
+    "faixa vermelha sobre os olhos",
+    "marca escura na testa",
+    "cachecol vermelho rasgado",
+    "roupa preta e vermelho-sangue"
+  ],
+  "modificaveis": [
+    "expressão",
+    "pose"
+  ],
+  "desconhecidas": [],
+  "fontes": {
+    "especie": "confirmado",
+    "origem": "confirmado",
+    "classe": "confirmado",
+    "alturaCm": "confirmado",
+    "rosto.orelhas": "confirmado",
+    "corpo.bracoMecanico": "referencia",
+    "corpo.cicatrizes": "referencia",
+    "cabelo": "referencia",
+    "paleta.olhos": "referencia",
+    "rosto.marcas": "referencia",
+    "roupa": "referencia",
+    "acessorios": "referencia",
+    "equipamento": "referencia",
+    "ficha": "ficha do app (jornada Fora do Abismo, 2026-12-21)",
+    "combate": "confirmado (usuário) + ficha"
+  },
+  "referencias": [
+    "referencias/Khaeron1.png",
+    "referencias/Khaeron2.png",
+    "referencias/Khaeron3.png",
+    "referencias/Khaeron4.png"
+  ],
+  "historico": [
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-16",
+      "mudanca": "Primeira conversão das referências para o estilo cartoon (proposta B provisória)."
+    },
+    {
+      "versao": "1.1.0",
+      "data": "2026-12-22",
+      "mudanca": "Ficha: foice curta e tomo do pacto no cinto; dados de combate."
+    }
+  ],
+  "nomeCompleto": "Khaeron Vaelthorn",
+  "ficha": {
+    "nivel": 3,
+    "classes": [
+      "Bruxo 3"
+    ],
+    "subclasse": "O Ínfero",
+    "antecedente": "Nobre",
+    "pv": 21,
+    "ca": 12,
+    "atributos": {
+      "FOR": 10,
+      "DES": 14,
+      "CON": 13,
+      "INT": 9,
+      "SAB": 12,
+      "CAR": 17
+    },
+    "pericias": [
+      "Atuação",
+      "Intimidação",
+      "Persuasão",
+      "História"
+    ],
+    "magias": [
+      "Rajada Mística",
+      "Ilusão Menor",
+      "Zombaria Viciosa",
+      "Orientação",
+      "Mensagem",
+      "Taumaturgia",
+      "Armadura de Agathys",
+      "Bruxaria",
+      "Enfeitiçar Pessoa",
+      "Passo Nebuloso",
+      "Repreensão Infernal"
+    ],
+    "recursos": [
+      "Pacto do Tomo",
+      "Explosão Agonizante",
+      "Máscara das Muitas Faces"
+    ],
+    "ataques": [
+      "Rajada Mística +5 (1d10+3)",
+      "Foice curta +2 (1d4)"
+    ],
+    "equipamento": [
+      "Foice curta",
+      "Tomo do pacto",
+      "10 pergaminhos de linhagem",
+      "Roupas finas"
+    ]
+  },
+  "combate": {
+    "alcance": "distância e corpo a corpo",
+    "resumo": "Amaldiçoa, dispara Rajada Mística pelo braço mecânico e aguenta de perto com gelo espectral.",
+    "assinatura": [
+      "Bruxaria",
+      "Rajada Mística",
+      "Armadura de Agathys"
+    ],
+    "expressoes": [
+      "raiva",
+      "desconfianca",
+      "determinacao"
+    ],
+    "corMagia": "#ff4a3d"
+  }
+}

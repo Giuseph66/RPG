@@ -1,0 +1,30 @@
+{
+  "id": "varinha-bromm",
+  "nome": "Varinha de teixo de Bromm",
+  "categoria": "varinha",
+  "material": "teixo e pedra musgosa",
+  "dimensoes": {
+    "comprimentoCm": 36
+  },
+  "paleta": {
+    "base": "#7a5230",
+    "sombra": "#4e331d",
+    "cristal": "#8fdc6a"
+  },
+  "encaixe": {
+    "tipos": [
+      "mao-R",
+      "mao-L"
+    ]
+  },
+  "orientacao": {
+    "angulo": -8,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo",
+  "fonte": "usuário (2026-12-22) + ficha: foco druídico de teixo"
+}

@@ -1,0 +1,162 @@
+{
+  "$schema": "../../../skill/rpg-visual-studio/schemas/character.schema.json",
+  "tipo": "humanoide",
+  "versao": "1.1.0",
+  "aprovacao": "rascunho",
+  "armadura": [
+    {
+      "tipo": "peitoral",
+      "material": "couro",
+      "cor": "#2c2a2e"
+    },
+    {
+      "tipo": "ombreiras",
+      "material": "couro",
+      "cor": "#2c2a2e"
+    }
+  ],
+  "adornos": [],
+  "acessorios": [],
+  "id": "amom",
+  "nome": "Amom",
+  "especie": "tiefling",
+  "classe": null,
+  "idadeAparente": "adulto jovem",
+  "alturaCm": 178,
+  "corpo": {
+    "tipo": "atletico"
+  },
+  "paleta": {
+    "pele": "#d4d0dc",
+    "olhos": "#e8c04a",
+    "chifres": "#e6dece",
+    "cauda": "#cfcad8"
+  },
+  "rosto": {
+    "orelhas": "pontuda-longa",
+    "nariz": "pequeno",
+    "sobrancelhaEspessura": 0.045
+  },
+  "cabelo": {
+    "estilo": "penteado-tras",
+    "cor": "#1c1a22"
+  },
+  "barba": {
+    "estilo": "nenhuma"
+  },
+  "roupa": {
+    "tunica": {
+      "cor": "#3e2c52",
+      "comprimento": "coxa",
+      "manga": "longa",
+      "padrao": "acolchoado",
+      "corPadrao": "#2c1f3c"
+    },
+    "calca": {
+      "cor": "#22202a"
+    },
+    "botas": {
+      "cor": "#26232a",
+      "altura": "joelho",
+      "amarracao": false
+    },
+    "capa": {
+      "cor": "#1e1c22",
+      "comprimento": "ombros",
+      "capuz": "abaixado",
+      "barra": "rasgada"
+    },
+    "cinto": {
+      "cor": "#2a2420",
+      "fivela": "#9aa3a8"
+    },
+    "bandoleira": {
+      "cor": "#2c2a2e"
+    },
+    "bracadeiras": {
+      "cor": "#2c2a2e"
+    }
+  },
+  "equipamento": [
+    {
+      "item": "adaga-amom",
+      "encaixe": "cinto-R"
+    },
+    {
+      "item": "pocao-amom",
+      "encaixe": "cinto-R"
+    },
+    {
+      "item": "espada-amom",
+      "encaixe": "cinto-L",
+      "sobrescrever": {
+        "offsetCinto": 1.0,
+        "orientacao": {
+          "angulo": 178,
+          "mundo": false
+        }
+      }
+    }
+  ],
+  "permanentes": [
+    "tiefling (meio demônio, meio elfo negro)",
+    "1,78 m",
+    "pele cinza-lavanda",
+    "chifres curvos marfim",
+    "olhos dourados",
+    "cabelo preto penteado para trás",
+    "cauda com ponta",
+    "roupa violeta e couro preto"
+  ],
+  "modificaveis": [
+    "armas no cinto",
+    "expressão",
+    "pose"
+  ],
+  "desconhecidas": [
+    "classe"
+  ],
+  "fontes": {
+    "especie": "confirmado",
+    "alturaCm": "confirmado",
+    "classe": "desconhecido",
+    "paleta.pele": "referencia",
+    "paleta.olhos": "referencia",
+    "cabelo": "referencia",
+    "roupa": "referencia",
+    "armadura": "referencia",
+    "equipamento": "referencia",
+    "ficha": "sem ficha na jornada",
+    "combate": "confirmado (usuário) + ficha"
+  },
+  "referencias": [
+    "referencias/Amom.jpeg"
+  ],
+  "historico": [
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-16",
+      "mudanca": "Primeira conversão das referências para o estilo cartoon (proposta B provisória)."
+    },
+    {
+      "versao": "1.1.0",
+      "data": "2026-12-22",
+      "mudanca": "Estilo de combate corpo a corpo (informado pelo usuário). Sem ficha na jornada: classe e magias seguem desconhecidas."
+    }
+  ],
+  "nomeCompleto": "Amom",
+  "combate": {
+    "alcance": "corpo a corpo",
+    "resumo": "Ataca corpo a corpo com espada e adaga.",
+    "assinatura": [
+      "corte com espada curta",
+      "estocada",
+      "cauda como contrapeso"
+    ],
+    "expressoes": [
+      "determinacao",
+      "raiva",
+      "dor"
+    ]
+  }
+}

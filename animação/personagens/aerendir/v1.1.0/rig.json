@@ -1,0 +1,161 @@
+{
+  "personagem": "aerendir",
+  "versao": "1.1.0",
+  "vista": "frente",
+  "estilo": "B-illustrated",
+  "unidade": "px do personagem (pés em y=0)",
+  "alturaPx": 491,
+  "cabecaPx": 91,
+  "juntas": [
+    {
+      "id": "aerendir-frente-raiz",
+      "nome": "raiz",
+      "pai": null,
+      "pivo": [
+        0,
+        -221.85
+      ],
+      "ordem": 0
+    },
+    {
+      "id": "aerendir-frente-tronco",
+      "nome": "tronco",
+      "pai": "aerendir-frente-raiz",
+      "pivo": [
+        0,
+        -221.85
+      ],
+      "ordem": 1
+    },
+    {
+      "id": "aerendir-frente-coxa-R",
+      "nome": "coxa-R",
+      "pai": "aerendir-frente-raiz",
+      "pivo": [
+        -22.04,
+        -221.85
+      ],
+      "ordem": 2
+    },
+    {
+      "id": "aerendir-frente-canela-R",
+      "nome": "canela-R",
+      "pai": "aerendir-frente-coxa-R",
+      "pivo": [
+        -22.04,
+        -110.92
+      ],
+      "ordem": 3
+    },
+    {
+      "id": "aerendir-frente-pe-R",
+      "nome": "pe-R",
+      "pai": "aerendir-frente-canela-R",
+      "pivo": [
+        -22.04,
+        -17.75
+      ],
+      "ordem": 4
+    },
+    {
+      "id": "aerendir-frente-coxa-L",
+      "nome": "coxa-L",
+      "pai": "aerendir-frente-raiz",
+      "pivo": [
+        22.04,
+        -221.85
+      ],
+      "ordem": 5
+    },
+    {
+      "id": "aerendir-frente-canela-L",
+      "nome": "canela-L",
+      "pai": "aerendir-frente-coxa-L",
+      "pivo": [
+        22.04,
+        -110.92
+      ],
+      "ordem": 6
+    },
+    {
+      "id": "aerendir-frente-pe-L",
+      "nome": "pe-L",
+      "pai": "aerendir-frente-canela-L",
+      "pivo": [
+        22.04,
+        -17.75
+      ],
+      "ordem": 7
+    },
+    {
+      "id": "aerendir-frente-braco-R",
+      "nome": "braco-R",
+      "pai": "aerendir-frente-tronco",
+      "pivo": [
+        -32.43,
+        -362.77
+      ],
+      "ordem": 8
+    },
+    {
+      "id": "aerendir-frente-antebraco-R",
+      "nome": "antebraco-R",
+      "pai": "aerendir-frente-braco-R",
+      "pivo": [
+        -32.43,
+        -277.67
+      ],
+      "ordem": 9
+    },
+    {
+      "id": "aerendir-frente-mao-R",
+      "nome": "mao-R",
+      "pai": "aerendir-frente-antebraco-R",
+      "pivo": [
+        -32.43,
+        -203.92
+      ],
+      "ordem": 10
+    },
+    {
+      "id": "aerendir-frente-braco-L",
+      "nome": "braco-L",
+      "pai": "aerendir-frente-tronco",
+      "pivo": [
+        32.43,
+        -362.77
+      ],
+      "ordem": 11
+    },
+    {
+      "id": "aerendir-frente-antebraco-L",
+      "nome": "antebraco-L",
+      "pai": "aerendir-frente-braco-L",
+      "pivo": [
+        32.43,
+        -277.67
+      ],
+      "ordem": 12
+    },
+    {
+      "id": "aerendir-frente-mao-L",
+      "nome": "mao-L",
+      "pai": "aerendir-frente-antebraco-L",
+      "pivo": [
+        32.43,
+        -203.92
+      ],
+      "ordem": 13
+    },
+    {
+      "id": "aerendir-frente-cabeca",
+      "nome": "cabeca",
+      "pai": "aerendir-frente-tronco",
+      "pivo": [
+        0,
+        -396.41
+      ],
+      "ordem": 14
+    }
+  ]
+}

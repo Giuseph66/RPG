@@ -1,0 +1,28 @@
+{
+  "id": "amuleto-solonor",
+  "nome": "Amuleto de Solonor (flecha prateada)",
+  "categoria": "amuleto",
+  "material": "prata",
+  "dimensoes": {
+    "diametroCm": 8
+  },
+  "paleta": {
+    "base": "#c3ccd2",
+    "gema": "#f2f6f8"
+  },
+  "encaixe": {
+    "tipos": [
+      "pescoco"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo",
+  "fonte": "ficha"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "foice-khaeron",
+  "nome": "Foice curta de Khaeron",
+  "categoria": "foice",
+  "material": "aço",
+  "dimensoes": {
+    "comprimentoCm": 50
+  },
+  "paleta": {
+    "base": "#8a9096",
+    "cabo": "#2a2224"
+  },
+  "encaixe": {
+    "tipos": [
+      "cinto-L",
+      "mao-R"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo",
+  "fonte": "ficha"
+}

@@ -1,0 +1,215 @@
+{
+  "$schema": "../../../skill/rpg-visual-studio/schemas/character.schema.json",
+  "tipo": "humanoide",
+  "versao": "1.1.0",
+  "aprovacao": "rascunho",
+  "armadura": [],
+  "adornos": [],
+  "acessorios": [
+    {
+      "tipo": "tiara",
+      "cor": "#c9a24a",
+      "gema": "#3fa6c9"
+    },
+    {
+      "tipo": "brincos",
+      "cor": "#c9a24a",
+      "gema": "#3fa6c9"
+    }
+  ],
+  "id": "ceelyn",
+  "nome": "Ceelyn",
+  "especie": "elfo",
+  "subespecie": "alta elfa",
+  "classe": "feiticeira",
+  "idadeAparente": "adulta jovem",
+  "alturaCm": 170,
+  "corpo": {
+    "tipo": "esguio",
+    "forma": "feminina"
+  },
+  "paleta": {
+    "pele": "#8a5a3e",
+    "olhos": "#1c1512",
+    "magia": "#6fa8ff"
+  },
+  "rosto": {
+    "orelhas": "pontuda",
+    "nariz": "pequeno",
+    "cilios": true,
+    "sobrancelhaEspessura": 0.04
+  },
+  "cabelo": {
+    "estilo": "cacheado-longo",
+    "cor": "#4a2c1d"
+  },
+  "barba": {
+    "estilo": "nenhuma"
+  },
+  "roupa": {
+    "tunica": {
+      "cor": "#3b4da6",
+      "comprimento": "tornozelo",
+      "manga": "sem",
+      "fenda": "ambas",
+      "decote": "frente-unica",
+      "padrao": "luas",
+      "corPadrao": "#d1a84a",
+      "camadas": [
+        {
+          "cor": "#7a6fd0",
+          "comprimento": "tornozelo"
+        }
+      ],
+      "cauda": 0.75
+    },
+    "calca": {
+      "cor": "#8a5a3e"
+    },
+    "botas": {
+      "cor": "#8a5a30",
+      "altura": "sandalia"
+    },
+    "mangas": {
+      "cor": "#5a70c8",
+      "translucida": true,
+      "esvoacante": 0.5,
+      "detalhe": "#d1a84a"
+    },
+    "braceletes": {
+      "cor": "#c9a24a"
+    },
+    "cinto": {
+      "cor": "#7a5232",
+      "fivela": "#c9a24a"
+    }
+  },
+  "equipamento": [
+    {
+      "item": "cajado-ceelyn",
+      "encaixe": "mao-R"
+    },
+    {
+      "item": "bolsa-ceelyn",
+      "encaixe": "cinto-L"
+    },
+    {
+      "item": "adaga-ceelyn",
+      "encaixe": "coxa-R"
+    },
+    {
+      "item": "adaga-ceelyn",
+      "encaixe": "coxa-L"
+    }
+  ],
+  "permanentes": [
+    "alta elfa",
+    "1,70 m",
+    "pele marrom",
+    "cabelo castanho escuro longo e muito cacheado",
+    "tiara dourada com gema azul",
+    "vestido azul arroxeado (mais azul que roxo), frente única, luas douradas, forro lilás e cauda",
+    "cajado com lua crescente e orbe azul"
+  ],
+  "modificaveis": [
+    "adagas",
+    "expressão",
+    "pose"
+  ],
+  "desconhecidas": [],
+  "fontes": {
+    "especie": "confirmado",
+    "classe": "confirmado",
+    "alturaCm": "confirmado",
+    "paleta.pele": "referencia",
+    "cabelo": "referencia",
+    "roupa": "referencia",
+    "acessorios": "referencia",
+    "equipamento": "referencia",
+    "roupa.tunica.cor": "confirmado",
+    "ficha": "ficha do app (jornada Fora do Abismo, 2026-12-21)",
+    "combate": "confirmado (usuário) + ficha"
+  },
+  "referencias": [
+    "referencias/Ceelyn1.png",
+    "referencias/Ceelyn2.png",
+    "referencias/Ceelyn3.png",
+    "referencias/Ceelyn4.png"
+  ],
+  "historico": [
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-16",
+      "mudanca": "Primeira conversão das referências para o estilo cartoon (proposta B provisória)."
+    },
+    {
+      "versao": "1.1.0",
+      "data": "2026-12-22",
+      "mudanca": "Pedido do usuário: vestido azul arroxeado (mais azul que roxo), conforme referência; cauda, fenda, mangas esvoaçantes e cachos refeitos. Dados da ficha."
+    }
+  ],
+  "nomeCompleto": "Ceelyn Amakiir",
+  "ficha": {
+    "nivel": 3,
+    "classes": [
+      "Feiticeira 3"
+    ],
+    "subclasse": "Magia Selvagem",
+    "antecedente": "Sábio",
+    "pv": 17,
+    "ca": 13,
+    "atributos": {
+      "FOR": 12,
+      "DES": 16,
+      "CON": 13,
+      "INT": 9,
+      "SAB": 10,
+      "CAR": 17
+    },
+    "pericias": [
+      "Intimidação",
+      "Persuasão",
+      "Arcanismo",
+      "História",
+      "Percepção"
+    ],
+    "magias": [
+      "Raio de Fogo",
+      "Espirro Ácido",
+      "Proteção contra Lâminas",
+      "Rajada de Veneno",
+      "Prestidigitação",
+      "Mísseis Mágicos",
+      "Raio de Bruxa",
+      "Raio Ardente",
+      "Passo Nebuloso"
+    ],
+    "recursos": [
+      "Surto de Magia Selvagem (d100)",
+      "Marés de Caos",
+      "3 pontos de feitiçaria",
+      "Metamagia Acelerada e Geminada"
+    ],
+    "equipamento": [
+      "Cajado (foco arcano)",
+      "Adaga",
+      "Besta leve",
+      "Carta de um colega falecido"
+    ]
+  },
+  "combate": {
+    "alcance": "distância e corpo a corpo",
+    "resumo": "Magia caótica: cada conjuração pode rolar o d100 do Surto de Magia Selvagem.",
+    "assinatura": [
+      "Raio de Bruxa",
+      "Surto de Magia Selvagem com dados d100 flutuando",
+      "Passo Nebuloso"
+    ],
+    "expressoes": [
+      "alegria",
+      "surpresa",
+      "concentracao"
+    ],
+    "corMagia": "#6fa8ff"
+  }
+}

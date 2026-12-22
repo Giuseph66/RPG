@@ -1,0 +1,29 @@
+{
+  "id": "tomo-khaeron",
+  "nome": "Tomo do pacto de Khaeron",
+  "categoria": "livro",
+  "material": "couro",
+  "dimensoes": {
+    "larguraCm": 15,
+    "alturaCm": 20
+  },
+  "paleta": {
+    "base": "#3a1418",
+    "detalhe": "#b0342e"
+  },
+  "encaixe": {
+    "tipos": [
+      "cinto-R"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo",
+  "fonte": "ficha"
+}

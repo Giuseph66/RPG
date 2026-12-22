@@ -1,0 +1,30 @@
+{
+  "id": "bordao-bromm",
+  "nome": "Bordão de Bromm",
+  "categoria": "cajado",
+  "material": "madeira",
+  "dimensoes": {
+    "comprimentoCm": 150
+  },
+  "paleta": {
+    "base": "#6e4c2e",
+    "sombra": "#4a321e",
+    "topo": "simples"
+  },
+  "encaixe": {
+    "tipos": [
+      "mao-R",
+      "mao-L"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo",
+  "fonte": "ficha"
+}

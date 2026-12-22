@@ -1,47 +1,47 @@
 {
-  "data": "2026-12-16T16:54:44.971Z",
+  "data": "2026-12-22T10:25:25.260Z",
   "estilo": "B-illustrated",
   "personagens": [
     {
       "id": "aerendir",
-      "versao": "1.0.0",
-      "saida": "/home/jesus/Progetos/RPG/animação/personagens/aerendir/v1.0.0",
+      "versao": "1.1.0",
+      "saida": "/home/jesus/Progetos/RPG/animação/personagens/aerendir/v1.1.0",
       "avisos": []
     },
     {
       "id": "amom",
-      "versao": "1.0.0",
-      "saida": "/home/jesus/Progetos/RPG/animação/personagens/amom/v1.0.0",
+      "versao": "1.1.0",
+      "saida": "/home/jesus/Progetos/RPG/animação/personagens/amom/v1.1.0",
       "avisos": []
     },
     {
       "id": "bromm",
-      "versao": "1.0.0",
-      "saida": "/home/jesus/Progetos/RPG/animação/personagens/bromm/v1.0.0",
+      "versao": "1.1.0",
+      "saida": "/home/jesus/Progetos/RPG/animação/personagens/bromm/v1.1.0",
       "avisos": []
     },
     {
       "id": "ceelyn",
-      "versao": "1.0.0",
-      "saida": "/home/jesus/Progetos/RPG/animação/personagens/ceelyn/v1.0.0",
+      "versao": "1.1.0",
+      "saida": "/home/jesus/Progetos/RPG/animação/personagens/ceelyn/v1.1.0",
       "avisos": []
     },
     {
       "id": "iris",
-      "versao": "1.0.0",
-      "saida": "/home/jesus/Progetos/RPG/animação/personagens/iris/v1.0.0",
+      "versao": "1.1.0",
+      "saida": "/home/jesus/Progetos/RPG/animação/personagens/iris/v1.1.0",
       "avisos": []
     },
     {
       "id": "khaeron",
-      "versao": "1.0.0",
-      "saida": "/home/jesus/Progetos/RPG/animação/personagens/khaeron/v1.0.0",
+      "versao": "1.1.0",
+      "saida": "/home/jesus/Progetos/RPG/animação/personagens/khaeron/v1.1.0",
       "avisos": []
     },
     {
       "id": "kiran",
-      "versao": "1.0.0",
-      "saida": "/home/jesus/Progetos/RPG/animação/personagens/kiran/v1.0.0",
+      "versao": "1.1.0",
+      "saida": "/home/jesus/Progetos/RPG/animação/personagens/kiran/v1.1.0",
       "avisos": []
     }
   ]

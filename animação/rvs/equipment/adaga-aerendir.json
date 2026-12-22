@@ -1,0 +1,29 @@
+{
+  "id": "adaga-aerendir",
+  "nome": "Adaga de Aerendir",
+  "categoria": "adaga",
+  "material": "aço",
+  "dimensoes": {
+    "comprimentoCm": 32
+  },
+  "paleta": {
+    "base": "#8f979b",
+    "cabo": "#2e2219",
+    "guarda": "#6c5a3e"
+  },
+  "encaixe": {
+    "tipos": [
+      "cinto-R"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo",
+  "fonte": "ficha"
+}

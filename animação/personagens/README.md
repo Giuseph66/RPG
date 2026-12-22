@@ -12,7 +12,7 @@ node gerar-personagens.mjs bromm,iris      # só alguns
 
 ```
 personagens/
-├── <id>/v1.0.0/
+├── <id>/v<versão>/       (atual: v1.1.0; v1.0.0 fica intacta)
 │   ├── personagem.json   identidade visual (fonte da verdade, versionada)
 │   ├── vistas/           frente, costas, lado-dir, lado-esq (SVG modular + PNG transparente)
 │   ├── ficha.svg/png     vistas, silhueta, expressões, altura, paleta, notas

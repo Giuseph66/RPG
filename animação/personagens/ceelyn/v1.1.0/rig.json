@@ -1,0 +1,161 @@
+{
+  "personagem": "ceelyn",
+  "versao": "1.1.0",
+  "vista": "frente",
+  "estilo": "B-illustrated",
+  "unidade": "px do personagem (pés em y=0)",
+  "alturaPx": 466,
+  "cabecaPx": 86,
+  "juntas": [
+    {
+      "id": "ceelyn-frente-raiz",
+      "nome": "raiz",
+      "pai": null,
+      "pivo": [
+        0,
+        -210.69
+      ],
+      "ordem": 0
+    },
+    {
+      "id": "ceelyn-frente-tronco",
+      "nome": "tronco",
+      "pai": "ceelyn-frente-raiz",
+      "pivo": [
+        0,
+        -210.69
+      ],
+      "ordem": 1
+    },
+    {
+      "id": "ceelyn-frente-coxa-R",
+      "nome": "coxa-R",
+      "pai": "ceelyn-frente-raiz",
+      "pivo": [
+        -24.37,
+        -210.69
+      ],
+      "ordem": 2
+    },
+    {
+      "id": "ceelyn-frente-canela-R",
+      "nome": "canela-R",
+      "pai": "ceelyn-frente-coxa-R",
+      "pivo": [
+        -24.37,
+        -105.35
+      ],
+      "ordem": 3
+    },
+    {
+      "id": "ceelyn-frente-pe-R",
+      "nome": "pe-R",
+      "pai": "ceelyn-frente-canela-R",
+      "pivo": [
+        -24.37,
+        -16.86
+      ],
+      "ordem": 4
+    },
+    {
+      "id": "ceelyn-frente-coxa-L",
+      "nome": "coxa-L",
+      "pai": "ceelyn-frente-raiz",
+      "pivo": [
+        24.37,
+        -210.69
+      ],
+      "ordem": 5
+    },
+    {
+      "id": "ceelyn-frente-canela-L",
+      "nome": "canela-L",
+      "pai": "ceelyn-frente-coxa-L",
+      "pivo": [
+        24.37,
+        -105.35
+      ],
+      "ordem": 6
+    },
+    {
+      "id": "ceelyn-frente-pe-L",
+      "nome": "pe-L",
+      "pai": "ceelyn-frente-canela-L",
+      "pivo": [
+        24.37,
+        -16.86
+      ],
+      "ordem": 7
+    },
+    {
+      "id": "ceelyn-frente-braco-R",
+      "nome": "braco-R",
+      "pai": "ceelyn-frente-tronco",
+      "pivo": [
+        -27.72,
+        -344.53
+      ],
+      "ordem": 8
+    },
+    {
+      "id": "ceelyn-frente-antebraco-R",
+      "nome": "antebraco-R",
+      "pai": "ceelyn-frente-braco-R",
+      "pivo": [
+        -27.72,
+        -263.71
+      ],
+      "ordem": 9
+    },
+    {
+      "id": "ceelyn-frente-mao-R",
+      "nome": "mao-R",
+      "pai": "ceelyn-frente-antebraco-R",
+      "pivo": [
+        -27.72,
+        -193.66
+      ],
+      "ordem": 10
+    },
+    {
+      "id": "ceelyn-frente-braco-L",
+      "nome": "braco-L",
+      "pai": "ceelyn-frente-tronco",
+      "pivo": [
+        27.72,
+        -344.53
+      ],
+      "ordem": 11
+    },
+    {
+      "id": "ceelyn-frente-antebraco-L",
+      "nome": "antebraco-L",
+      "pai": "ceelyn-frente-braco-L",
+      "pivo": [
+        27.72,
+        -263.71
+      ],
+      "ordem": 12
+    },
+    {
+      "id": "ceelyn-frente-mao-L",
+      "nome": "mao-L",
+      "pai": "ceelyn-frente-antebraco-L",
+      "pivo": [
+        27.72,
+        -193.66
+      ],
+      "ordem": 13
+    },
+    {
+      "id": "ceelyn-frente-cabeca",
+      "nome": "cabeca",
+      "pai": "ceelyn-frente-tronco",
+      "pivo": [
+        0,
+        -376.48
+      ],
+      "ordem": 14
+    }
+  ]
+}

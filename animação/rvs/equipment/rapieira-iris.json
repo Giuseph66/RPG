@@ -1,0 +1,30 @@
+{
+  "id": "rapieira-iris",
+  "nome": "Rapieira de Iris",
+  "categoria": "espada",
+  "material": "aço",
+  "dimensoes": {
+    "comprimentoCm": 62
+  },
+  "paleta": {
+    "base": "#c4cad6",
+    "cabo": "#3a2440",
+    "guarda": "#c9a24a"
+  },
+  "encaixe": {
+    "tipos": [
+      "cinto-L",
+      "mao-R"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo",
+  "fonte": "ficha"
+}

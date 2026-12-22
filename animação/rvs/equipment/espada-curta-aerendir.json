@@ -1,0 +1,30 @@
+{
+  "id": "espada-curta-aerendir",
+  "nome": "Espada curta de Aerendir",
+  "categoria": "espada",
+  "material": "aço",
+  "dimensoes": {
+    "comprimentoCm": 66
+  },
+  "paleta": {
+    "base": "#8f979b",
+    "cabo": "#2e2219",
+    "guarda": "#6c5a3e"
+  },
+  "encaixe": {
+    "tipos": [
+      "cinto-L",
+      "mao-R"
+    ]
+  },
+  "orientacao": {
+    "angulo": 0,
+    "mundo": true
+  },
+  "escala": 1,
+  "compatibilidade": [
+    "humanoide"
+  ],
+  "estado": "novo",
+  "fonte": "ficha"
+}

@@ -1,0 +1,161 @@
+{
+  "personagem": "kiran",
+  "versao": "1.1.0",
+  "vista": "frente",
+  "estilo": "B-illustrated",
+  "unidade": "px do personagem (pés em y=0)",
+  "alturaPx": 521,
+  "cabecaPx": 104,
+  "juntas": [
+    {
+      "id": "kiran-frente-raiz",
+      "nome": "raiz",
+      "pai": null,
+      "pivo": [
+        0,
+        -224.09
+      ],
+      "ordem": 0
+    },
+    {
+      "id": "kiran-frente-tronco",
+      "nome": "tronco",
+      "pai": "kiran-frente-raiz",
+      "pivo": [
+        0,
+        -224.09
+      ],
+      "ordem": 1
+    },
+    {
+      "id": "kiran-frente-coxa-R",
+      "nome": "coxa-R",
+      "pai": "kiran-frente-raiz",
+      "pivo": [
+        -21.1,
+        -224.09
+      ],
+      "ordem": 2
+    },
+    {
+      "id": "kiran-frente-canela-R",
+      "nome": "canela-R",
+      "pai": "kiran-frente-coxa-R",
+      "pivo": [
+        -21.1,
+        -112.05
+      ],
+      "ordem": 3
+    },
+    {
+      "id": "kiran-frente-pe-R",
+      "nome": "pe-R",
+      "pai": "kiran-frente-canela-R",
+      "pivo": [
+        -21.1,
+        -17.93
+      ],
+      "ordem": 4
+    },
+    {
+      "id": "kiran-frente-coxa-L",
+      "nome": "coxa-L",
+      "pai": "kiran-frente-raiz",
+      "pivo": [
+        21.1,
+        -224.09
+      ],
+      "ordem": 5
+    },
+    {
+      "id": "kiran-frente-canela-L",
+      "nome": "canela-L",
+      "pai": "kiran-frente-coxa-L",
+      "pivo": [
+        21.1,
+        -112.05
+      ],
+      "ordem": 6
+    },
+    {
+      "id": "kiran-frente-pe-L",
+      "nome": "pe-L",
+      "pai": "kiran-frente-canela-L",
+      "pivo": [
+        21.1,
+        -17.93
+      ],
+      "ordem": 7
+    },
+    {
+      "id": "kiran-frente-braco-R",
+      "nome": "braco-R",
+      "pai": "kiran-frente-tronco",
+      "pivo": [
+        -48.6,
+        -378.35
+      ],
+      "ordem": 8
+    },
+    {
+      "id": "kiran-frente-antebraco-R",
+      "nome": "antebraco-R",
+      "pai": "kiran-frente-braco-R",
+      "pivo": [
+        -48.6,
+        -284.54
+      ],
+      "ordem": 9
+    },
+    {
+      "id": "kiran-frente-mao-R",
+      "nome": "mao-R",
+      "pai": "kiran-frente-antebraco-R",
+      "pivo": [
+        -48.6,
+        -203.25
+      ],
+      "ordem": 10
+    },
+    {
+      "id": "kiran-frente-braco-L",
+      "nome": "braco-L",
+      "pai": "kiran-frente-tronco",
+      "pivo": [
+        48.6,
+        -378.35
+      ],
+      "ordem": 11
+    },
+    {
+      "id": "kiran-frente-antebraco-L",
+      "nome": "antebraco-L",
+      "pai": "kiran-frente-braco-L",
+      "pivo": [
+        48.6,
+        -284.54
+      ],
+      "ordem": 12
+    },
+    {
+      "id": "kiran-frente-mao-L",
+      "nome": "mao-L",
+      "pai": "kiran-frente-antebraco-L",
+      "pivo": [
+        48.6,
+        -203.25
+      ],
+      "ordem": 13
+    },
+    {
+      "id": "kiran-frente-cabeca",
+      "nome": "cabeca",
+      "pai": "kiran-frente-tronco",
+      "pivo": [
+        0,
+        -412.75
+      ],
+      "ordem": 14
+    }
+  ]
+}
