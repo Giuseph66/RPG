@@ -7,6 +7,8 @@
 | `roteiro/sessoes/` | Roteiro por sessão de jogo |
 | `referencias/` | Imagens e prompts de referência para gerar personagens |
 | `cenarios/` | Fundos e locais |
+| `cenas/` | Cenas animadas em código (roteiro, câmera, efeitos, tela de mesa, som, vozes) |
+| `criaturas/` | Bestiário desenhado |
 | `audio/` | Vozes, trilha, efeitos |
 | `renders/` | Saída final (clipes, episódios) |
 | `direcao-arte/` | Brief, análise das referências, estilo aprovado, registro |

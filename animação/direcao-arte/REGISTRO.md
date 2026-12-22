@@ -95,3 +95,11 @@ node personagens/gerar-personagens.mjs bromm,iris  # só alguns
 - Feitas por 10 subagentes em paralelo (um por criatura), com revisão e correções do motor no fim: jarrete das patas traseiras estava invertido, faltava gancho de cauda, as patas da aranha nasciam todas no mesmo ponto, e o enquadramento cortava galhadas.
 - Pendências: galhada do alce exagerada (parece leque); patas ainda são cápsulas retas, sem gancho para trocar o formato; a flor lilás no pescoço do urso marrom (referência ao Bromm) precisa de validação; só há vistas laterais.
 - Caudas refeitas (pedido do usuário: rabos dos lobos e do javali estavam desconexos). Causa: a raiz ficava acima do dorso, com corte reto aparecendo, e no javali flutuava longe da garupa. Agora a cauda é uma fita afunilada (`fita()` no motor) com a raiz enterrada sob a garupa. Lobos: franja de tufos e ponta escura recortada dentro da própria cauda (`paleta.caudaPonta`); o atroz tem cauda maior e mais eriçada (`forma.caudaEscala`, `caudaPelo`, `caudaLargura`). Javali: rabo curto e fino com pincel de cerdas na cor da crina e raiz própria (gancho `caudaRaiz`).
+
+## 9. Batalha contra o Dragão Vermelho Escarlate (2026-12-22)
+- Primeiro filme animado. Pasta `cenas/batalha-dragao-escarlate/`; vídeo em `renders/batalha-dragao-escarlate/`.
+- Personagens em `v1.1.0` (dados das fichas do app). Ceelyn de azul arroxeado (mais azul que roxo). Bromm com **varinha** de teixo, não cajado (usuário).
+- Dragão próprio em `criaturas/dragao-vermelho-escarlate/` e em Regras › Criaturas do app: ND 20, CA 21, PV 372, imune a fogo e veneno, ações e resistência lendárias. Calibrado entre o dragão vermelho adulto e o ancião do catálogo.
+- **Feedback do usuário sobre o roteiro:** final feliz não é obrigatório; dragão tem que ser tenebroso e não pode cair fácil; Aerendir fala pouco; variar as magias da Ceelyn; mostrar nomes de magias, rolagens, PV e resistências (didático).
+- Regras de continuidade: Bromm e a forma de urso nunca aparecem juntos; Amom não tem ficha (números estimados, avisados na tela).
+- Ainda não aprovado: roteiro novo (derrota, fuga do Aerendir, gancho final), vozes e música.
