@@ -51,20 +51,22 @@ export class Cenario {
   }
 
   fundo(P, t, { calor = 0 } = {}) {
-    const c = P.ctx; P.tela(c);
-    let g = c.createLinearGradient(0, 0, 0, 1080); g.addColorStop(0, '#0d0b26'); g.addColorStop(0.45, '#2a2460'); g.addColorStop(0.8, '#56489a'); g.addColorStop(1, '#3a2f72'); c.fillStyle = g; c.fillRect(0, 0, 1920, 1080);
-    if (calor > 0) { g = c.createLinearGradient(0, 0, 0, 1080); g.addColorStop(0, 'rgba(90,16,30,0)'); g.addColorStop(1, 'rgba(255,96,40,.6)'); c.globalAlpha = calor; c.fillStyle = g; c.fillRect(0, 0, 1920, 1080); c.globalAlpha = 1; }
+    const c = P.ctx, { VW, VH } = P; P.tela(c);
+    let g = c.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#0d0b26'); g.addColorStop(0.45, '#2a2460'); g.addColorStop(0.8, '#56489a'); g.addColorStop(1, '#3a2f72'); c.fillStyle = g; c.fillRect(0, 0, VW, VH);
+    if (calor > 0) { g = c.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, 'rgba(90,16,30,0)'); g.addColorStop(1, 'rgba(255,96,40,.6)'); c.globalAlpha = calor; c.fillStyle = g; c.fillRect(0, 0, VW, VH); c.globalAlpha = 1; }
     // camada distante com fenda no teto e luar
     P.camera(c, 0.18);
     c.globalCompositeOperation = 'screen'; halo(c, 640, -1750, 1100, '#8fb2ff', 0.75); c.globalCompositeOperation = 'source-over';
     for (const d of this.longe.torres) forma(c, d, '#342c70');
     for (const d of this.longe.teto) forma(c, d, '#231d52');
+    if (P.vert) { c.fillStyle = '#231d52'; c.fillRect(-4000, -6300, 9000, 4004); }
     c.fillStyle = '#342c70'; c.fillRect(-4000, -4, 9000, 2000);
     c.globalCompositeOperation = 'screen';
     for (const [x, w, a] of [[380, 170, 0.2], [620, 260, 0.28], [900, 150, 0.17]]) { const r = c.createLinearGradient(0, -2200, 0, 60); r.addColorStop(0, `rgba(170,200,255,${a * 1.5})`); r.addColorStop(1, 'rgba(170,200,255,0)'); c.fillStyle = r; c.beginPath(); c.moveTo(x - w * 0.3, -2400); c.lineTo(x + w * 0.3, -2400); c.lineTo(x + w * 1.1 - 200, 60); c.lineTo(x - w * 1.1 - 200, 60); c.fill(); }
     c.globalCompositeOperation = 'source-over';
     P.camera(c, 0.42);
     for (const d of this.medio.teto) forma(c, d, '#1a1540');
+    if (P.vert) { c.fillStyle = '#1a1540'; c.fillRect(-4000, -6350, 12000, 4004); }
     forma(c, this.arco, '#2b2560'); for (const d of this.medio.cid) forma(c, d, '#2b2560');
     c.fillStyle = '#8ff0ff'; for (const [x, y] of this.medio.jan) { c.globalAlpha = 0.5 + 0.2 * Math.sin(t * 2 + x); c.fillRect(x - 9, y - 16, 18, 32); } c.globalAlpha = 1;
     c.fillStyle = '#2b2560'; c.fillRect(-4000, -34, 12000, 2000);
@@ -75,7 +77,7 @@ export class Cenario {
     c.fillStyle = '#352e6b'; c.fillRect(-4000, -52, 14000, 2000);
     for (const k of this.perto.cog) pintaCog(c, k, t, 5);
     // névoa fria entre as camadas
-    P.tela(c); g = c.createLinearGradient(0, 300, 0, 900); g.addColorStop(0, 'rgba(120,130,220,0)'); g.addColorStop(1, 'rgba(120,130,220,.22)'); c.fillStyle = g; c.fillRect(0, 0, 1920, 1080);
+    P.tela(c); g = c.createLinearGradient(0, P.CY - 240, 0, P.CY + 360); g.addColorStop(0, 'rgba(120,130,220,0)'); g.addColorStop(1, 'rgba(120,130,220,.22)'); c.fillStyle = g; c.fillRect(0, 0, VW, VH);
     // chão de lajes
     P.camera(c);
     g = c.createLinearGradient(0, -150, 0, 620); g.addColorStop(0, '#5a5298'); g.addColorStop(0.35, '#463e80'); g.addColorStop(1, '#221c4a'); c.fillStyle = g; c.fillRect(-9000, -150, 22000, 3000);
@@ -86,13 +88,13 @@ export class Cenario {
   }
 
   primeiro(P, t, { brasas = 0, vento = 0 } = {}) {
-    const c = P.ctx; P.camera(c, 1.35);
+    const c = P.ctx, { VH } = P; P.camera(c, 1.35);
     for (const k of this.frenteCog) pintaCog(c, k, t, 6, 0.6);
     for (const k of this.frente) { forma(c, k.d, '#15102f'); forma(c, k.l, '#211a45'); }
     P.tela(c); c.globalCompositeOperation = 'screen';
     for (const [i, [a, b, s, f]] of this.esporos.entries()) {
       const br = i / 90 < brasas, v = br ? 90 + f * 160 : 14 + f * 20;
-      const x = ((a * 2100 + t * (30 * (f - 0.5) - vento * 900) + Math.sin(t * (0.6 + s) + i) * 34) % 2100 + 2100) % 2100 - 90, y = ((b * 1200 - t * v) % 1200 + 1200) % 1200 - 60, r = br ? 2.5 + s * 4 : 2 + s * 3.4;
+      const x = ((a * 2100 + t * (30 * (f - 0.5) - vento * 900) + Math.sin(t * (0.6 + s) + i) * 34) % 2100 + 2100) % 2100 - 90, y = ((b * (VH + 120) - t * v) % (VH + 120) + VH + 120) % (VH + 120) - 60, r = br ? 2.5 + s * 4 : 2 + s * 3.4;
       c.globalAlpha = 0.35 + 0.5 * Math.abs(Math.sin(t * (1 + s * 2) + i)); c.fillStyle = br ? (f > 0.5 ? '#ffb04a' : '#ff6a2c') : f > 0.5 ? '#9ff5ea' : '#b9b4ff'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
     }
     c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';

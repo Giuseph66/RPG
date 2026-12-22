@@ -75,7 +75,7 @@ export function criar(d, W, H) {
     abrir(c, t, tg, cam(t, [[0, 420, -560, 0.7], [3.6, 1240, -420, 0.92, 'io'], [5.4, 1330, -450, 0.98, 'io']]));
     for (const [id, x, y] of FILA) { const X = x - 300 + an; heroi(id, { x: X, y, voo: id === 'iris' ? 190 + 26 * Math.sin(tg * 2.2) : 0, resp: 0.4, pose: mist(id === 'iris' ? { ...G.iris, tronco: 8, ombroR: -20, itR: 60 } : anda(id, X, { f }), { ...PE[id], ...OLHA, ...(id === 'iris' && { ...G.iris, tronco: -4, cabeca: -26 }), ...(id === 'amom' && { itR: undefined }) }, ol), pano: { vento: 9 * f + 3 + 26 * Math.exp(-((t - 4.5) ** 2) * 9), onda: 6 }, expr: t < 4.4 ? (id === 'ceelyn' || id === 'iris' ? 'alegria' : 'neutra') : 'surpresa' }); }
     const s = entre(t, 3.3, 5.0);
-    fechar(tg, { preto: 1 - E.out(entre(t, 0, 1.1)), faixa: 1, sobre: (k) => { if (s <= 0 || s >= 1) return; P.tela(k); const x = lerp(2900, -1100, s); k.save(); k.translate(x, 640); k.scale(1.7, 1); const g = k.createRadialGradient(0, 0, 100, 0, 0, 720); g.addColorStop(0, 'rgba(5,2,18,.82)'); g.addColorStop(0.6, 'rgba(5,2,18,.6)'); g.addColorStop(1, 'rgba(5,2,18,0)'); k.fillStyle = g; k.fillRect(-900, -900, 1800, 1800); k.restore(); } });
+    fechar(tg, { preto: 1 - E.out(entre(t, 0, 1.1)), faixa: 1, sobre: (k) => { if (s <= 0 || s >= 1) return; P.tela(k); const x = lerp(2900, -1100, s); k.save(); k.translate(x, P.CY + 100); k.scale(1.7, P.vert ? 1.7 : 1); const g = k.createRadialGradient(0, 0, 100, 0, 0, 720); g.addColorStop(0, 'rgba(5,2,18,.82)'); g.addColorStop(0.6, 'rgba(5,2,18,.6)'); g.addColorStop(1, 'rgba(5,2,18,0)'); k.fillStyle = g; k.fillRect(-900, -900, 1800, 1800); k.restore(); } });
   }, [[0, 'ambiente'], [3.2, 'sombra'], ...Array.from({ length: 10 }, (_, i) => [0.4 + i * 0.32, 'passo'])]);
 
   // ================================================================ 2. ROSTOS
@@ -403,7 +403,7 @@ export function criar(d, W, H) {
     P.fx(30, (z) => { F.fumaca(z, Q.boca, tg, entre(t, 4.4, 4.8), { n: 6, alt: 120, R: 14, cor: '#8f86c4' }); if (abre) F.brilho(z, ca, 60 * (1 - entre(t, 2.6, 3.4)), '#ffd070', 1); });
     const preto = E.io(entre(t, 6.3, 6.45));
     fechar(tg, { faixa: 1, preto, frente: () => {} });
-    if (preto > 0.99) { P.tela(c); c.save(); c.globalAlpha = E.io(entre(t, 6.7, 7.3)); c.textAlign = 'center'; c.fillStyle = '#e3bd6a'; c.font = '700 64px Cinzel, Georgia, serif'; c.fillText('Nem toda história termina bem', 960, 520); c.fillStyle = '#f6ead0'; c.font = '500 34px Alegreya, Georgia, serif'; c.fillText('continua?', 960, 600); c.restore(); }
+    if (preto > 0.99) { P.tela(c); c.save(); c.globalAlpha = E.io(entre(t, 6.7, 7.3)); c.textAlign = 'center'; c.fillStyle = '#e3bd6a'; c.font = '700 64px Cinzel, Georgia, serif'; if (P.vert) { c.fillText('Nem toda história', 540, 850); c.fillText('termina bem', 540, 930); } else c.fillText('Nem toda história termina bem', 960, 520); c.fillStyle = '#f6ead0'; c.font = '500 34px Alegreya, Georgia, serif'; c.fillText('continua?', P.CX, P.vert ? 1020 : 600); c.restore(); }
   }, [[0.3, 'fim'], [2.6, 'lento'], [3.2, 'inspira'], [6.3, 'final']]);
 
   // roteiro de mesa: falas em fila, plano esticado (quase parado no ponto "p") quando fala ou carta não cabem
@@ -418,7 +418,8 @@ export function criar(d, W, H) {
     p.total = p.dur + extra; p.n = Math.round(p.total * FPS); p.i = t0; t0 += p.n;
     for (const f of fs) { ev.falas.push({ id: f.id, t: ini + f.a, dur: f.dur, quem: f.quem, texto: f.texto, env: f.env }); livre = ini + f.a + f.dur + 0.15; }
     const k = R.cartas ?? [];
-    k.forEach((c, i) => { const de = ini + real(c.em), prox = k.slice(i + 1).find((o) => o.lado === c.lado); ev.cartas.push({ ...c, t: de, dur: (prox ? ini + real(prox.em) : ini + p.total) - de }); });
+    k.forEach((c, i) => { const de = ini + real(c.em), seg = k.slice(i + 1), prox = seg.find((o) => o.lado === c.lado) ?? (P.vert ? seg.find((o) => real(o.em) - real(c.em) >= c.min - 0.1) : undefined); // na vertical há uma coluna só: a carta seguinte substitui a anterior, ou empilha se ela ainda não foi lida
+      ev.cartas.push({ ...c, t: de, dur: (prox ? ini + real(prox.em) : ini + p.total) - de }); });
     for (const [a, id, dv, tipo, grande] of R.pv ?? []) ev.pv.push({ t: ini + real(a), id, d: dv, tipo, grande });
     for (const [a, e] of R.estados ?? []) ev.estados.push({ t: ini + real(a), ...e });
     for (const [a, id, sobe] of R.caidos ?? []) ev.caidos.push({ t: ini + real(a), id, sobe });
@@ -440,7 +441,7 @@ export function criar(d, W, H) {
     quadro(c, n) {
       const p = planos.findLast((q) => n >= q.i), tg = n / FPS, f = hud.falando(tg); armar(n >= planos[4].i);
       P.boca = f ? { quem: f.quem, v: f.env?.[Math.floor((tg - f.t) * FPS)] ?? 0 } : null;
-      p.f(c, p.anim((n - p.i) / FPS), tg); hud.desenhar(P, tg);
+      P.plano = { nome: p.nome, t: p.anim((n - p.i) / FPS) }; p.f(c, P.plano.t, tg); hud.desenhar(P, tg);
     },
   };
 }

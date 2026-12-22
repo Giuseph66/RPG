@@ -2,6 +2,7 @@
 // Renderiza a cena: servidor local + N Chromium sem janela, cada um com uma faixa de quadros.
 //   node render.mjs --quadros 0,24,48 [--esc 0.5] [--saida pasta]     quadros avulsos
 //   node render.mjs --folha 1.0 [--esc 0.25]                          folha de contato (a cada N s)
+//   ... --vertical                                                   1080×1920 (Reels), câmera em vertical.mjs
 //   node render.mjs --tudo [--trab 5] [--video saida.mp4]             filme inteiro
 import http from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
@@ -48,7 +49,7 @@ await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
 const porta = srv.address().port, bin = acharChromium();
 function trabalhador(w, params) {
   const perfil = mkdtempSync(join(tmpdir(), 'rvs-cr-'));
-  const url = `http://127.0.0.1:${porta}/cenas/batalha-dragao-escarlate/cena.html?w=${w}&esc=${esc}&cena=${arg("cena", "cena")}&${params}`;
+  const url = `http://127.0.0.1:${porta}/cenas/batalha-dragao-escarlate/cena.html?w=${w}&esc=${esc}&cena=${arg("cena", "cena")}${arg('vertical') ? '&vert=1' : ''}&${params}`;
   const pr = spawn(bin, ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', `--user-data-dir=${perfil}`, '--remote-debugging-port=0', url], { stdio: 'ignore' });
   return new Promise((ok) => {
     const fim = () => { resolvidos.delete(String(w)); pr.once('exit', () => { try { rmSync(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {} ok(); }); pr.kill(); };

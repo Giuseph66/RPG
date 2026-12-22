@@ -32,4 +32,5 @@ Modelo: `cenas/batalha-dragao-escarlate/` (veja `LEIA-ME.md`). Reaproveite `palc
 - Didático: magia, dados, PV e resistência em cartas, sem tapar a ação.
 - Confira as contas: PV, dano, imunidade, resistência e morte por dano massivo.
 - Antes do render completo, veja quadros de amostra de cada plano; depois, 0 erros e nenhuma carta sobre o título.
+- Vertical (Reels): `render.mjs --vertical`, com enquadramento por plano em `vertical.mjs`. Ação em cima, cartas sobre o chão, fala e grupo abaixo; nada importante nos 220 px do topo, nos 300 px de baixo nem na borda direita. Reveja a folha de contato: carta alta costuma tapar os heróis.
 - O mp4 original passa de 100 MB. Para o GitHub, gere `*-leve.mp4` (crf 23).

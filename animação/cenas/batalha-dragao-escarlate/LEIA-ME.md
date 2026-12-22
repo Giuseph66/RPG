@@ -23,6 +23,8 @@ python3 som.py /tmp/som.wav
 node render.mjs --tudo --trab 6 --som /tmp/som.wav --video ../../renders/batalha-dragao-escarlate/filme.mp4
 ```
 
+Versão vertical (1080×1920, Reels): acrescente `--vertical` ao comando do vídeo. O som é o mesmo; câmera de cada plano e posições da tela ficam em `vertical.mjs`.
+
 `cena.html` aberto por um servidor local toca a cena no navegador (sem áudio).
 
 ## Vozes

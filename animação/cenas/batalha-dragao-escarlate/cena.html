@@ -10,7 +10,7 @@ try {
   const dados = await (await fetch('/dados.json')).json();
   await Promise.all([['Cinzel', 'cinzel-latin-700-normal', 700], ['Alegreya', 'alegreya-latin-500-normal', 500], ['Alegreya', 'alegreya-latin-800-normal', 800]].map(async ([n, f, w]) => document.fonts.add(await new FontFace(n, `url(./fontes/${f}.woff2)`, { weight: String(w) }).load())));
   const esc = +(q.get('esc') ?? 1), tela = document.getElementById('tela');
-  tela.width = 1920 * esc; tela.height = 1080 * esc;
+  [tela.width, tela.height] = (q.get('vert') ? [1080, 1920] : [1920, 1080]).map((v) => v * esc);
   const c = tela.getContext('2d', { willReadFrequently: true });
   const filme = criar(dados, tela.width, tela.height);
   if (q.get('info')) { await envia('/info', JSON.stringify({ quadros: filme.quadros, fps: FPS, planos: filme.planos, sons: filme.sons, falas: filme.falas })); await envia('/fim?w=' + w, ''); }
