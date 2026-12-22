@@ -9,3 +9,6 @@ node_modules/.tmp/
 *.log
 .vercel
 .translation-work/
+
+# vídeos renderizados: acima do limite de 100 MB do GitHub
+animação/renders/**/*.mp4
