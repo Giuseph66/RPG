@@ -38,7 +38,7 @@ import { equipment } from "../../equipment";
 import { SPELL_CATALOG_COVERAGE, SPELL_DEFINITIONS } from "../../spells";
 import { CONDITION_DEFINITIONS } from "../../conditions";
 import { OPTIONAL_RULE_PACKS } from "../optional-supplements";
-import { appendixACreatures } from "@data/creatures";
+import { appendixACreatures, homebrewCreatures } from "@data/creatures";
 import { applyCreatureImageManifest } from "@data/creatures/image-manifest";
 
 const publishedRaces: readonly RaceDefinition[] = races;
@@ -114,7 +114,7 @@ export function loadPhbPtBrLocal2017(): Result<RulePack, AppError> {
   const loaded = loadRulePack(PHB_PTBR_LOCAL_2017_INPUT);
   return loaded.ok ? ok({
     ...loaded.value,
-    creatures: new Map(applyCreatureImageManifest(appendixACreatures).map((creature) => [creature.id, creature] as const)),
+    creatures: new Map([...applyCreatureImageManifest(appendixACreatures), ...homebrewCreatures].map((creature) => [creature.id, creature] as const)),
     optionalRulePacks: OPTIONAL_RULE_PACKS,
   }) : loaded;
 }

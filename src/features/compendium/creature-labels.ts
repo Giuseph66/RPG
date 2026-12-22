@@ -23,6 +23,7 @@ export function creatureSourceLabel(sourceId: string): string {
   let match: RegExpExecArray | null;
   if ((match = /^5e-database-(\d{4})/.exec(id))) return `SRD 5e (${match[1]})`;
   if ((match = /^5etools-(2014|current)-bestiary-(.+)$/.exec(id))) return `5etools ${match[1] === "2014" ? "2014" : "atual"} · ${match[2].toUpperCase()}`;
+  if (id === "criacao-propria-mesa") return "Criação própria da mesa";
   if (id.startsWith("open5e")) return "Open5e";
   if (id.startsWith("dm-toolkit")) return "DM Toolkit";
   if (id.startsWith("your5e")) return "Your5e";

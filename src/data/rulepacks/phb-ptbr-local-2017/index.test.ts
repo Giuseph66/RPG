@@ -22,8 +22,9 @@ describe("loadPhbPtBrLocal2017", () => {
       expect(result.value.spells.size).toBe(result.value.manifest.entityCounts.spell);
       expect(result.value.conditions.size).toBe(15);
       expect(result.value.progression.table).toHaveLength(20);
-      expect(result.value.creatures?.size).toBe(95);
-      expect([...(result.value.creatures?.values() ?? [])].filter((creature) => creature.image !== undefined)).toHaveLength(94);
+      expect(result.value.creatures?.size).toBe(96); // 95 do livro + o dragão próprio da mesa
+      expect([...(result.value.creatures?.values() ?? [])].filter((creature) => creature.image !== undefined)).toHaveLength(95);
+      expect(result.value.creatures?.get(asEntityId("homebrew-dragao-vermelho-escarlate"))).toMatchObject({ name: "Dragão Vermelho Escarlate", creatureType: "dragon", image: { origin: "bundled" } });
       expect(result.value.creatures?.get(asEntityId("appendix-a-lobo"))?.name).toBe("LOBO");
       expect(result.value.creatures?.get(asEntityId("appendix-a-lobo"))?.image?.src).toBe("https://www.dnd5eapi.co/api/images/monsters/wolf.png");
       expect(result.value.creatures?.get(asEntityId("appendix-a-lobo"))?.armorClass).toBe(13);

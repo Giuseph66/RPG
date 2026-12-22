@@ -131,8 +131,8 @@ function activeTransformation(subject: Character): TransformationState {
 }
 
 describe("Forma Selvagem com o catálogo PHB local publicado", () => {
-  it("usa os 95 blocos reais e só lista bestas individuais vistas dentro do ND permitido", () => {
-    expect(creatures.size).toBe(95);
+  it("usa os 95 blocos do livro mais o dragão próprio e só lista bestas individuais vistas dentro do ND permitido", () => {
+    expect(creatures.size).toBe(96);
     const low = beastAtOrBelowQuarter();
     const high = beastAboveQuarter();
     const swarm = [...creatures.values()].find((entry) => entry.isSwarm === true);
