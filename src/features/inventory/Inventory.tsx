@@ -155,7 +155,7 @@ function QuantityField({ entry, onIntent, onInvalid, onRemove }: { readonly entr
   );
 }
 
-function ItemRow({ entry, onIntent, onInvalidQuantity, onRemove, onConsumed }: { readonly entry: InventoryItemView; readonly onIntent: InventoryProps["onIntent"]; readonly onInvalidQuantity: (message: string) => void; readonly onRemove: (entry: InventoryItemView) => void; readonly onConsumed: (entry: InventoryItemView) => void }) {
+function ItemRow({ entry, readOnly, onIntent, onInvalidQuantity, onRemove, onConsumed }: { readonly entry: InventoryItemView; readonly readOnly: boolean; readonly onIntent: InventoryProps["onIntent"]; readonly onInvalidQuantity: (message: string) => void; readonly onRemove: (entry: InventoryItemView) => void; readonly onConsumed: (entry: InventoryItemView) => void }) {
   const inactive = entry.inactive === true;
   const equipped = !inactive && entry.item.equippedState === "equipped";
   const equippable = !inactive && (equipped || entry.canEquip === true || (entry.category !== undefined && EQUIPPABLE_CATEGORIES.has(entry.category)));
@@ -175,11 +175,11 @@ function ItemRow({ entry, onIntent, onInvalidQuantity, onRemove, onConsumed }: {
         {entry.bonusSummary ? <span className={styles.itemMeta}>{entry.bonusSummary}</span> : null}
         {entry.description ? <p className={styles.description}>{entry.description}</p> : null}
       </th>
-      <td data-label="Qtd."><QuantityField entry={entry} onIntent={onIntent} onInvalid={onInvalidQuantity} onRemove={onRemove} /></td>
+      <td data-label="Qtd.">{readOnly ? entry.item.quantity : <QuantityField entry={entry} onIntent={onIntent} onInvalid={onInvalidQuantity} onRemove={onRemove} />}</td>
       <td data-label="Peso" className={styles.numeric}>{entry.unitWeightGrams === undefined || Number(entry.unitWeightGrams) === 0 ? <span title="O livro não informa peso para este item.">—</span> : formatWeight(Number(entry.unitWeightGrams) * entry.item.quantity)}</td>
       <td data-label="Valor" className={styles.numeric}>{entry.unitValueCp === undefined || inactive ? "—" : formatValue(Number(entry.unitValueCp) * entry.item.quantity)}</td>
       <td data-label="Propriedades" className={properties.length === 0 ? styles.emptyCell : undefined}><div className={styles.propertyList}>{properties.length === 0 ? <span className={styles.muted}>—</span> : properties.map((property) => <Badge key={property}>{property}</Badge>)}</div></td>
-      <td data-label="Ações">
+      {readOnly ? null : <td data-label="Ações">
         <div className={styles.actions}>
           <div className={styles.itemButtons}>
             {equippable ? <Button size="sm" variant={equipped ? "secondary" : "primary"} aria-pressed={equipped} disabled={!onIntent} disabledReason={onIntent ? undefined : "Operações de inventário indisponíveis."} onClick={() => sendIntent(onIntent, equipped ? { kind: "unequip", itemId: entry.item.id } : { kind: "equip", itemId: entry.item.id })}>{equipped ? "Desequipar" : "Equipar"}</Button> : null}
@@ -187,17 +187,22 @@ function ItemRow({ entry, onIntent, onInvalidQuantity, onRemove, onConsumed }: {
           </div>
           <Button size="sm" variant="ghost" className={styles.removeButton} aria-label={`Remover ${entry.name}`} disabled={!onIntent} disabledReason={onIntent ? undefined : "Operações de inventário indisponíveis."} onClick={() => onRemove(entry)}><span className={styles.removeText}>Remover</span><Trash className={styles.removeIcon} size={20} aria-hidden="true" /></Button>
         </div>
-      </td>
+      </td>}
     </tr>
   );
 }
 
-function CurrencyPanel({ currency, onIntent, onInvalid }: { readonly currency: InventoryProps["currency"]; readonly onIntent: InventoryProps["onIntent"]; readonly onInvalid: (message: string) => void }) {
+function CurrencyPanel({ currency, readOnly, onIntent, onInvalid }: { readonly readOnly: boolean; readonly currency: InventoryProps["currency"]; readonly onIntent: InventoryProps["onIntent"]; readonly onInvalid: (message: string) => void }) {
   return (
     <section className={styles.currencyPanel} aria-labelledby="inventory-currency-title">
       <div className={styles.panelHeading}><h2 id="inventory-currency-title">Moedas</h2></div>
       <div className={styles.currencyGrid}>
-        {COINS.map(({ key, label, abbr }) => (
+        {COINS.map(({ key, label, abbr }) => readOnly ? (
+          <div className={styles.currencyField} key={key}>
+            <span><abbr title={label}>{abbr}</abbr> <small>{label}</small></span>
+            <strong className={styles.currencyValue}>{formatNumber(currency[key])}</strong>
+          </div>
+        ) : (
           <label className={styles.currencyField} key={key}>
             <span><abbr title={label}>{abbr}</abbr> <small>{label}</small></span>
             <DraftNumberInput aria-label={`Quantidade de moedas ${label}`} value={currency[key]} min={0} emptyValue={0} isValid={isValidCurrency} invalidMessage="Moedas devem ser um inteiro igual ou maior que zero." onValidationMessage={onInvalid} onCommit={(amount) => sendIntent(onIntent, { kind: "set-currency", denomination: key, amount })} disabled={!onIntent} />
@@ -372,8 +377,9 @@ function EmptyState() {
   return <section className={styles.state} aria-labelledby="inventory-empty-title"><span className={styles.stateMark} aria-hidden="true">✦</span><h1 id="inventory-empty-title">Inventário vazio</h1><p>Adicione itens para acompanhar quantidade, peso, valor e equipamento.</p></section>;
 }
 
-export function Inventory({ items, currency, impact, status = "idle", error, onIntent, title = "Inventário", catalog, carrying, customItems, pendingItems = [] }: InventoryProps) {
+export function Inventory({ items, currency, impact, status = "idle", error, onIntent: dispatchIntent, readOnly = false, title = "Inventário", catalog, carrying, customItems, pendingItems = [] }: InventoryProps) {
   const [message, setMessage] = useState("");
+  const onIntent = readOnly ? undefined : dispatchIntent;
   const [customMessage, setCustomMessage] = useState("");
   const [customOpen, setCustomOpen] = useState(false);
   const [customName, setCustomName] = useState("");
@@ -416,9 +422,9 @@ export function Inventory({ items, currency, impact, status = "idle", error, onI
       {customMessage ? <InlineStatus tone="success">{customMessage}</InlineStatus> : null}
       {validationMessage ? <InlineStatus tone="error" assertive>{validationMessage}</InlineStatus> : null}
       {carrying ? <CarryingPanel carrying={carrying} /> : null}
-      <CurrencyPanel currency={currency} onIntent={onIntent} onInvalid={setValidationMessage} />
+      <CurrencyPanel currency={currency} readOnly={readOnly} onIntent={onIntent} onInvalid={setValidationMessage} />
       <ImpactPanel impact={impact} />
-      {items.length === 0 ? <><EmptyState />{addButton}</> : <section className={styles.itemsPanel} aria-labelledby="inventory-items-title"><div className={styles.panelHeading}><h2 id="inventory-items-title">Itens</h2>{addButton}</div><div className={styles.tableWrap}><table><thead><tr><th scope="col">Item</th><th scope="col">Quantidade</th><th scope="col">Peso</th><th scope="col">Valor</th><th scope="col">Propriedades</th><th scope="col">Ações</th></tr></thead><tbody>{items.map((entry) => <ItemRow key={String(entry.item.id)} entry={entry} onIntent={onIntent} onInvalidQuantity={setValidationMessage} onRemove={handleRemove} onConsumed={handleConsumed} />)}</tbody></table></div></section>}
+      {items.length === 0 ? readOnly ? <p className={styles.muted}>Nenhum item no inventário.</p> : <><EmptyState />{addButton}</> : <section className={styles.itemsPanel} aria-labelledby="inventory-items-title"><div className={styles.panelHeading}><h2 id="inventory-items-title">Itens</h2>{addButton}</div><div className={styles.tableWrap}><table><thead><tr><th scope="col">Item</th><th scope="col">Quantidade</th><th scope="col">Peso</th><th scope="col">Valor</th><th scope="col">Propriedades</th>{readOnly ? null : <th scope="col">Ações</th>}</tr></thead><tbody>{items.map((entry) => <ItemRow key={String(entry.item.id)} entry={entry} readOnly={readOnly} onIntent={onIntent} onInvalidQuantity={setValidationMessage} onRemove={handleRemove} onConsumed={handleConsumed} />)}</tbody></table></div></section>}
       <PendingItems items={pendingItems} />
       <ConfirmModal
         open={removing !== undefined}
@@ -432,8 +438,8 @@ export function Inventory({ items, currency, impact, status = "idle", error, onI
         onConfirm={confirmRemove}
         onClose={() => setRemoving(undefined)}
       />
-      {catalog ? <AddItemModal open={adding} catalog={catalog} items={items} onClose={() => setAdding(false)} onAdd={handleAdd} {...(customItems ? { customItems } : {})} onCustomItem={(initialName) => { setCustomName(initialName); setAdding(false); setCustomOpen(true); }} /> : null}
-      {customItems ? (
+      {catalog && !readOnly ? <AddItemModal open={adding} catalog={catalog} items={items} onClose={() => setAdding(false)} onAdd={handleAdd} {...(customItems ? { customItems } : {})} onCustomItem={(initialName) => { setCustomName(initialName); setAdding(false); setCustomOpen(true); }} /> : null}
+      {customItems && !readOnly ? (
         <ItemDraftModal
           open={customOpen}
           mode={customItems.mode}

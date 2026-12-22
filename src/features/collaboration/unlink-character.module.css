@@ -1,0 +1,31 @@
+.link { display: block; width: min(11rem, 100%); height: auto; margin: var(--spacing-xs) auto; overflow: visible; flex: 0 0 auto; }
+.flat, .cross { transition: transform 340ms cubic-bezier(.2, .8, .2, 1), opacity 340ms ease-out; }
+.flat path { stroke-dasharray: 0 0 100 0; transition: stroke-dasharray 160ms ease-out; }
+
+/* Segurando: um gomo puxa o outro até o limite do engate, no mesmo tempo do botão. */
+.link[data-phase="holding"] .flat { transform: translateX(-4px); transition: transform var(--hold-duration) linear; }
+.link[data-phase="holding"] .cross { transform: translateX(4px); transition: transform var(--hold-duration) linear; }
+.link[data-phase="holding"] { animation: strain 90ms linear infinite alternate; animation-delay: calc(var(--hold-duration) * .55); }
+.link[data-phase="busy"] .flat { transform: translateX(-4px); }
+.link[data-phase="busy"] .cross { transform: translateX(4px); }
+
+/* Solto: a ponta do gomo horizontal abre e o outro escapa por ela. */
+.link[data-phase="done"] .flat { transform: translateX(-10px); }
+.link[data-phase="done"] .flat path { stroke-dasharray: 0 9 82 9; }
+.link[data-phase="done"] .cross { transform: translateX(34px); opacity: .8; }
+.sparks { fill: none; stroke: #F6DFAE; stroke-width: 3; stroke-linecap: round; opacity: 0; transform-origin: 6px 0; }
+.link[data-phase="done"] .sparks { animation: spark 480ms ease-out; }
+
+.question, .description { margin: 0; }
+.question { color: var(--color-text); font-size: 1.05rem; }
+.question strong { overflow-wrap: anywhere; }
+.description { color: var(--color-text-muted); }
+.status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@keyframes strain { from { transform: translateX(-.6px); } to { transform: translateX(.6px); } }
+@keyframes spark { 0% { opacity: 0; transform: scale(.5); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.35); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .link[data-phase], .link[data-phase] .sparks { animation: none; }
+  .link[data-phase] .flat, .link[data-phase] .cross { transition: opacity 200ms ease-out; }
+}

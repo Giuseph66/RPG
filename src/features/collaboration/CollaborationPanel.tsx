@@ -19,6 +19,7 @@ import { artworkForClass } from "@assets/art/fantasy";
 import { GiBrain, GiBrokenHeart, GiDeathSkull, GiHazardSign, GiHearts, GiLinkedRings, GiPoisonBottle, GiQuillInk, GiRun, GiShield, GiSkullCrossedBones, GiSparkles, GiThreeFriends } from "react-icons/gi";
 import heroArt from "../../assets/art/textures/character-vigil.webp";
 import type { CampaignAdjustmentTarget, CampaignCharacterAdjustment, CollaborationCharacter, CollaborationPanelProps } from "./types";
+import { UnlinkCharacterModal, type UnlinkTarget } from "./UnlinkCharacterModal";
 import styles from "./collaboration.module.css";
 
 const masterTabOptions = [
@@ -136,7 +137,7 @@ function DeathSaveMarks({ label, count, tone }: { readonly label: string; readon
   </span>;
 }
 
-function CharacterCard({ character, onEdit, onOpen, onUnlink, onDelete, busy = false }: { readonly character: CollaborationCharacter; readonly onEdit?: () => void; readonly onOpen?: () => void; readonly onUnlink?: () => void; readonly onDelete?: () => void; readonly busy?: boolean }) {
+function CharacterCard({ character, onView, onEdit, onOpen, onUnlink, onDelete, busy = false }: { readonly character: CollaborationCharacter; readonly onView?: () => void; readonly onEdit?: () => void; readonly onOpen?: () => void; readonly onUnlink?: () => void; readonly onDelete?: () => void; readonly busy?: boolean }) {
   const status = vitality(character);
   const hp = character.hitPoints;
   const maximum = hp?.maximum;
@@ -148,18 +149,21 @@ function CharacterCard({ character, onEdit, onOpen, onUnlink, onDelete, busy = f
   // Barra na escala de (máximo + temporários): o trecho dourado mostra o PV extra por cima da vida.
   const scale = maximum ? maximum + temporary : 0;
   const hasEffects = conditions.length > 0 || adjustments.length > 0 || character.concentration || character.inspiration || Boolean(character.pendingResolutions);
-  return <li className={styles.characterCard} data-vital={status}>
-    <Corners />
-    <div className={styles.cardHead}>
+  const identity = <>
       <span className={styles.cardPortrait}>
         <img src={character.portraitUrl ?? artwork.src} alt="" />
         {character.totalLevel ? <span className={styles.cardLevel} aria-label={`Nível ${character.totalLevel}`}>{character.totalLevel}</span> : null}
       </span>
-      <div className={styles.cardIdentity}>
+      <span className={styles.cardIdentity}>
         <strong>{character.name || "Personagem sem nome"}</strong>
         <span>{character.className || "Classe não informada"}{character.totalLevel ? ` · Nível ${character.totalLevel}` : ""}</span>
         <small><GiPerson aria-hidden="true" /> {character.playerName || "Jogador não informado"}</small>
-      </div>
+      </span>
+  </>;
+  return <li className={styles.characterCard} data-vital={status}>
+    <Corners />
+    <div className={styles.cardHead}>
+      {onView ? <button type="button" className={styles.cardView} onClick={onView} aria-label={`Ver ficha de ${character.name || "personagem sem nome"}`}>{identity}</button> : <div className={styles.cardView}>{identity}</div>}
       <span className={styles.cardBadge} data-vital={status}>{status === "critical" ? <GiSkullCrossedBones aria-hidden="true" /> : status === "wounded" ? <GiBrokenHeart aria-hidden="true" /> : null}{vitalityLabel(status)}</span>
     </div>
 
@@ -198,7 +202,8 @@ function CharacterCard({ character, onEdit, onOpen, onUnlink, onDelete, busy = f
     </div>
 
     {onEdit ? <button type="button" className={styles.cardAction} onClick={onEdit}><GiQuillInk aria-hidden="true" /> Ajustar estado</button> : null}
-    {onOpen || onUnlink || onDelete ? <div className={styles.sheetActions}>
+    {onView || onOpen || onUnlink || onDelete ? <div className={styles.sheetActions}>
+      {onView ? <button type="button" onClick={onView}>Ver ficha</button> : null}
       {onOpen ? <button type="button" onClick={onOpen}>Editar ficha</button> : null}
       {onUnlink ? <button type="button" disabled={busy} onClick={onUnlink} title="Tira a ficha desta campanha sem apagá-la">Desvincular</button> : null}
       {onDelete ? <button type="button" data-danger="true" onClick={onDelete}>Excluir</button> : null}
@@ -206,7 +211,7 @@ function CharacterCard({ character, onEdit, onOpen, onUnlink, onDelete, busy = f
   </li>;
 }
 
-export function CollaborationPanel({ membership, session, campaigns = [], characters = [], activeCampaignId, onSelectCampaign, activeCharacterId, syncState = "local", syncMessage, syncHydration, onRefreshSync, onOpenSession, onOpenJourney, onOpenParticipants, onOpenAccount, onCreateCharacter, onLinkCharacter, onUnlinkCharacter, onOpenCharacter, onDeleteCharacter, conditionOptions = [], onUpdateCharacter, view, historyPanel }: CollaborationPanelProps) {
+export function CollaborationPanel({ membership, session, campaigns = [], characters = [], activeCampaignId, onSelectCampaign, activeCharacterId, syncState = "local", syncMessage, syncHydration, onRefreshSync, onOpenSession, onOpenJourney, onOpenParticipants, onOpenAccount, onCreateCharacter, onLinkCharacter, onUnlinkCharacter, onOpenCharacter, onViewCharacter, onDeleteCharacter, conditionOptions = [], onUpdateCharacter, view, historyPanel }: CollaborationPanelProps) {
   const localActor = membership?.localActor?.();
   const actorId = session ? asAccountId(session.uid) : localActor?.accountId;
   const localActorId = localActor?.accountId;
@@ -223,6 +228,7 @@ export function CollaborationPanel({ membership, session, campaigns = [], charac
   // Ficha de jogador é dele: o mestre ajusta PV e condições, mas não edita nem exclui a ficha.
   const ownsSheet = (character: CollaborationCharacter) => !character.ownerUid || character.ownerUid === actorId || character.ownerUid === localActorId;
   const [deletingCharacter, setDeletingCharacter] = useState<CollaborationCharacter>();
+  const [unlinkTarget, setUnlinkTarget] = useState<UnlinkTarget>();
   const [deleteError, setDeleteError] = useState<string>();
   const [editingError, setEditingError] = useState<string>();
   const [hpValue, setHpValue] = useState(0);
@@ -397,18 +403,28 @@ export function CollaborationPanel({ membership, session, campaigns = [], charac
     setMessage("Personagem vinculado à campanha.");
   }
 
-  async function unlinkCharacter(character: CollaborationCharacter) {
-    if (!selectedCampaign || !onUnlinkCharacter) return;
+  function askUnlink(character: CollaborationCharacter) {
+    if (!selectedCampaign) return;
+    setUnlinkTarget({ id: character.id, name: character.name || "Personagem sem nome", campaignName: selectedCampaign.name, playerOwned: !ownsSheet(character) });
+  }
+
+  /** Devolve a mensagem de erro, ou nada se deu certo. */
+  async function unlinkCharacter(characterId: Uuid): Promise<string | undefined> {
+    // Lê a ficha de agora: ela pode ter mudado de revisão enquanto a confirmação estava aberta.
+    const character = characterLinks.find((item) => item.id === characterId);
+    if (!selectedCampaign || !onUnlinkCharacter || character?.campaignId !== selectedCampaign.id) return "Esta ficha não está mais nesta campanha.";
     setBusy(true); setMessage(undefined);
-    const result = await onUnlinkCharacter(character.id, selectedCampaign.id, character.revision);
-    setBusy(false);
-    if (!result.ok) { setMessage(result.error.message); return; }
+    const result = await onUnlinkCharacter(character.id, selectedCampaign.id, character.revision).finally(() => setBusy(false));
+    if (!result.ok) return result.error.message;
     // Ficha de outro jogador sai deste aparelho junto com a mesa; a própria volta para a lista sem campanha.
     setCharacterLinks((current) => ownsSheet(character)
       ? current.map((item) => item.id === character.id ? { ...item, campaignId: undefined, revision: result.value } : item)
       : current.filter((item) => item.id !== character.id));
     setMessage(ownsSheet(character) ? "Personagem desvinculado da campanha." : "Personagem desvinculado da campanha; a ficha continua com o jogador.");
+    return undefined;
   }
+
+  const unlinkModal = unlinkTarget ? <UnlinkCharacterModal key={String(unlinkTarget.id)} target={unlinkTarget} onClose={() => setUnlinkTarget(undefined)} onUnlink={() => unlinkCharacter(unlinkTarget.id)} /> : null;
 
   function openCharacterEdit(character: CollaborationCharacter) {
     setEditingCharacter(character);
@@ -580,7 +596,7 @@ export function CollaborationPanel({ membership, session, campaigns = [], charac
             <span className={styles.masterPanelTagline}>{partyCharacters.length} {partyCharacters.length === 1 ? "aventureiro" : "aventureiros"} na jornada</span>
           </div>
           <span className={styles.masterPanelRule} aria-hidden="true" />
-          {partyCharacters.length ? <ul className={styles.characterGrid}>{partyCharacters.map((character) => <CharacterCard key={String(character.id)} character={character} onEdit={onUpdateCharacter ? () => openCharacterEdit(character) : undefined} onOpen={onOpenCharacter && ownsSheet(character) ? () => onOpenCharacter(character.id) : undefined} onUnlink={onUnlinkCharacter ? () => void unlinkCharacter(character) : undefined} busy={busy} onDelete={onDeleteCharacter && ownsSheet(character) ? () => { setDeleteError(undefined); setDeletingCharacter(character); } : undefined} />)}</ul> : <div className={styles.masterEmpty}><GiThreeFriends aria-hidden="true" /><p>A campanha {selectedCampaign.name} ainda não tem aventureiros. Vincule uma ficha em “Fichas da campanha”, logo abaixo, para acompanhar vida e condições do grupo aqui.</p></div>}
+          {partyCharacters.length ? <ul className={styles.characterGrid}>{partyCharacters.map((character) => <CharacterCard key={String(character.id)} character={character} onEdit={onUpdateCharacter ? () => openCharacterEdit(character) : undefined} onOpen={onOpenCharacter && ownsSheet(character) ? () => onOpenCharacter(character.id) : undefined} onView={onViewCharacter ? () => onViewCharacter(character.id) : undefined} onUnlink={onUnlinkCharacter ? () => askUnlink(character) : undefined} busy={busy} onDelete={onDeleteCharacter && ownsSheet(character) ? () => { setDeleteError(undefined); setDeletingCharacter(character); } : undefined} />)}</ul> : <div className={styles.masterEmpty}><GiThreeFriends aria-hidden="true" /><p>A campanha {selectedCampaign.name} ainda não tem aventureiros. Vincule uma ficha em “Fichas da campanha”, logo abaixo, para acompanhar vida e condições do grupo aqui.</p></div>}
         </section>
 
         {historyPanel}
@@ -605,6 +621,7 @@ export function CollaborationPanel({ membership, session, campaigns = [], charac
         </section> : null}
       </>}
 
+      {unlinkModal}
       <ConfirmModal open={Boolean(deletingCharacter)} title="Excluir ficha" targetName={deletingCharacter?.name || "Personagem sem nome"} description={`${deleteError ? `${deleteError} ` : ""}Esta ação apaga a ficha (atributos, PV, equipamento) deste aparelho e não pode ser desfeita.`} confirmLabel="Excluir ficha" destructive busy={busy} onClose={() => { if (!busy) setDeletingCharacter(undefined); }} onConfirm={() => { const target = deletingCharacter; if (!target || !onDeleteCharacter) return; setBusy(true); void onDeleteCharacter(target).then((result) => { setBusy(false); if (result.ok) setDeletingCharacter(undefined); else setDeleteError(result.error.message); }); }} />
       <AppModal
         open={Boolean(editingCharacter)}
@@ -730,7 +747,7 @@ export function CollaborationPanel({ membership, session, campaigns = [], charac
           <ul className={styles.characterList}>
             {characterLinks.filter((character) => character.campaignId === selectedCampaign.id).map((character) => <li key={String(character.id)} className={styles.character}>
               <div><strong>{character.name || "Personagem sem nome"}</strong><span>Vinculado a esta campanha</span></div>
-              {onUnlinkCharacter ? <Button size="sm" variant="secondary" disabled={busy} onClick={() => void unlinkCharacter(character)}>Desvincular</Button> : null}
+              {onUnlinkCharacter ? <Button size="sm" variant="secondary" disabled={busy} onClick={() => askUnlink(character)}>Desvincular</Button> : null}
             </li>)}
             {characterLinks.filter((character) => character.campaignId === undefined).map((character) => <li key={String(character.id)} className={styles.character}>
               <div><strong>{character.name || "Personagem sem nome"}</strong><span>Sem campanha</span></div>
@@ -742,5 +759,6 @@ export function CollaborationPanel({ membership, session, campaigns = [], charac
       </SectionCard> : null}
     </>}
     {invitations.length > 0 ? <SectionCard heading="Convites recebidos" headingLevel={2}><ul className={styles.memberList}>{invitations.map((item) => <li key={`${item.campaignId}:${item.accountId}`} className={styles.member}><span><GiPerson aria-hidden="true" /> Convite para {selectedCampaign?.name ?? item.campaignId}</span><Button size="sm" disabled={busy} onClick={() => void accept(String(item.campaignId))}>Aceitar</Button></li>)}</ul></SectionCard> : null}
+    {unlinkModal}
   </section>;
 }

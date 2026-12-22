@@ -18,6 +18,7 @@
 .currencyField small { font-size: .72rem; }
 .currencyField input, .quantity { min-height: var(--size-touch-target); width: 100%; padding: 0 var(--spacing-sm); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-background); color: var(--color-text); font-variant-numeric: tabular-nums; }
 .currencyField input:disabled, .quantity:disabled { cursor: not-allowed; opacity: .65; }
+.currencyValue { color: var(--color-text); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .impactGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--spacing-lg); }
 .impactGrid > div { display: grid; align-content: start; gap: var(--spacing-xs); min-width: 0; }
 .impactLabel { color: var(--color-text-muted); font-size: .8rem; }

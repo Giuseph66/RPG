@@ -6,7 +6,9 @@ import type { Character } from "@domain/contracts/character";
 import type { CharacterDerived } from "@domain/contracts/derived";
 import type { RulePack } from "@domain/contracts/definitions/rulepack";
 import type { DefinitionRef } from "@domain/contracts/ids";
-import type { InventoryCarrying, InventoryCatalogOption } from "@features/inventory";
+import { INACTIVE_ITEM_TAG } from "@domain/campaign/items";
+import { isCustomEquipmentId } from "@domain/contracts/definitions/equipment";
+import type { InventoryCarrying, InventoryCatalogOption, InventoryItemView } from "@features/inventory";
 import type { ActionAttackRoll, ActionRestInfo, ActionSpellRoll } from "@features/actions";
 import { DAMAGE_LABELS } from "@features/character/sheet/mapping";
 import { DICE_FACES, type Ability, type DiceFaces } from "@domain/contracts/primitives";
@@ -43,6 +45,37 @@ export function equipmentCatalog(pack: RulePack | undefined): readonly Inventory
 export function equipmentInfo(pack: RulePack | undefined, entityId: string): SheetEquipmentInfo | undefined {
   const definition = pack?.equipment.get(entityId as never);
   return definition ? { category: definition.category, weightGrams: Number(definition.weightGrams) } : undefined;
+}
+
+export function hasDruidLevelTwo(character: Character, pack?: RulePack): boolean {
+  return character.classes.some((entry) => {
+    if (entry.level < 2) return false;
+    const id = String(entry.classId).normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR");
+    const name = pack?.classes.get(entry.classId)?.name.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR");
+    return id === "druid" || id.endsWith(".druid") || name === "druida" || name === "druid";
+  });
+}
+
+/** Linhas do inventário com nome, peso e valor resolvidos; `summaryById` traz os bônus dos itens da campanha. */
+export function inventoryViewsFor(character: Character, pack: RulePack | undefined, summaryById: ReadonlyMap<string, string>): readonly InventoryItemView[] {
+  return character.inventory.map((item) => {
+    const id = String(item.equipmentRef.entityId);
+    const definition = pack?.equipment.get(item.equipmentRef.entityId);
+    const bonusSummary = summaryById.get(id);
+    return {
+      item,
+      name: definition?.name ?? item.customName ?? (isCustomEquipmentId(id) ? "Item da campanha indisponível" : id),
+      ...(definition?.tags.includes(INACTIVE_ITEM_TAG) ? { inactive: true } : {}),
+      category: definition?.category,
+      unitWeightGrams: definition?.weightKnown === false ? undefined : definition?.weightGrams,
+      unitValueCp: definition?.valueKnown === false ? undefined : definition?.valueCp,
+      properties: definition?.properties,
+      consumable: definition?.consumable,
+      ...(definition?.description ? { description: definition.description } : {}),
+      ...(definition?.modifiers?.length ? { canEquip: true } : {}),
+      ...(bonusSummary ? { bonusSummary } : {}),
+    };
+  });
 }
 
 /** Peso total do inventário, capacidade do livro (7,5 kg × Força) e limiares da Sobrecarga. */

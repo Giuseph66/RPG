@@ -235,6 +235,29 @@ describe("IndexedDbRemoteHydrationRepository", () => {
     expect(stored).toBeUndefined();
   });
 
+  it("ficha desvinculada pelo mestre volta quando o jogador a vincula de novo, mas a cópia antiga não", async () => {
+    const repository = new IndexedDbRemoteHydrationRepository(db);
+    const scope = { campaignId: "mesa" as never };
+    const deleteOp = { ...operation(), operationId: asCommandId("unlink"), aggregateType: "character" as const, aggregateId: "ficha-1" as never, mutation: "delete" as const, baseRevision: asRevision(4), payload: undefined, scope, status: "acked" as const, dedupeKey: "unlink|character|ficha-1" };
+    await new Promise<void>((resolve, reject) => {
+      const request = db.transaction([STORE_NAMES.outbox], "readwrite").objectStore(STORE_NAMES.outbox).put(deleteOp);
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    });
+    const stamps = { createdAt: clock.now(), updatedAt: clock.now() };
+    const membership = { aggregateType: "membership" as const, aggregateId: "mesa:master", scope, revision: asRevision(1), payload: { id: "mesa:master", campaignId: "mesa", accountId: "master", role: "master", status: "active", ...stamps } };
+    const sheet = (revision: number) => ({ aggregateType: "character" as const, aggregateId: "ficha-1", scope, revision: asRevision(revision), payload: { id: "ficha-1", ownerUid: "player", campaignId: "mesa", schemaVersion: 1, revision, name: "Lys", ...stamps } });
+    const stored = () => new Promise<unknown>((resolve, reject) => {
+      const request = db.transaction([STORE_NAMES.characters], "readonly").objectStore(STORE_NAMES.characters).get("ficha-1");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await repository.hydrate({ ownerUid: "master", pull: { records: [membership, sheet(4)] as never }, pending: [], clock });
+    expect(await stored()).toBeUndefined();
+    await repository.hydrate({ ownerUid: "master", pull: { records: [membership, sheet(5)] as never }, pending: [], clock });
+    expect(await stored()).toMatchObject({ campaignId: "mesa", revision: 5 });
+  });
+
   it("ficha que sumiu da campanha remota: a própria perde o vínculo, a de outra conta sai", async () => {
     const repository = new IndexedDbRemoteHydrationRepository(db);
     const put = (value: unknown) => new Promise<void>((resolve, reject) => {

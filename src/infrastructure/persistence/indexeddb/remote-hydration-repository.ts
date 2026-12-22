@@ -116,9 +116,21 @@ export class IndexedDbRemoteHydrationRepository implements RemoteHydrationPort {
     const cutoff = new Date(Date.parse(input.clock.now()) - TOMBSTONE_WINDOW_MS).toISOString();
     const result = await runTransaction(this.db, Object.values(STORE_NAMES), "readwrite", async (tx) => {
       const recent = await requestToPromise(tx.objectStore(STORE_NAMES.outbox).index("createdAt").getAll(IDBKeyRange.lowerBound(cutoff))) as SyncOperation[];
-      const tombstones = new Set(recent.filter((operation) => operation.mutation === "delete" && operation.status !== "failed").map(pendingKey));
+      const tombstones = new Map<string, number>();
+      for (const operation of recent) {
+        if (operation.mutation !== "delete" || operation.status === "failed") continue;
+        const key = pendingKey(operation);
+        tombstones.set(key, Math.max(operation.baseRevision, tombstones.get(key) ?? 0));
+      }
+      // Desvincular apaga só a cópia da mesa. Se o jogador vincula de novo, ela volta com revisão maior que a
+      // apagada: é um vínculo novo, não uma leitura atrasada, e o mestre precisa vê-lo na hora.
+      const buried = (entry: RemoteSyncPullRecord) => {
+        const deletedRevision = tombstones.get(pullKey(entry));
+        if (deletedRevision === undefined) return false;
+        return !(entry.aggregateType === "character" && entry.scope?.campaignId !== undefined && entry.revision > deletedRevision);
+      };
       for (const entry of ordered) {
-        if (tombstones.has(pullKey(entry)) || shadowed(entry)) { skipped += 1; continue; }
+        if (buried(entry) || shadowed(entry)) { skipped += 1; continue; }
         const store = storeName(entry.aggregateType);
         if (!store) { skipped += 1; continue; }
         const payload = record(entry.payload);

@@ -89,6 +89,8 @@ export interface CollaborationPanelProps {
   readonly onLinkCharacter?: (characterId: Uuid, campaignId: Uuid, expectedRevision: Revision) => Promise<Result<Revision, AppError>>;
   /** Abre a ficha completa para editar (qualquer ficha que exista neste aparelho). */
   readonly onOpenCharacter?: (characterId: Uuid) => void;
+  /** Abre a ficha completa só para leitura; vale também para fichas dos jogadores. */
+  readonly onViewCharacter?: (characterId: Uuid) => void;
   /** Exclui a ficha deste aparelho; a confirmação é pedida pelo painel. */
   readonly onDeleteCharacter?: (character: CollaborationCharacter) => Promise<Result<void, AppError>>;
   readonly onUnlinkCharacter?: (characterId: Uuid, campaignId: Uuid, expectedRevision: Revision) => Promise<Result<Revision, AppError>>;

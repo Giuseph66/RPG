@@ -204,6 +204,24 @@ function SaveMarks({ label, count, tone, onChange }: { readonly label: string; r
   );
 }
 
+/** Na ficha editável estes textos ficam no modal de edição; na leitura, aparecem aqui. */
+function NarrativePanel({ character, backgroundName }: { readonly character: Character; readonly backgroundName?: string }) {
+  const lines = (values: readonly string[]) => values.map((value) => value.trim()).filter(Boolean).join("\n");
+  const entries = [
+    ["Jogador", character.playerName?.trim()],
+    ["Antecedente", backgroundName],
+    ["Aparência", character.appearance.trim()],
+    ["Traços de personalidade", lines(character.personalityTraits)],
+    ["Ideais", lines(character.ideals)],
+    ["Ligações", lines(character.bonds)],
+    ["Defeitos", lines(character.flaws)],
+    ["História", character.history.trim()],
+  ].filter((entry): entry is [string, string] => Boolean(entry[1]));
+  return <Panel heading="Identidade e história" headingLevel={2}>
+    {entries.length === 0 ? <p className={styles.muted}>Nada escrito ainda.</p> : <dl className={styles.narrativeView}>{entries.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+  </Panel>;
+}
+
 function LoadingState() {
   return <section className={styles.state} aria-live="polite"><span className={styles.stateMark} aria-hidden="true">◌</span><h1>Carregando ficha</h1><p>Buscando o último estado salvo do personagem.</p></section>;
 }
@@ -230,7 +248,9 @@ const WIZARD_OPERATION_DONE: Readonly<Record<WizardBookOperationKind, string>> =
   unprepare: "Preparação removida; a magia segue no grimório.",
 };
 
-export function CharacterSheet({ exportJson, character: storedCharacter, effectiveCharacter, wildShape, derived, service, status = "clean", error, initialView = "quick", onViewChange, onRoll, onDraftChange, pdfExportTarget, pdfProficiencies, pdfCastingLabel, resolveName, equipmentInfo, spellOptions, spellInfo, onLevelUp, conditionOptions, traitRows, portrait }: CharacterSheetProps) {
+export function CharacterSheet({ readOnly = false, exportJson, character: storedCharacter, effectiveCharacter, wildShape, derived, service: editService, status = "clean", error, initialView = "quick", onViewChange, onRoll, onDraftChange, pdfExportTarget, pdfProficiencies, pdfCastingLabel, resolveName, equipmentInfo, spellOptions, spellInfo, onLevelUp, conditionOptions, traitRows, portrait }: CharacterSheetProps) {
+  // O serviço grava na ficha ativa; numa leitura ela pode ser outra, então ele nem entra.
+  const service = readOnly ? undefined : editService;
   const character = effectiveCharacter ?? storedCharacter;
   const rule = useRuleHint();
   const [view, setView] = useState<CharacterSheetView>(initialView);
@@ -286,6 +306,7 @@ export function CharacterSheet({ exportJson, character: storedCharacter, effecti
   }, [character?.id]);
 
   const updatePatch = (patch: CharacterSheetPatch) => {
+    if (readOnly) return;
     if (transformation && "hp" in patch) { setMessage("PV da forma só podem ser alterados pelos comandos de dano, cura ou PV temporários."); return; }
     setDraft((current) => ({ ...current, ...patch }));
     onDraftChange?.(patch);
@@ -350,7 +371,7 @@ export function CharacterSheet({ exportJson, character: storedCharacter, effecti
   const preparedSelections = valueOr(draft, "preparedSelections", character.preparedSelections);
   const sheetDisplay = valueOr(draft, "sheetDisplay", character.sheetDisplay ?? {});
   const portraitAssetId = valueOr(draft, "portraitAssetId", character.portraitAssetId);
-  const editing = view === "expanded";
+  const editing = !readOnly && view === "expanded";
   const staleDerived = derived && derived.characterId !== character.id;
   const name = (entityType: EntityType, ref: { readonly entityId: string } | string): string => {
     const entityId = typeof ref === "string" ? ref : ref.entityId;
@@ -827,9 +848,9 @@ export function CharacterSheet({ exportJson, character: storedCharacter, effecti
             {quoteText ? <p className={styles.heroQuote}>&ldquo;{quoteText}&rdquo;</p> : null}
             <div className={styles.heroNameRow}>
               <h1 id="character-sheet-title">{displayName}</h1>
-              <button type="button" className={styles.heroEdit} aria-label="Editar personagem" aria-pressed={editing} onClick={() => setSheetView(editing ? "quick" : "expanded")}>
+              {readOnly ? null : <button type="button" className={styles.heroEdit} aria-label="Editar personagem" aria-pressed={editing} onClick={() => setSheetView(editing ? "quick" : "expanded")}>
                 <span className={styles.heroEditIcon} aria-hidden="true"><PencilSimple weight="bold" /></span>
-              </button>
+              </button>}
             </div>
             {identityParts.length > 0 ? <p className={styles.heroLine}>{identityParts.map((part, index) => <span key={part.label}>{index > 0 ? <span aria-hidden="true"> • </span> : null}<span {...rule(part.query)} className={styles.ruleText}>{part.label}</span></span>)}</p> : null}
             <p className={styles.heroLine}>Nível {totalLevel}</p>
@@ -861,7 +882,7 @@ export function CharacterSheet({ exportJson, character: storedCharacter, effecti
                   <p className={styles.hpHint}>Dano gasta os temporários primeiro. Cura não repõe temporários, e temporários não acumulam.</p>
                 </>
               ) : null}
-              {transformation ? <p className={styles.hpHint}>Ajuste manual indisponível durante a forma; use os comandos de PV para preservar o snapshot original.</p> : <details className={styles.hpManual}>
+              {readOnly ? null : transformation ? <p className={styles.hpHint}>Ajuste manual indisponível durante a forma; use os comandos de PV para preservar o snapshot original.</p> : <details className={styles.hpManual}>
                 <summary>Ajuste manual</summary>
                 <label className={styles.hpField}><span>Atuais</span><input aria-label="Pontos de vida atuais" type="number" min={0} value={hp.current} onChange={(event) => updatePatch({ hp: { ...hp, current: Number(event.target.value) } })} /></label>
                 <label className={styles.hpField}><span>Temporários</span><input aria-label="Pontos de vida temporários" type="number" min={0} value={hp.temp} onChange={(event) => updatePatch({ hp: { ...hp, temp: Number(event.target.value) } })} /></label>
@@ -883,7 +904,7 @@ export function CharacterSheet({ exportJson, character: storedCharacter, effecti
           </div>
         </div>
       </header>
-      {wildShape ? <div id="forma-selvagem"><WildShapePanel character={storedCharacter ?? character} eligibleBeasts={wildShape.eligibleBeasts} catalogError={wildShape.catalogError} bookBeasts={wildShape.bookBeasts} supplementBeasts={wildShape.supplementBeasts} searchExpandedBeasts={wildShape.searchExpandedBeasts} maxChallenge={wildShape.maxChallenge} loadBeast={wildShape.loadBeast} onSaveSightings={wildShape.onSaveSightings} actionBudget={wildShape.actionBudget} onEnter={wildShape.onEnter} onExit={wildShape.onExit} onAdvanceTime={wildShape.onAdvanceTime} /></div> : null}
+      {wildShape ? <div id="forma-selvagem"><WildShapePanel readOnly={readOnly} character={storedCharacter ?? character} eligibleBeasts={wildShape.eligibleBeasts} catalogError={wildShape.catalogError} bookBeasts={wildShape.bookBeasts} supplementBeasts={wildShape.supplementBeasts} searchExpandedBeasts={wildShape.searchExpandedBeasts} maxChallenge={wildShape.maxChallenge} loadBeast={wildShape.loadBeast} onSaveSightings={wildShape.onSaveSightings} actionBudget={wildShape.actionBudget} onEnter={wildShape.onEnter} onExit={wildShape.onExit} onAdvanceTime={wildShape.onAdvanceTime} /></div> : null}
       {message ? <InlineStatus tone={message.includes("não") || message.includes("Não") ? "error" : "info"}>{message}</InlineStatus> : null}
       {staleDerived ? <InlineStatus tone="warning">Os valores derivados pertencem a outra revisão; atualize a ficha antes de rolar.</InlineStatus> : null}
       {hp.current === 0 ? <InlineStatus tone="error" assertive>PV zerados: resolva o estado de morte antes da próxima ação.</InlineStatus> : null}
@@ -978,7 +999,7 @@ export function CharacterSheet({ exportJson, character: storedCharacter, effecti
               ))}
             </div>
           )}
-          {wizardSummary ? <WizardGrimoire summary={wizardSummary} options={spellById} spellInfo={spellInfo} onManage={classSources.length > 1 ? () => setManagingWizardBook(true) : undefined} /> : null}
+          {wizardSummary ? <WizardGrimoire summary={wizardSummary} options={spellById} spellInfo={spellInfo} onManage={classSources.length > 1 && !readOnly ? () => setManagingWizardBook(true) : undefined} /> : null}
           {wizardSummary ? <div id="recuperacao-arcana"><ArcaneRecoveryControl character={character} capacity={derived?.resourceCapacities.find((item) => String(item.definitionRef.entityId) === "wizard.arcane-recovery")?.capacity.value} canEdit={canEdit && !transformation} onRestore={restoreArcane} /></div> : null}
           {wizardSummary ? <CantripFormulaControl character={{ ...character, castingSources }} options={spellById} canEdit={canEdit && !transformation} onSwap={swapCantrip} /> : null}
         </Panel>
@@ -1024,13 +1045,15 @@ export function CharacterSheet({ exportJson, character: storedCharacter, effecti
 
       <Panel heading="Sessão" headingLevel={2} action={character.inspiration ? <Badge tone="xp">Inspiração</Badge> : undefined}>
         <div className={styles.sessionList}><p {...rule({ category: "rules", title: "Bônus de proficiência" })}><span>Proficiência</span><strong>{derived ? formatModifier(derived.proficiencyBonus.value) : "—"}</strong></p><p {...rule({ category: "rules", title: "Teste passivo" })}><span>Percepção passiva</span><strong>{derived?.passivePerception.value ?? "—"}</strong></p><p><span>Experiência</span><strong>{valueOr(draft, "xp", character.xp).toLocaleString("pt-BR")} XP</strong></p></div>
-        <label {...rule({ category: "background", title: "Inspiração" })} className={styles.checkRow}><input type="checkbox" checked={valueOr(draft, "inspiration", character.inspiration)} onChange={(event) => updatePatch({ inspiration: event.target.checked })} /> <span>Inspiração disponível</span></label>
+        <label {...rule({ category: "background", title: "Inspiração" })} className={styles.checkRow}><input type="checkbox" disabled={readOnly} checked={valueOr(draft, "inspiration", character.inspiration)} onChange={(event) => updatePatch({ inspiration: event.target.checked })} /> <span>Inspiração disponível</span></label>
       </Panel>
 
       {visibleTraitRows.length ? <Panel heading="Raça e talentos" headingLevel={2}>
         <div className={styles.traitList}>{visibleTraitRows.map((row, index) => <p {...rule(row.rule)} className={styles.traitRow} key={`${row.label}-${index}`}><span>{row.label}</span><strong>{row.value}</strong></p>)}</div>
         {visibleTraitRows.some((row) => row.rule) ? <p className={styles.traitHint}>Segure sobre a raça ou o talento para ler a regra.</p> : null}
       </Panel> : null}
+
+      {readOnly ? <NarrativePanel character={character} backgroundName={character.backgroundRef && !sheetDisplay.hideBackground ? name("background", character.backgroundRef) : undefined} /> : null}
 
       <RangerCompanion character={character} proficiencyBonus={derived?.proficiencyBonus.value} />
 

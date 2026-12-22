@@ -43,6 +43,19 @@ describe("CharacterSheet", () => {
     await unmount();
   });
 
+  it("só leitura: nenhum controle edita e a narrativa aparece na ficha", async () => {
+    const update = vi.fn();
+    const character = withCharacter({ history: "Nasceu no porto.", ideals: ["Liberdade"], beastSightings: [] });
+    const { container, unmount } = await mount(<CharacterSheet readOnly initialView="expanded" character={character} derived={derived} service={{ update, save: vi.fn(), retry: vi.fn(), flush: vi.fn() } as never} onLevelUp={vi.fn()} wildShape={{ eligibleBeasts: [], bookBeasts: [], supplementBeasts: [], onSaveSightings: vi.fn() }} />);
+    expect(container.textContent).toContain("Nasceu no porto.");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(container.querySelectorAll("input:not(:disabled), select:not(:disabled), textarea, form")).toHaveLength(0);
+    expect(container.querySelector('[aria-label="Editar personagem"]')).toBeNull();
+    for (const text of ["Subir de nível", "Dano", "Cura", "Transformar", "Marcar", "Gerenciar", "Ajuste manual"]) expect([...container.querySelectorAll("button, summary")].some((item) => item.textContent?.trim() === text)).toBe(false);
+    expect(update).not.toHaveBeenCalled();
+    await unmount();
+  });
+
   it("não repete a seção Criaturas embaixo: a gestão de bestas fica na Forma Selvagem", async () => {
     const mounted = await mount(<CharacterSheet character={minimalCharacter} />);
     expect(mounted.container.textContent).not.toContain("Criaturas");

@@ -27,6 +27,14 @@ function item(id: string, quantity: number, equippedState: InventoryItem["equipp
 }
 
 describe("Inventory", () => {
+  it("só leitura: mostra itens e moedas sem nenhum controle", async () => {
+    const { container, unmount } = await mount(<Inventory readOnly items={[item("sword", 2, "equipped")]} currency={currency} catalog={[]} onIntent={vi.fn()} />);
+    expect(container.textContent).toContain("Espada longa");
+    expect(container.textContent).toContain("Equipado");
+    expect(container.querySelectorAll("button, input")).toHaveLength(0);
+    await unmount();
+  });
+
   it("rejects zero and fractional quantities while retaining an explicit error", async () => {
     const onIntent = vi.fn();
     const { container, unmount } = await mount(<Inventory items={[item("sword", 1)]} currency={currency} onIntent={onIntent} />);

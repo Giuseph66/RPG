@@ -106,6 +106,8 @@ export interface InventoryProps {
   readonly error?: unknown;
   readonly onIntent?: (intent: InventoryIntent) => void;
   readonly title?: string;
+  /** Só leitura: quantidades e moedas viram texto e as ações somem. */
+  readonly readOnly?: boolean;
   /** Itens do catálogo que podem ser adicionados; sem ele, o botão "Adicionar item" some. */
   readonly catalog?: readonly InventoryCatalogOption[];
   readonly carrying?: InventoryCarrying;

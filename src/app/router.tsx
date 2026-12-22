@@ -40,9 +40,7 @@ import type { AccountSyncState } from "@features/account";
 import type { AccountCampaign } from "@features/account/types";
 import type { CampaignAdjustmentTarget, CollaborationCharacter } from "@features/collaboration/types";
 import { visibleCampaigns, type VisibleCampaign } from "@application/membership/visible-campaigns";
-import { INACTIVE_ITEM_TAG } from "@domain/campaign/items";
 import { CampaignItemsBoardRoute, useCampaignItemsBoardData, useCharacterCustomItems } from "./campaign-items-route";
-import { isCustomEquipmentId } from "@domain/contracts/definitions/equipment";
 import type { CampaignLogEntry } from "@domain/contracts/campaign-log";
 import type { CompendiumCategoryId, CompendiumDetail, CompendiumFilters } from "@application/compendium";
 import type { CreatureService } from "@application/campaign/creature-service";
@@ -61,7 +59,7 @@ import { generateNpcCharacter } from "@application/character/generate-npc-charac
 import { composeCharacterRuleContent } from "@domain/character/creation/optional-rules";
 import { equipmentBundles } from "@data/equipment/bundles";
 import { RACE_CHOICE_ALLOWED_OPTIONS } from "@data/races/races";
-import { attackRollsFor, carryingFor, conditionOptionsFor, featureInfoFor, racialTraitsFor, spellInfoFor, traitRowsFor, subclassInfoFor, equipmentCatalog, equipmentInfo, restInfoFor, spellOptionsFor, spellRollsFor, unequippedWeaponsFor, walkSpeedFor } from "./character-route-data";
+import { attackRollsFor, carryingFor, conditionOptionsFor, featureInfoFor, racialTraitsFor, spellInfoFor, hasDruidLevelTwo, inventoryViewsFor, traitRowsFor, subclassInfoFor, equipmentCatalog, equipmentInfo, restInfoFor, spellOptionsFor, spellRollsFor, unequippedWeaponsFor, walkSpeedFor } from "./character-route-data";
 import { LANGUAGE_LABELS, PROFICIENCY_GROUP_LABELS, PROFICIENCY_LABELS, formatRef as formatCharacterRef } from "@features/character/creation/mapping";
 
 const LazyCampaignLog = lazy(() => import("@features/campaign-log").then((module) => ({ default: module.CampaignLog })));
@@ -69,6 +67,7 @@ const LazyChatScreen = lazy(() => import("@features/chat").then((module) => ({ d
 const LazyChatSettingsPanel = lazy(() => import("@features/chat/ChatSettingsPanel").then((module) => ({ default: module.ChatSettingsPanel })));
 const LazyCharacterSelection = lazy(() => import("@features/character/selection").then((module) => ({ default: module.CharacterSelection })));
 const LazyCharacterSheet = lazy(() => import("@features/character/sheet").then((module) => ({ default: module.CharacterSheet })));
+const LazyCharacterViewModal = lazy(() => import("./character-view-modal").then((module) => ({ default: module.CharacterViewModal })));
 const LazyLevelUp = lazy(() => import("@features/character/evolution").then((module) => ({ default: module.LevelUpWizard })));
 const LazyCharacterCreation = lazy(() => import("@features/character/creation").then((module) => ({ default: module.CharacterCreationWizard })));
 const LazyActions = lazy(() => import("@features/actions").then((module) => ({ default: module.Actions })));
@@ -136,15 +135,6 @@ export interface AppNavigation {
 
 function PendingDestination({ title, reasons }: { readonly title: string; readonly reasons: readonly string[] }) {
   return <section aria-labelledby="destination-pending-title"><p>{title}</p><h1 id="destination-pending-title">Integração pendente</h1><InlineStatus tone="warning">{reasons.join(" ")}</InlineStatus></section>;
-}
-
-function hasDruidLevelTwo(character: Character, pack?: RulePack): boolean {
-  return character.classes.some((entry) => {
-    if (entry.level < 2) return false;
-    const id = String(entry.classId).normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR");
-    const name = pack?.classes.get(entry.classId)?.name.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR");
-    return id === "druid" || id.endsWith(".druid") || name === "druida" || name === "druid";
-  });
 }
 
 function canViewCharacter(character: Character, viewerId: AccountId | undefined, isCampaignMaster: boolean, activeCampaignId: Uuid | undefined): boolean {
@@ -625,22 +615,7 @@ function CharacterDetailRoute({ registry, character, pack, id, navigate, viewerI
     ...(actionBudgetError ? { error: actionBudgetError } : {}),
   } : undefined;
   const Inventory = LazyInventory;
-  const inventory = currentCharacter.inventory.map((item) => {
-    const definition = pack?.equipment.get(item.equipmentRef.entityId);
-    return {
-      item,
-      name: definition?.name ?? item.customName ?? (isCustomEquipmentId(String(item.equipmentRef.entityId)) ? "Item da campanha indisponível" : String(item.equipmentRef.entityId)),
-      ...(definition?.tags.includes(INACTIVE_ITEM_TAG) ? { inactive: true } : {}),
-      category: definition?.category,
-      unitWeightGrams: definition?.weightKnown === false ? undefined : definition?.weightGrams,
-      unitValueCp: definition?.valueKnown === false ? undefined : definition?.valueCp,
-      properties: definition?.properties,
-      consumable: definition?.consumable,
-      ...(definition?.description ? { description: definition.description } : {}),
-      ...(definition?.modifiers?.length ? { canEquip: true } : {}),
-      ...(customItemData.summaryById.get(String(item.equipmentRef.entityId)) ? { bonusSummary: customItemData.summaryById.get(String(item.equipmentRef.entityId)) } : {}),
-    };
-  });
+  const inventory = inventoryViewsFor(currentCharacter, pack, customItemData.summaryById);
   const sheetProps = registry.character.bindSheetProps({
     character: currentCharacter,
     effectiveCharacter,
@@ -1078,6 +1053,7 @@ function CollaborationRoute({ registry, campaign, navigate, view, playerOnly = f
     });
     return () => { active = false; };
   }, [registry.character.bindSheetProps, registry.character.list, registry.character.service, syncHydration]);
+  const [viewedCharacterId, setViewedCharacterId] = useState<Uuid>();
   const Component = LazyCollaborationPanel;
   const session = registry.account.auth?.currentSession() ?? null;
   return <RuleLookupBoundary registry={registry}><Component
@@ -1100,6 +1076,7 @@ function CollaborationRoute({ registry, campaign, navigate, view, playerOnly = f
     onOpenAccount={() => navigate("/account")}
     onCreateCharacter={() => navigate("/character/create")}
     onOpenCharacter={(characterId) => navigate(`/character/${characterId}`)}
+    {...(view === "characters" ? { onViewCharacter: setViewedCharacterId } : {})}
     onDeleteCharacter={async (target) => {
       // Ficha de outro jogador vive na conta dele; o Firebase só aceita a exclusão pelo dono.
       if (target.ownerUid && session && target.ownerUid !== session.uid) return err(appError.validation("owner", "Esta ficha pertence a outro jogador; só ele pode excluí-la."));
@@ -1184,7 +1161,7 @@ function CollaborationRoute({ registry, campaign, navigate, view, playerOnly = f
         ...(character.alignment ? { alignment: character.alignment } : {}),
       });
     }}
-  /></RuleLookupBoundary>;
+  />{viewedCharacterId ? <Suspense fallback={null}><LazyCharacterViewModal key={String(viewedCharacterId)} registry={registry} pack={pack} characterId={viewedCharacterId} syncHydration={syncHydration} onClose={() => setViewedCharacterId(undefined)} /></Suspense> : null}</RuleLookupBoundary>;
 }
 
 /** Rótulo do chip no Elenco: exaustão mostra o nível (ex.: "Exaustão 3/6"). */

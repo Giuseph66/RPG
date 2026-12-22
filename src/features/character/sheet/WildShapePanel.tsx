@@ -16,6 +16,8 @@ import { BeastSightingsModal } from "./BeastSightingsModal";
 import type { BeastSearchInput, ExpandedBeastPage, SightingBeast } from "./types";
 
 export interface WildShapePanelProps {
+  /** Só leitura: mostra a forma atual e as bestas vistas, sem transformar nem voltar. */
+  readonly readOnly?: boolean;
   readonly character: Character;
   readonly eligibleBeasts: readonly EligibleBeastSuggestion[];
   readonly catalogError?: string;
@@ -47,7 +49,7 @@ function ruleMessage(outcome: CharacterCommandOutcome): string | undefined {
 }
 
 /** Controles de Forma Selvagem delegam limites e efeitos ao serviço de aplicação. */
-export function WildShapePanel({ character, eligibleBeasts, catalogError, bookBeasts = [], supplementBeasts = [], searchExpandedBeasts, maxChallenge, loadBeast, onSaveSightings, actionBudget, onEnter, onExit, onAdvanceTime }: WildShapePanelProps) {
+export function WildShapePanel({ readOnly = false, character, eligibleBeasts, catalogError, bookBeasts = [], supplementBeasts = [], searchExpandedBeasts, maxChallenge, loadBeast, onSaveSightings, actionBudget, onEnter, onExit, onAdvanceTime }: WildShapePanelProps) {
   // Colapsável: a forma ativa fica sempre visível no cabeçalho, mesmo com o corpo fechado.
   const [expanded, setExpanded] = useState(true);
   const [sightingsOpen, setSightingsOpen] = useState(false);
@@ -123,15 +125,19 @@ export function WildShapePanel({ character, eligibleBeasts, catalogError, bookBe
   const exitDisabled = !onExit || busy || (actionBudget?.tracked && !actionBudget.exitCost);
 
   const seenIds = (character.beastSightings ?? []).map((sighting) => String(sighting.beastRef.entityId));
-  const sightingsAction = onSaveSightings ? <button type="button" className={styles.sightingsButton} title="Bestas vistas" aria-label={`Bestas vistas: ${seenIds.length} marcada${seenIds.length === 1 ? "" : "s"}. Escolher as que já viu`} onClick={() => setSightingsOpen(true)}>
+  const seenNames = readOnly ? (character.beastSightings ?? []).map(({ beastRef, definition }) => definition?.name
+    ?? [...bookBeasts, ...supplementBeasts].find((beast) => beast.id === String(beastRef.entityId))?.name ?? "Besta indisponível") : [];
+  const sightingsAction = onSaveSightings && !readOnly ? <button type="button" className={styles.sightingsButton} title="Bestas vistas" aria-label={`Bestas vistas: ${seenIds.length} marcada${seenIds.length === 1 ? "" : "s"}. Escolher as que já viu`} onClick={() => setSightingsOpen(true)}>
       <Eye size={18} weight="regular" aria-hidden="true" />
       <span className={styles.sightingsCount}>{seenIds.length}</span>
     </button> : undefined;
   return <>
   <Panel heading="Forma Selvagem" headingLevel={2} action={sightingsAction} collapse={{ expanded, controls: "wild-shape-body", onToggle: () => setExpanded((value) => !value) }}>
     {transformation ? <span className={styles.active}>Transformado</span> : null}
+    {readOnly ? null : <>
     <p className={styles.hint}>Escolha apenas uma besta que este personagem registrou como vista.</p>
     <p className={styles.hint}>{transformation ? "A forma guarda os PV originais e o equipamento para a reversão; efeitos situacionais ficam para decisão da mesa." : "A transformação substitui temporariamente o bloco de atributos da ficha; a mesa confirma o custo de ação antes de salvar."}</p>
+    </>}
     {catalogError ? <InlineStatus tone="error" assertive>{catalogError}</InlineStatus> : null}
     {message ? <InlineStatus tone={message.tone} assertive={message.tone === "error"}>{message.text}</InlineStatus> : null}
 
@@ -145,7 +151,7 @@ export function WildShapePanel({ character, eligibleBeasts, catalogError, bookBe
       <div className={styles.timeControls} aria-label="Duração restante da forma">
         {remainingMinutes === undefined ? <p className={styles.hint}>A duração desta transformação não está registrada; revise o snapshot antes de avançar o tempo.</p> : <>
           <p><strong>Tempo de jogo restante:</strong> {formatMinutes(remainingMinutes)}</p>
-          {onAdvanceTime ? <>
+          {onAdvanceTime && !readOnly ? <>
           <div className={styles.timeButtons}>
             <Button type="button" variant="secondary" disabled={busy || remainingMinutes === 0} busy={busy} onClick={() => void advanceTime(10)}>Avançar 10 min</Button>
             <Button type="button" variant="secondary" disabled={busy || remainingMinutes === 0} onClick={() => void advanceTime(60)}>Avançar 1 h</Button>
@@ -160,8 +166,8 @@ export function WildShapePanel({ character, eligibleBeasts, catalogError, bookBe
       </div>
       {actionBudget?.tracked ? <p className={styles.hint}>Custo para voltar: {availableActionLabel(actionBudget.exitCost) || "nenhuma ação bônus restante"}.</p> : null}
       {actionBudget?.error ? <InlineStatus tone="error">{actionBudget.error}</InlineStatus> : null}
-      <Button type="button" variant="secondary" disabled={exitDisabled} busy={busy} onClick={() => void exit()}>Voltar à forma original</Button>
-    </div> : <form className={styles.form} onSubmit={(event) => { event.preventDefault(); void enter(); }}>
+      {readOnly ? null : <Button type="button" variant="secondary" disabled={exitDisabled} busy={busy} onClick={() => void exit()}>Voltar à forma original</Button>}
+    </div> : readOnly ? <p className={styles.hint}>{seenNames.length ? `Bestas vistas: ${seenNames.join(", ")}.` : "Nenhuma besta marcada como vista."}</p> : <form className={styles.form} onSubmit={(event) => { event.preventDefault(); void enter(); }}>
       <label><span>Besta vista</span><select value={selectedId} onChange={(event) => setSelectedId(event.currentTarget.value)} disabled={busy || available.length === 0}>
       <option value="">Escolha uma besta…</option>{available.map(({ beast }) => <option key={String(beast.id)} value={String(beast.id)}>{beast.name}</option>)}
       </select></label>
@@ -177,7 +183,7 @@ export function WildShapePanel({ character, eligibleBeasts, catalogError, bookBe
       <Button type="submit" disabled={enterDisabled} busy={busy}>Transformar</Button>
     </form>}
   </Panel>
-  {onSaveSightings ? <BeastSightingsModal
+  {onSaveSightings && !readOnly ? <BeastSightingsModal
     open={sightingsOpen}
     onClose={() => setSightingsOpen(false)}
     bookBeasts={bookBeasts}

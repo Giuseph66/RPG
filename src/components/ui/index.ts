@@ -1,6 +1,9 @@
 export { Button } from "./Button/Button";
 export type { ButtonProps, ButtonSize, ButtonVariant } from "./Button/Button";
 
+export { HoldButton } from "./HoldButton/HoldButton";
+export type { HoldButtonProps } from "./HoldButton/HoldButton";
+
 export { IconButton } from "./IconButton/IconButton";
 export type { IconButtonProps } from "./IconButton/IconButton";
 

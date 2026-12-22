@@ -121,6 +121,8 @@ export interface ExpandedBeastPage {
 }
 
 export interface CharacterSheetProps {
+  /** Só leitura (mestre vendo a ficha de alguém): nenhum controle edita e a narrativa aparece na própria ficha. */
+  readonly readOnly?: boolean;
   readonly pdfExportTarget?: HTMLElement | null;
   /** Baixa a ficha completa em JSON (para importar ao criar). Devolve a mensagem de erro, ou nada se deu certo. */
   readonly exportJson?: () => Promise<string | undefined>;

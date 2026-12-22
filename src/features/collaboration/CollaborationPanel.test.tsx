@@ -1,10 +1,12 @@
+import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, mount } from "@components/ui/testUtils";
 import { asAccountId, asEntityId, asRulesetId, asUuid } from "@domain/contracts/ids";
 import { asRevision } from "@domain/contracts/versioning";
-import { err, ok } from "@domain/contracts/errors";
+import { appError, err, ok } from "@domain/contracts/errors";
 import type { MembershipService } from "@application/membership";
 import { CollaborationPanel } from "./CollaborationPanel";
+import { UNLINK_HOLD_MS } from "./UnlinkCharacterModal";
 import type { CollaborationCharacterState, CollaborationPanelProps } from "./types";
 
 type UpdateCharacterParameters = Parameters<NonNullable<CollaborationPanelProps["onUpdateCharacter"]>>;
@@ -27,6 +29,17 @@ function fakeMembership() {
     revokePlayerInviteLink: vi.fn(async () => ok(undefined)),
     acceptPlayerInviteLink: vi.fn(async () => ok({ ...master, accountId: asAccountId(playerSession.uid), role: "player" as const, status: "active" as const })),
   } as unknown as MembershipService;
+}
+
+/** Segura o botão da confirmação aberta por `ms` e solta. */
+async function holdUnlink(ms: number) {
+  const button = [...document.querySelectorAll('[role="dialog"] button')].find((item) => item.textContent?.includes("Segure"))!;
+  vi.useFakeTimers();
+  try {
+    await fireEvent(button, new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    await fireEvent(button, new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+  } finally { vi.useRealTimers(); }
 }
 
 describe("CollaborationPanel", () => {
@@ -171,8 +184,37 @@ describe("CollaborationPanel", () => {
     expect(mounted.container.textContent).toContain("Vinculado a esta campanha");
     const unlink = [...mounted.container.querySelectorAll("button")].find((item) => item.textContent?.includes("Desvincular"));
     await fireEvent(unlink!, new MouseEvent("click", { bubbles: true }));
+    expect(onUnlinkCharacter).not.toHaveBeenCalled();
+    await holdUnlink(UNLINK_HOLD_MS);
     expect(onUnlinkCharacter).toHaveBeenCalledWith(character.id, campaign.id, asRevision(3));
     expect(mounted.container.textContent).toContain("Sem campanha");
+    await mounted.unmount();
+  });
+
+  it("soltar antes do fim não desvincula, e o erro aparece na própria confirmação", async () => {
+    const sheet = { id: asUuid("00000000-0000-4000-8000-000000000014"), name: "Lys", ownerUid: "outro-jogador", campaignId: campaign.id, revision: asRevision(2) };
+    const onUnlinkCharacter = vi.fn(async () => err(appError.storageUnavailable("Sem conexão.")));
+    const mounted = await mount(<CollaborationPanel view="characters" membership={fakeMembership()} session={session} campaigns={[campaign]} characters={[sheet]} onUnlinkCharacter={onUnlinkCharacter} />);
+    await fireEvent([...mounted.container.querySelectorAll("button")].find((item) => item.textContent === "Desvincular")!, new MouseEvent("click", { bubbles: true }));
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).toContain("Lys");
+    expect(dialog.textContent).toContain("continua com o jogador");
+    await holdUnlink(UNLINK_HOLD_MS - 100);
+    expect(onUnlinkCharacter).not.toHaveBeenCalled();
+    await holdUnlink(UNLINK_HOLD_MS);
+    expect(onUnlinkCharacter).toHaveBeenCalledTimes(1);
+    expect(dialog.textContent).toContain("Sem conexão.");
+    await mounted.unmount();
+  });
+
+  it("o mestre abre para leitura qualquer ficha do grupo, inclusive a de um jogador", async () => {
+    const sheet = { id: asUuid("00000000-0000-4000-8000-000000000015"), name: "Lys", ownerUid: "outro-jogador", campaignId: campaign.id, revision: asRevision(2) };
+    const onViewCharacter = vi.fn();
+    const mounted = await mount(<CollaborationPanel view="characters" membership={fakeMembership()} session={session} campaigns={[campaign]} characters={[sheet]} onOpenCharacter={vi.fn()} onViewCharacter={onViewCharacter} />);
+    await fireEvent(mounted.container.querySelector('button[aria-label="Ver ficha de Lys"]')!, new MouseEvent("click", { bubbles: true }));
+    await fireEvent([...mounted.container.querySelectorAll("button")].find((item) => item.textContent === "Ver ficha")!, new MouseEvent("click", { bubbles: true }));
+    expect(onViewCharacter.mock.calls).toEqual([[sheet.id], [sheet.id]]);
+    expect(mounted.container.textContent).not.toContain("Editar ficha");
     await mounted.unmount();
   });
 
