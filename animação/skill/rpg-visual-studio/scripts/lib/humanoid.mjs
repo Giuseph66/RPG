@@ -130,7 +130,7 @@ function corpoFrente(ctx, C, A, P, itens, costas, opts) {
   const roupa = C.roupa ?? {};
   const tun = roupa.tunica;
   const hemY = tun ? barraY(tun.comprimento ?? 'coxa', A) : hy + 0.12 * h;
-  const hemW = hw * (tun ? larguraBarra(tun.comprimento) : 1.02);
+  const hemW = hw * (tun ? larguraBarra(tun.comprimento) + (tun.cauda ?? 0) * 0.45 : 1.02);
   const fendas = !tun?.fenda ? [] : tun.fenda === 'ambas' ? [hemW * 0.4, -hemW * 0.4] : [(tun.fenda === 'R' ? sR : -sR) * hemW * 0.4];
   const fendaTopo = hy + 0.3 * A.coxa;
   const y0 = oy - 0.06 * h;
@@ -255,7 +255,7 @@ function fixPath(d) { return d.replace(/\s+/g, ' ').replace(/L L/g, 'L'); }
 // itens pendurados no cinto: armas apontam para baixo, levemente para fora
 function rotCinto(it) {
   if (it.orientacao && !it.orientacao.mundo) return it.orientacao.angulo ?? 0;
-  return ['espada', 'adaga', 'machado', 'martelo'].includes(it.categoria) ? 170 : 0;
+  return ['espada', 'adaga', 'foice', 'machado', 'martelo'].includes(it.categoria) ? 170 : 0;
 }
 
 function itensCinto(ctx, A, itens, sR, beltY, ww, escala) {
@@ -454,7 +454,13 @@ function braco(ctx, C, A, K, L, g) {
   if (roupa.mangas?.translucida && !mec) {
     const mc = roupa.mangas.cor;
     const w0 = A.antebracoW * 1.1, w1 = A.antebracoW * 2.1;
-    o += `<path id="${ctx.id('manga-veu-' + L)}" d="M${n(ex - w0 / 2)},${n(ey - 0.02 * h)} L${n(ex + w0 / 2)},${n(ey - 0.02 * h)} L${n(ex + w1 / 2)},${n(wy + 0.06 * h)} L${n(ex - w1 / 2)},${n(wy + 0.06 * h)} Z" fill="${ctx.cor(mc)}" fill-opacity=".42" stroke="${mix(mc, '#2b211c', 0.5)}" stroke-width="${n(ctx.iw * 0.8)}" stroke-linejoin="round"/>`;
+    // esvoaçante: pano sobra para fora (frente) ou para baixo quando o braço estende (perfil)
+    const ld = costas !== undefined && g.lado ? -1 : s, sob = (roupa.mangas.esvoacante ?? 0) * h;
+    const P2 = sob
+      ? `M${n(ex - ld * w0 / 2)},${n(ey - 0.1 * h)} L${n(ex + ld * w0 / 2)},${n(ey - 0.1 * h)} C${n(ex + ld * (w0 + sob * 0.5))},${n(ey + 0.2 * h)} ${n(ex + ld * (w0 + sob))},${n(ey + 0.45 * h)} ${n(ex + ld * (w0 * 0.6 + sob * 1.15))},${n(wy + 0.12 * h)} Q${n(ex + ld * (w0 * 0.5 + sob * 0.7))},${n(wy + 0.02 * h)} ${n(ex + ld * (w0 * 0.4 + sob * 0.5))},${n(wy + 0.14 * h)} Q${n(ex + ld * w0 * 0.6)},${n(wy + 0.02 * h)} ${n(ex - ld * w0 / 2)},${n(wy + 0.02 * h)} Z`
+      : `M${n(ex - w0 / 2)},${n(ey - 0.02 * h)} L${n(ex + w0 / 2)},${n(ey - 0.02 * h)} L${n(ex + w1 / 2)},${n(wy + 0.06 * h)} L${n(ex - w1 / 2)},${n(wy + 0.06 * h)} Z`;
+    o += `<path id="${ctx.id('manga-veu-' + L)}" d="${P2}" fill="${ctx.cor(mc)}" fill-opacity="${sob ? 0.6 : 0.42}" stroke="${mix(mc, '#2b211c', 0.5)}" stroke-width="${n(ctx.iw * 0.8)}" stroke-linejoin="round"/>`;
+    if (sob) o += ctx.stroke(`M${n(ex + ld * w0 * 0.5)},${n(ey + 0.1 * h)} C${n(ex + ld * (w0 * 0.6 + sob * 0.4))},${n(ey + 0.3 * h)} ${n(ex + ld * (w0 * 0.6 + sob * 0.6))},${n(ey + 0.5 * h)} ${n(ex + ld * (w0 * 0.5 + sob * 0.7))},${n(wy)}`, ctx.iw * 0.6, roupa.mangas.detalhe ?? mix(mc, '#ffffff', 0.3), 'opacity=".8"');
   }
   if (roupa.braceletes) o += ctx.part(`bracelete-${L}`, rr(ex - A.antebracoW * 0.52, wy - 0.1 * h, A.antebracoW * 1.04, 0.07 * h, 0.02 * h), roupa.braceletes.cor, SOMBRA(roupa.braceletes.cor), { lw: ctx.iw * 1.1, tex: 'metal' });
   const escudo = (itens[`antebraco-${L}`] ?? [])[0];
@@ -539,7 +545,7 @@ function corpoLado(ctx, C, A, P, itens, vista, opts) {
 
   // braço distante (segue o tronco)
   ctx.tint = TINT_LONGE;
-  out.push(`<g transform="${troncoT}">` + braco(ctx, C, A, K, far, { sx: 0, sy, s: 1, a, itens, P, costas: false, acumuloBase: (raiz.rot ?? 0) + a('tronco'), escala }) + '</g>');
+  out.push(`<g transform="${troncoT}">` + braco(ctx, C, A, K, far, { lado: true, sx: 0, sy, s: 1, a, itens, P, costas: false, acumuloBase: (raiz.rot ?? 0) + a('tronco'), escala }) + '</g>');
   // perna distante
   out.push(perna(ctx, C, A, K, far, { hx: 0, hy, kx: 0, ky: hy + A.coxa, ay: hy + A.coxa + A.canela, s: 1, a, lado: true, itens }));
   ctx.tint = null;
@@ -554,9 +560,14 @@ function corpoLado(ctx, C, A, P, itens, vista, opts) {
   const corT = tun?.cor ?? K.camisa ?? K.pele;
   const y0 = oy - 0.04 * h;
   const front = d * 0.55, back = -d * 0.45;
+  // vestido com cauda/fenda: a frente abre e mostra a perna; atrás o tecido arrasta
+  const arrasto = (tun?.cauda ?? 0) * h;
+  const barraDeVestido = arrasto || tun?.fenda
+    ? `C${n(front * 1.0)},${n(hy + 0.35 * h)} ${n(front * 0.5)},${n(hy + A.coxa * 0.9)} ${n(tun.fenda ? front * 0.12 : front * 1.1)},${n(hemY)} Q${n(back * 1.2 - arrasto * 0.5)},${n(hemY + 0.05 * h)} ${n(back * 1.2 * flare - arrasto)},${n(hemY + 0.02 * h)} C${n(back * 1.2 * flare - arrasto * 0.45)},${n(hemY - 0.22 * h)} ${n(back * 1.35 - arrasto * 0.12)},${n(hy + A.coxa * 0.9)} ${n(back * 1.04)},${n(hy)}`
+    : null;
   const torsoD = ctx.prim
     ? `M${n(back)},${n(y0)} L${n(front * 0.9)},${n(y0)} L${n(front)},${n(hy)} L${n(front * 1.12)},${n(hemY)} ${hemPath(back * 1.15, front * 1.12, hemY, tun?.barra === 'rasgada', true, 9)} L${n(back)},${n(hy)} Z`
-    : `M${n(back * 0.95)},${n(y0)} C${n(back * 0.2)},${n(y0 - 0.08 * h)} ${n(front * 0.6)},${n(y0 - 0.06 * h)} ${n(front * 0.82)},${n(y0 + 0.06 * h)} C${n(front * 1.08)},${n(y0 + 0.24 * h)} ${n(front * 1.04)},${n(y0 + 0.56 * h)} ${n(front * 0.86)},${n(waistY)} C${n(front * 0.84)},${n(waistY + 0.16 * h)} ${n(front * 0.92)},${n(hy - 0.1 * h)} ${n(front * 0.92)},${n(hy)} L${n(front * 1.1 * flare)},${n(hemY)} ${hemPath(back * 1.18 * flare, front * 1.1 * flare, hemY, tun?.barra === 'rasgada' && !tun?.fenda, false, 9)} L${n(back * 1.02)},${n(hy)} C${n(back * 1.12)},${n(hy - 0.2 * h)} ${n(back * 0.95)},${n(waistY + 0.1 * h)} ${n(back * 0.88)},${n(waistY)} C${n(back * 1.04)},${n(oy + 0.4 * h)} ${n(back * 1.1)},${n(oy + 0.15 * h)} ${n(back * 0.95)},${n(y0)} Z`;
+    : `M${n(back * 0.95)},${n(y0)} C${n(back * 0.2)},${n(y0 - 0.08 * h)} ${n(front * 0.6)},${n(y0 - 0.06 * h)} ${n(front * 0.82)},${n(y0 + 0.06 * h)} C${n(front * 1.08)},${n(y0 + 0.24 * h)} ${n(front * 1.04)},${n(y0 + 0.56 * h)} ${n(front * 0.86)},${n(waistY)} C${n(front * 0.84)},${n(waistY + 0.16 * h)} ${n(front * 0.92)},${n(hy - 0.1 * h)} ${n(front * 0.92)},${n(hy)} ${barraDeVestido ?? `L${n(front * 1.1 * flare)},${n(hemY)} ${hemPath(back * 1.18 * flare, front * 1.1 * flare, hemY, tun?.barra === 'rasgada' && !tun?.fenda, false, 9)} L${n(back * 1.02)},${n(hy)}`} C${n(back * 1.12)},${n(hy - 0.2 * h)} ${n(back * 0.95)},${n(waistY + 0.1 * h)} ${n(back * 0.88)},${n(waistY)} C${n(back * 1.04)},${n(oy + 0.4 * h)} ${n(back * 1.1)},${n(oy + 0.15 * h)} ${n(back * 0.95)},${n(y0)} Z`;
   T += camadas(ctx, C, A, G);
   T += ctx.part('torso', torsoD, corT, SOMBRA(corT), { tex: 'tecido', padrao: tun?.padrao ? padrao(ctx, tun.padrao, tun.corPadrao ?? '#c9a24a') : null,
     inner: !ctx.prim && tun ? ctx.stroke(`M${n(front * 0.3)},${n(hy + 0.1 * h)} C${n(front * 0.32)},${n(hy + 0.3 * h)} ${n(front * 0.36)},${n(hemY - 0.15 * h)} ${n(front * 0.42)},${n(hemY - 0.05 * h)}`, ctx.iw, SOMBRA(corT)) : '' });
@@ -585,7 +596,7 @@ function corpoLado(ctx, C, A, P, itens, vista, opts) {
   ctx.junta('cabeca', 'tronco', [0.04 * h, A.chinY + 0.04 * h]);
   T += `<g id="${ctx.id('cabeca')}" data-pivot="${n(0.04 * h)},${n(A.chinY + 0.04 * h)}" transform="translate(${n(-0.02 * h)},${n(A.chinY)}) rotate(${n(a('cabeca') + hd.inclinacao)},${n(0.06 * h)},${n(0.04 * h)})">${capuz.tras}${hd.svg}${capuz.frente}${elmo(ctx, A, C, 'lado')}</g>`;
   // braço próximo
-  T += braco(ctx, C, A, K, near, { sx: 0, sy, s: 1, a, itens, P, costas: false, acumuloBase: (raiz.rot ?? 0) + a('tronco'), escala });
+  T += braco(ctx, C, A, K, near, { lado: true, sx: 0, sy, s: 1, a, itens, P, costas: false, acumuloBase: (raiz.rot ?? 0) + a('tronco'), escala });
   for (const arm of C.armadura ?? []) if (arm.tipo === 'ombreiras') T += `<g transform="rotate(${n(a('ombro' + near))},0,${n(sy)})">` + ctx.part(`ombreira-${near}`, `M${n(-A.bracoW)},${n(sy + 0.12 * h)} C${n(-A.bracoW)},${n(sy - 0.18 * h)} ${n(A.bracoW)},${n(sy - 0.18 * h)} ${n(A.bracoW)},${n(sy + 0.12 * h)} Z`, arm.cor, SOMBRA(arm.cor), { tex: arm.material === 'metal' ? 'metal' : 'couro' }) + '</g>';
   T += '</g>';
   out.push(T);

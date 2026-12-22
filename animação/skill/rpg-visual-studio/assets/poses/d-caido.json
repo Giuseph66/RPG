@@ -1,0 +1,29 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "d-caido",
+  "nome": "Caído",
+  "corpo": "dragao",
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "corpo": 2,
+        "dy": 0.6,
+        "pescocoA": -8,
+        "pescocoB": 8,
+        "pescocoS": -6,
+        "cabeca": 4,
+        "mandibula": 10,
+        "olho": 0,
+        "asaAbre": 0.4,
+        "asa": -30,
+        "caudaA": 180,
+        "caudaB": 180,
+        "caudaS": 0,
+        "dpX": 1.05,
+        "dlX": 0.95,
+        "tpX": -0.2,
+        "tlX": -0.42
+      }
+    }
+  }
+}

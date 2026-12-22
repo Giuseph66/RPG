@@ -131,6 +131,15 @@ const DESENHO = {
     return DESENHO.espada(ctx, { ...item, dimensoes: { comprimentoCm: item.dimensoes?.comprimentoCm ?? 38 } }, k);
   },
 
+  foice(ctx, item, k) {
+    // foice curta: cabo reto e lâmina em meia-lua voltada para +x
+    const L = (item.dimensoes?.comprimentoCm ?? 48) * k;
+    const p = item.paleta, w = Math.max(6, L * 0.075), r = L * 0.36, y = -L * 0.34;
+    let g = ctx.part(`${item.id}-cabo`, rr(-w / 2, y - w * 0.4, w, L * 0.56, w * 0.3), p.cabo ?? '#4b3324', sombra(p.cabo ?? '#4b3324'), { tex: 'madeira', lw: ctx.iw * 1.5 });
+    g += ctx.part(`${item.id}-lamina`, `M${n(-w * 0.6)},${n(y)} C${n(-w * 0.8)},${n(y - r * 0.9)} ${n(r * 0.5)},${n(y - r * 1.65)} ${n(r * 1.35)},${n(y - r * 0.55)} C${n(r * 0.75)},${n(y - r * 1.05)} ${n(r * 0.2)},${n(y - r * 0.9)} ${n(w * 0.6)},${n(y)} Z`, p.base, sombra(p.base), { tex: 'metal', lw: ctx.lw * 0.8 });
+    return g;
+  },
+
   machado(ctx, item, k) {
     const L = (item.dimensoes?.comprimentoCm ?? 80) * k;
     const p = item.paleta;

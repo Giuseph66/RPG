@@ -1,6 +1,6 @@
 // Contexto de desenho: IDs com escopo por instância, <defs> e a "parte sombreada"
 // (forma base + crescente de sombra + recorte de luz + textura + contorno).
-import { mix, n } from './util.mjs';
+import { mix, n, mapPath } from './util.mjs';
 
 export const ESTILO_PADRAO = {
   id: 'base',
@@ -20,6 +20,8 @@ export class Ctx {
     this.usados = new Set();
     this.tint = null; // tinta aplicada a membros "distantes"
     this.escala = 1; // escala de cena: contornos e sombras acompanham
+    this.deforma = null; // animação: (nome) => f(x, y) | null, ondula tecido e cabelo
+    this.batida = 0; // animação: graus de batida das asas de fada
     this.juntas = []; // manifesto do rig: { id, pai, pivo, camada }
   }
 
@@ -62,6 +64,12 @@ export class Ctx {
    * opt: { lw, tex, inner, over, noRim, attrs, pivot, escalaLuz }
    */
   part(nome, d, fill, fillS, opt = {}) {
+    const def = this.deforma?.(nome);
+    if (def) {
+      d = mapPath(d, def);
+      const interno = (s) => s && s.replace(/ d="([^"]+)"/g, (_, x) => ` d="${mapPath(x, def)}"`);
+      opt = { ...opt, inner: interno(opt.inner), over: interno(opt.over) };
+    }
     const L = this.estilo.luz;
     const k = `${this.prefix}f${++this.k}`;
     const s = (opt.escalaLuz ?? 1) * this.escala;

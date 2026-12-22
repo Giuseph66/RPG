@@ -1,0 +1,21 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "d-inspirando",
+  "nome": "Inspirando fogo",
+  "corpo": "dragao",
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "corpo": -14,
+        "pescocoA": -112,
+        "pescocoB": -50,
+        "pescocoS": -34,
+        "cabeca": -4,
+        "mandibula": 4,
+        "brilho": 0.7,
+        "asaAbre": 0.8,
+        "asa": 0
+      }
+    }
+  }
+}

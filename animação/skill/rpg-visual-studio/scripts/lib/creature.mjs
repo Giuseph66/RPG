@@ -2,11 +2,13 @@
 // Planos corporais implementados:
 //   quadrupede: canino, urso, felino, cervo, suíno (cabeça, patas, cauda e
 //               adornos configuráveis: galhada, juba, presas, corcova, papada)
+//   dragao:     coluna contínua, asas com membrana, pernas com IK (dragao.mjs)
 //   aracnideo:  cefalotórax + abdômen + 8 patas de 3 segmentos (IK de 2 ossos)
 // Cada parte móvel é um grupo com pivô (rotate) para animação.
 import { Ctx } from './draw.mjs';
 import { rr, ell, capsule, tpath, mix, n, PX_POR_CM, rng } from './util.mjs';
 import { CUSTOM } from './criaturas/index.mjs';
+import { dragao } from './dragao.mjs';
 
 const SOMBRA = (c) => mix(c, '#1e1830', 0.26);
 const TINT = { cor: '#2a2340', forca: 0.28 };
@@ -51,7 +53,7 @@ function franja(lado, F, sinal, i0, i1, amp, passo = 3, R0 = null) {
 }
 const pl = (pts) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${n(x)},${n(y)}`).join(' ');
 
-export const PLANOS_CORPORAIS = ['quadrupede', 'aracnideo'];
+export const PLANOS_CORPORAIS = ['quadrupede', 'aracnideo', 'dragao'];
 
 export function renderCriatura(Cr, opts = {}) {
   const vista = opts.vista ?? 'lado-dir';
@@ -62,7 +64,7 @@ export function renderCriatura(Cr, opts = {}) {
   const avisos = [];
   if (opts.pose && !opts.pose.vistas?.lado) avisos.push(`pose "${opts.pose.id}" sem vista lateral; usando repouso`);
   if (opts.pose?.corpo && opts.pose.corpo !== Cr.corpo) avisos.push(`pose "${opts.pose.id}" é de ${opts.pose.corpo}, não de ${Cr.corpo}`);
-  const r = Cr.corpo === 'aracnideo' ? aracnideo(ctx, Cr, opts) : quadrupede(ctx, Cr, opts);
+  const r = Cr.corpo === 'dragao' ? dragao(ctx, Cr, opts) : Cr.corpo === 'aracnideo' ? aracnideo(ctx, Cr, opts) : quadrupede(ctx, Cr, opts);
   const espelho = vista === 'lado-esq' ? ' transform="scale(-1,1)"' : '';
   const svg = `<g id="${ctx.id('personagem')}" data-criatura="${Cr.id}" data-origem="${Cr.origem?.personagem ?? ''}" data-vista="${vista}" data-pose="${opts.pose?.id ?? 'repouso'}"${espelho}>${r.svg}</g>`;
   return { svg, ctx, avisos, anat: r.anat };

@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "d-sopro",
+  "nome": "Sopro de fogo",
+  "corpo": "dragao",
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "corpo": 4,
+        "dy": 0.05,
+        "pescocoA": -50,
+        "pescocoB": 18,
+        "pescocoS": -26,
+        "cabeca": 16,
+        "mandibula": 34,
+        "brilho": 1,
+        "asaAbre": 0.7,
+        "asa": -10
+      }
+    }
+  }
+}

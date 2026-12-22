@@ -1,0 +1,34 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "d-voando",
+  "nome": "Voando",
+  "corpo": "dragao",
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "dy": -0.6,
+        "corpo": -24,
+        "asaAbre": 1,
+        "asa": -62,
+        "pescocoA": -60,
+        "pescocoB": -10,
+        "cabeca": 10,
+        "caudaA": 160,
+        "caudaB": 120,
+        "caudaS": 0,
+        "dpX": 0.75,
+        "dpY": -1.0,
+        "dpR": 50,
+        "dlX": 0.55,
+        "dlY": -0.95,
+        "dlR": 50,
+        "tpX": -0.55,
+        "tpY": -0.7,
+        "tpR": 60,
+        "tlX": -0.75,
+        "tlY": -0.75,
+        "tlR": 60
+      }
+    }
+  }
+}

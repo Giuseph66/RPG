@@ -75,7 +75,8 @@ export function asas(ctx, C, A, G, vista) {
   };
   if (vista === 'lado') {
     // de perfil as duas asas abrem para trás, a distante mais escura
-    return `<g transform="translate(${n(-0.25 * h)},0) scale(0.8,1)">${asa(-1, 'asa-longe', 0.25)}</g><g transform="translate(${n(-0.1 * h)},${n(-0.05 * h)})">${asa(-1, 'asa-perto')}</g>`;
+    const bt = (f) => (ctx.batida ? ` rotate(${n(ctx.batida * f)},${n(-0.1 * h)},${n(oy + 0.4 * h)})` : '');
+    return `<g transform="translate(${n(-0.25 * h)},0) scale(0.8,1)${bt(0.8)}">${asa(-1, 'asa-longe', 0.25)}</g><g transform="translate(${n(-0.1 * h)},${n(-0.05 * h)})${bt(1)}">${asa(-1, 'asa-perto')}</g>`;
   }
   return asa(-1, 'asa-a') + asa(1, 'asa-b');
 }
@@ -88,10 +89,17 @@ export function camadas(ctx, C, A, G) {
     const top = G.hy - 0.15 * A.h;
     if (G.lado) {
       const f = G.front * 1.15, b = G.back * 1.3;
+      const tun = C.roupa.tunica, arr = (tun.cauda ?? 0) * A.h * 1.12;
+      if (arr || tun.fenda) {
+        // forro: aparece por trás da saia, um pouco mais comprido na cauda
+        const dv = `M${n(b * 0.85)},${n(top)} L${n(f * 0.86)},${n(top)} C${n(f * 1.0)},${n(G.hy + 0.4 * A.h)} ${n(f * 0.75)},${n(G.hy + A.coxa)} ${n(tun.fenda ? f * 0.42 : f * 1.3)},${n(y)} L${n(b * 1.2 - arr)},${n(y + 0.04 * A.h)} C${n(b * 1.2 - arr * 0.4)},${n(y - 0.3 * A.h)} ${n(b * 1.2 - arr * 0.1)},${n(G.hy + A.coxa)} ${n(b * 0.9)},${n(G.hy)} Z`;
+        g += ctx.part(`saia-camada-${i}`, dv, c.cor, SOMBRA(c.cor), { tex: 'tecido' });
+        return;
+      }
       const d = `M${n(b * 0.85)},${n(top)} L${n(f * 0.9)},${n(top)} L${n(f * 1.3)},${n(y)} ${barra(b * 1.25, f * 1.3, y, { rasgada: c.barra === 'rasgada', prim: ctx.prim, seed: 21 + i })} Z`;
       g += ctx.part(`saia-camada-${i}`, d, c.cor, SOMBRA(c.cor), { tex: 'tecido' });
     } else {
-      const w0 = G.hw * 1.02, w1 = G.hw * (larguraBarra(c.comprimento ?? 'tornozelo') + 0.08);
+      const w0 = G.hw * 1.02, w1 = G.hw * (larguraBarra(c.comprimento ?? 'tornozelo') + 0.08 + (C.roupa.tunica.cauda ?? 0) * 0.75);
       const d = `M${n(-w0)},${n(top)} L${n(w0)},${n(top)} L${n(w1)},${n(y)} ${barra(-w1, w1, y, { rasgada: c.barra === 'rasgada', prim: ctx.prim, seed: 21 + i })} Z`;
       g += ctx.part(`saia-camada-${i}`, d, c.cor, SOMBRA(c.cor), { tex: 'tecido',
         inner: ctx.det >= 1 ? ctx.stroke(`M${n(-w1 * 0.4)},${n(G.hy + 0.2 * A.h)} L${n(-w1 * 0.55)},${n(y - 0.1 * A.h)} M${n(w1 * 0.4)},${n(G.hy + 0.2 * A.h)} L${n(w1 * 0.55)},${n(y - 0.1 * A.h)}`, ctx.iw * 0.8, SOMBRA(c.cor)) : '' });

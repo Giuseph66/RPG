@@ -186,7 +186,7 @@ export function fichaCriatura(Cr, lib, { estilo, poses = [] } = {}) {
   const amp = Cr.ampliacaoFicha ?? 1;
   const reg = Cr.regras ?? {};
   body += rotulo(M, 50, `${Cr.nome} · ${reg.tipo ?? ''} ${reg.tamanho ?? ''} · ND ${reg.nd ?? '?'} · v${Cr.versao ?? '?'} · ${Cr.aprovacao ?? 'rascunho'}`, 28, '#2b211c', 'start', 700);
-  const pre = Cr.corpo === 'aracnideo' ? 'a-' : 'q-';
+  const pre = { aracnideo: 'a-', dragao: 'd-' }[Cr.corpo] ?? 'q-';
   const vw = 600, vh = 420, vy = 80;
   [['lado-dir', 'Lateral direita'], ['lado-esq', 'Lateral esquerda']].forEach(([v, t], i) => {
     const x = M + i * (vw + 16);
@@ -224,7 +224,7 @@ export function fichaCriatura(Cr, lib, { estilo, poses = [] } = {}) {
     body += `<rect x="${x}" y="${ry + 12}" width="88" height="46" rx="8" fill="${cor}" stroke="#2b211c" stroke-width="2"/>` + rotulo(x + 44, ry + 40, cor, 11, luminance(cor) > 0.35 ? '#2b211c' : '#f4f3ee', 'middle', 500) + rotulo(x + 44, ry + 76, nome, 11, '#5a554a', 'middle', 500);
   });
   const rx0 = M + Math.max(6, cores.length) * 96 + 30;
-  body += rotulo(rx0, ry, 'Do livro (afeta o visual)', 18, '#2b211c', 'start', 700);
+  body += rotulo(rx0, ry, reg.fonte?.startsWith('Criação própria') ? 'Regras visuais (proposta)' : 'Do livro (afeta o visual)', 18, '#2b211c', 'start', 700);
   const linhas = [`Deslocamento: ${reg.deslocamento ?? '—'}`, ...(reg.tracosVisuais ?? [])];
   if (Cr.sugestao) linhas.push(`Sugestão: ${Cr.sugestao}`);
   linhas.forEach((l, i) => { body += rotulo(rx0, ry + 28 + i * 22, '• ' + l, 15, '#3a352c', 'start', 500); });

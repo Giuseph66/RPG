@@ -1,0 +1,21 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "d-rugindo",
+  "nome": "Rugindo",
+  "corpo": "dragao",
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "corpo": -16,
+        "dy": 0.02,
+        "pescocoA": -95,
+        "pescocoB": -30,
+        "pescocoS": -20,
+        "cabeca": -14,
+        "mandibula": 38,
+        "asaAbre": 1,
+        "asa": -8
+      }
+    }
+  }
+}

@@ -30,7 +30,7 @@ export default {
     return s;
   },
   // cabeça larga, testa alta, perfil côncavo, focinho curto, orelhas pequenas e redondas
-  cabeca({ ctx, u, geo, pal }) {
+  cabeca({ ctx, u, geo, pal, ang }) {
     const { n, mix, S } = u; const { hx, hy, hr } = geo; const pel = pal.pelagem;
     const pelS = pal.sombra ?? u.SOMBRA(pel);
     const forma = 'M-0.95,0.1 C-1.02,-0.8 -0.25,-1.12 0.38,-0.98 C0.62,-0.9 0.7,-0.64 0.95,-0.52 C1.2,-0.42 1.42,-0.42 1.52,-0.26 C1.62,-0.08 1.56,0.2 1.36,0.32 C1.0,0.5 0.55,0.78 0.0,0.82 C-0.6,0.82 -0.92,0.58 -0.95,0.1 Z';
@@ -46,6 +46,15 @@ export default {
       + `<ellipse cx="${n(ex + hr * 0.02)}" cy="${n(ey - hr * 0.02)}" rx="${n(hr * 0.025)}" ry="${n(hr * 0.035)}" fill="#f3ede0" opacity=".85"/>`;
     H += ctx.stroke(`M${n(ex - hr * 0.16)},${n(ey - hr * 0.2)} L${n(ex + hr * 0.2)},${n(ey - hr * 0.13)}`, ctx.iw * 1.3, u.SOMBRA(pelS));
     H += `<ellipse cx="${n(hx + 1.5 * hr)}" cy="${n(hy - 0.2 * hr)}" rx="${n(0.14 * hr)}" ry="${n(0.11 * hr)}" fill="#1e1a1c" stroke="${ctx.line}" stroke-width="${n(ctx.iw * 0.8)}"/>`;
+    const boca = ang.boca ?? 0; // graus de abertura (rugido/mordida); 0 = fechada
+    if (boca > 1) {
+      const r = (x, y) => { const c = Math.cos(boca * Math.PI / 180), e = Math.sin(boca * Math.PI / 180), X = x - 0.62, Y = y - 0.34; return [hx + (0.62 + X * c - Y * e) * hr, hy + (0.34 + X * e + Y * c) * hr].map(n).join(','); };
+      const dente = (x, y, h) => `M${n(hx + x * hr)},${n(hy + y * hr)} L${n(hx + (x + 0.06) * hr)},${n(hy + (y + h) * hr)} L${n(hx + (x + 0.13) * hr)},${n(hy + (y - 0.02) * hr)} Z`;
+      let B = `<path d="M${n(hx + 0.6 * hr)},${n(hy + 0.3 * hr)} L${n(hx + 1.44 * hr)},${n(hy + 0.12 * hr)} L${r(1.36, 0.34)} L${r(0.6, 0.5)} Z" fill="#4a0f16"/>`;
+      B += ctx.part('mandibula', `M${r(0.4, 0.42)} L${r(0.9, 0.38)} L${r(1.34, 0.3)} Q${r(1.5, 0.44)} ${r(1.3, 0.54)} L${r(0.8, 0.72)} L${r(0.3, 0.76)} Z`, pal.focinho, u.SOMBRA(pal.focinho), { lw: ctx.lw * 0.9 });
+      B += `<path d="${dente(1.24, 0.17, 0.2)} ${dente(1.0, 0.24, 0.12)}" fill="#f4ead2" stroke="${ctx.line}" stroke-width="${n(ctx.iw * 0.6)}"/>`;
+      return H + B;
+    }
     H += ctx.stroke(S('M0.85,0.32 Q1.15,0.34 1.4,0.18', hr, hx, hy), ctx.iw, '#2a1a16');
     return H;
   },

@@ -353,7 +353,7 @@ export function cabeca(ctx, C, A, vista, expr) {
         else if (f === 'triste') m = `M0.34,${y + 0.02} Q0.39,${y - 0.02} 0.45,${y}`;
         else m = `M0.35,${y} L0.455,${y}`;
         rosto += `<g id="${ctx.id('boca')}">`;
-        if (f === 'aberta' || f === 'o' || f === 'sorriso-aberto' || f === 'dentes') rosto += ctx.flat(S(`M0.36,${y - 0.02} L0.47,${y - 0.02} L0.46,${y + 0.05} L0.38,${y + 0.04} Z`), COR_BOCA);
+        if (f === 'aberta' || f === 'o' || f === 'sorriso-aberto' || f === 'dentes') rosto += ctx.flat(S(e.boca.fala ? `M0.3,${y - 0.022} L0.478,${y - 0.022} Q0.48,${y + 0.15 * e.boca.abertura} 0.405,${y + 0.15 * e.boca.abertura} Q0.33,${y + 0.12 * e.boca.abertura} 0.3,${y - 0.022} Z` : `M0.36,${y - 0.02} L0.47,${y - 0.02} L0.46,${y + 0.05} L0.38,${y + 0.04} Z`), COR_BOCA, e.boca.fala ? `stroke="${ctx.line}" stroke-width="${n(0.012 * h)}" stroke-linejoin="round"` : '');
         rosto += ctx.stroke(S(m), 0.026 * h, COR_BOCA) + '</g>';
       }
       if (esp.presas) rosto += ctx.flat(S('M0.38,-0.17 L0.4,-0.26 L0.43,-0.17 Z'), '#f1e8d2', `stroke="${ctx.line}" stroke-width="${n(ctx.iw * 0.7)}"`);
@@ -367,7 +367,8 @@ export function cabeca(ctx, C, A, vista, expr) {
     const orelha = () => (o ? ctx.part('orelha', S(o.lado()), pele, peleS, { lw: ctx.lw * 0.8 }) : '') + acessoriosCabeca(ctx, C, h, 'lado', 'orelha');
     if (!longo) out.push(orelha());
     if (hair && hairStyle !== 'careca' && !(C._capuzLevantado && !hair.tras)) {
-      out.push(ctx.part('cabelo', S(hair.lado), hairC, hairS, { tex: 'cabelo' }));
+      out.push(ctx.part('cabelo', S(hair.lado), hairC, hairS, { tex: 'cabelo',
+        inner: hair.linhas?.lado && ctx.det >= 1 ? ctx.stroke(S(hair.linhas.lado), ctx.iw * 0.8, hairS) : '' }));
       for (const [i, x] of (hair.extras?.lado ?? []).entries()) out.push(ctx.part(`cabelo-extra-${i}`, S(x), hairC, hairS, { tex: 'cabelo', lw: ctx.lw * 0.85 }));
     }
     if (longo && orelhaTipo !== 'humana') out.push(orelha());

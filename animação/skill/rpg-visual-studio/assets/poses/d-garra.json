@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "d-garra",
+  "nome": "Golpe de garra",
+  "corpo": "dragao",
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "corpo": -20,
+        "dy": -0.03,
+        "pescocoA": -70,
+        "pescocoB": -10,
+        "cabeca": 18,
+        "mandibula": 24,
+        "dpX": 1.0,
+        "dpY": -0.8,
+        "dpR": -30,
+        "asaAbre": 0.75
+      }
+    }
+  }
+}

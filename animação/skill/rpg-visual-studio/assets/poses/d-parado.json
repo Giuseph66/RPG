@@ -1,0 +1,11 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "d-parado",
+  "nome": "Parado",
+  "corpo": "dragao",
+  "vistas": {
+    "lado": {
+      "angulos": {}
+    }
+  }
+}

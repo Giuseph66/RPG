@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schemas/pose.schema.json",
+  "id": "d-mordida",
+  "nome": "Mordida",
+  "corpo": "dragao",
+  "vistas": {
+    "lado": {
+      "angulos": {
+        "corpo": 10,
+        "dy": 0.08,
+        "dx": 0.15,
+        "pescocoA": -20,
+        "pescocoB": 30,
+        "pescocoS": -20,
+        "pescocoL": 1.1,
+        "cabeca": 26,
+        "mandibula": 30,
+        "asaAbre": 0.5
+      }
+    }
+  }
+}

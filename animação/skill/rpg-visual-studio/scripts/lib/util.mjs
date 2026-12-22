@@ -118,3 +118,33 @@ export function tpath(d, { sx = 1, sy = sx, dx = 0, dy = 0 } = {}) {
 
 export const deg = (r) => (r * 180) / Math.PI;
 export const rad = (d) => (d * Math.PI) / 180;
+
+/**
+ * Aplica f(x, y) -> [x, y] a cada ponto absoluto de um path (H/V viram L).
+ * Comandos relativos (minúsculos) passam intactos: servem a detalhes pequenos.
+ */
+export function mapPath(d, f) {
+  const tokens = d.match(/[A-Za-z]|-?\d*\.?\d+(?:e-?\d+)?/g) ?? [];
+  let out = '', cmd = null, i = 0, cx = 0, cy = 0;
+  while (i < tokens.length) {
+    if (/[A-Za-z]/.test(tokens[i])) { cmd = tokens[i++]; if (cmd.toUpperCase() === 'Z') { out += ' Z'; continue; } }
+    const ar = ARIDADE[cmd.toUpperCase()];
+    if (!ar) { i++; continue; }
+    const v = tokens.slice(i, i + ar).map(Number);
+    i += ar;
+    if (cmd !== cmd.toUpperCase()) { out += ` ${cmd}${v.join(',')}`; continue; }
+    if (cmd === 'H' || cmd === 'V') {
+      if (cmd === 'H') cx = v[0]; else cy = v[0];
+      out += ` L${f(cx, cy).map(n).join(',')}`;
+    } else if (cmd === 'A') {
+      cx = v[5]; cy = v[6];
+      out += ` A${v.slice(0, 5).join(',')},${f(cx, cy).map(n).join(',')}`;
+    } else {
+      const r = [];
+      for (let j = 0; j < ar; j += 2) r.push(...f(v[j], v[j + 1]));
+      cx = v[ar - 2]; cy = v[ar - 1];
+      out += ` ${cmd}${r.map(n).join(',')}`;
+    }
+  }
+  return out.trim();
+}
