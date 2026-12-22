@@ -1,11 +1,11 @@
 ---
 name: rpg-visual-studio
-description: Desenvolve identidade visual original de RPG 2D, personagens modulares, criaturas, equipamentos, cenários e composições consistentes; use para analisar referências, criar ou revisar assets visuais de fantasia e prepará-los para animação.
+description: Desenvolve identidade visual original de RPG 2D, personagens modulares, criaturas, equipamentos, cenários e composições consistentes; use para analisar referências, criar ou revisar assets visuais de fantasia, prepará-los para animação e produzir cenas animadas e dubladas a partir de roteiro.
 ---
 
 # RPG Visual Studio
 
-Crie recursos visuais originais e reutilizáveis para RPG de mesa, em cartoon 2D medieval estilizado com linguagem cutout. O foco atual é identidade visual; não crie histórias, roteiros, diálogos ou acontecimentos. Siga pedidos específicos posteriores e instruções do projeto.
+Crie recursos visuais originais e reutilizáveis para RPG de mesa, em cartoon 2D medieval estilizado com linguagem cutout. O foco é identidade visual e cenas animadas a partir do roteiro do usuário; não crie histórias, diálogos ou acontecimentos sem pedido. Siga pedidos específicos posteriores e instruções do projeto.
 
 ## Comece pelo contexto
 
@@ -21,6 +21,10 @@ Cabeças arredondadas, olhos pequenos e escuros, rostos expressivos simples, cor
 Use preferencialmente SVG editável: grupos com IDs únicos, ordem de camadas e pivôs coerentes para cabeça, rosto, torso, membros, roupas, equipamentos e efeitos. Adapte a anatomia para cada criatura; não imponha rig humanoide. Separe expressão, pose e equipamento da identidade e permita reutilização quando compatível.
 
 Para personagens, registre ID estável, versão, referências, status de aprovação, características confirmadas, propostas e desconhecidas, proporções, cores, equipamentos e diferenças temporárias. Preserve arquivos canônicos e versões aprovadas; salve modificações como novas versões. Mantenha escala, silhueta, rosto e paleta consistentes entre vistas e cenas. Produza vistas independentes quando solicitadas; não simule lateral ou costas espelhando a frente.
+
+## Cenas e dublagem
+
+Para animar um roteiro, gravar vozes ou ajustar uma cena existente, siga [dublagem-e-cenas.md](references/dublagem-e-cenas.md). Os scripts de voz ficam em `animação/skill/rpg-visual-studio/scripts/voz/`.
 
 ## Operação e entrega
 

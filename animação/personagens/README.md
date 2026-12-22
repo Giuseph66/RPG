@@ -37,3 +37,7 @@ personagens/
 - Saias e vestidos longos (Ceelyn, Iris, Kiran) são peça rígida do tronco: em poses de pernas abertas (correr, sentar, ajoelhar) a saia não acompanha as pernas.
 - Asas, capuz levantado e cabelos longos têm vista lateral simplificada.
 - Kiran tem só uma imagem de referência; costas e laterais dele são proposta.
+
+## Vozes
+
+As vozes do elenco ficam em `vozes/` (`vozes.json` e `amostras/`) e valem para todas as cenas. Como gravar: `../.claude/skills/rpg-visual-studio/references/dublagem-e-cenas.md`.

@@ -1,0 +1,69 @@
+{
+  "motor": "Kokoro-82M pt-BR (voz-base) + Qwen3-TTS 1.7B Base (falas), ambos Apache-2.0, locais, em CPU",
+  "vozes": {
+    "aerendir": {
+      "base": {
+        "voz": "pm_alex",
+        "tom": 0.9,
+        "velocidade": 0.98
+      },
+      "amostra": "Eu não trabalho de graça. Se o alvo aparecer, eu atiro. Depois a gente conversa sobre a minha parte."
+    },
+    "amom": {
+      "base": {
+        "voz": "pm_alex",
+        "tom": 1.1,
+        "velocidade": 1.08
+      },
+      "amostra": "Pode vir! Eu já apanhei de coisa bem maior que você, e olha só, continuo aqui, bonito e de pé."
+    },
+    "bromm": {
+      "base": {
+        "voz": "pm_santa",
+        "tom": 0.78,
+        "velocidade": 0.95
+      },
+      "amostra": "Calma, meu filho. Senta aqui, toma um chá, que essa ferida fecha rapidinho. Já vi coisa bem pior."
+    },
+    "ceelyn": {
+      "base": {
+        "voz": "pf_dora",
+        "tom": 0.97,
+        "velocidade": 1.05
+      },
+      "amostra": "Gente, calma, eu sei o que eu tô fazendo! Quer dizer... eu acho que sei. Da última vez quase deu certo!"
+    },
+    "iris": {
+      "base": {
+        "voz": "pf_dora",
+        "tom": 1.3,
+        "velocidade": 1.1
+      },
+      "amostra": "Oi! Aqui em cima! Eu voo, eu brilho, e eu também jogo gelo na cara dos outros. Que dia lindo!"
+    },
+    "khaeron": {
+      "base": {
+        "voz": "pm_alex",
+        "tom": 0.8,
+        "velocidade": 0.9
+      },
+      "amostra": "Você deveria ter se ajoelhado quando teve a chance. Agora, eu vou cobrar com juros. Lentamente."
+    },
+    "kiran": {
+      "base": {
+        "voz": "pm_santa",
+        "tom": 0.95,
+        "velocidade": 0.9
+      },
+      "amostra": "Respira. O corpo sabe o caminho. Quando a mente se cala, o golpe chega antes do pensamento."
+    },
+    "dragao-vermelho-escarlate": {
+      "base": {
+        "voz": "pm_santa",
+        "tom": 0.72,
+        "velocidade": 0.85
+      },
+      "amostra": "Séculos de silêncio... e agora, insetos rastejam pela minha caverna. Eu vou queimar cada um de vocês."
+    }
+  }
+}

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Passo 2: grava cada fala clonando a voz-base criada no passo 1 e confere o texto ouvido com reconhecimento de fala.
-   Uso: falar.py pasta_amostras pasta_falas [ids_de_fala]
-   Cada fala ganha até 3 tomadas; fica a que o reconhecedor entendeu melhor. Gera falas.json com duração e texto ouvido."""
+"""Grava as falas de uma cena com as vozes do elenco e confere o texto (reconhecimento de fala) e o tom (Hz).
+   Uso: gravar.py pasta_vozes_do_elenco pasta_vozes_da_cena [ids_de_fala]
+   A cena traz falas.json: [[id, personagem, texto], ...]. Só regrava texto novo; até 3 tomadas, fica a melhor.
+   Saída: pasta_vozes_da_cena/falas/<id>.wav e falas/falas.json (duração, envelope para a boca, nota, tom)."""
 import json, os, re, sys, time, unicodedata
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -11,7 +12,7 @@ from huggingface_hub import snapshot_download
 from faster_whisper import WhisperModel
 from qwen_tts import Qwen3TTSModel
 torch.set_num_threads(int(os.environ.get("FIOS", "4")))
-E = json.loads((Path(__file__).parent / "elenco.json").read_text()); A, S = Path(sys.argv[1]), Path(sys.argv[2]); S.mkdir(parents=True, exist_ok=True)
+P, C = Path(sys.argv[1]), Path(sys.argv[2]); E = {**json.loads((P / "vozes.json").read_text()), "falas": json.loads((C / "falas.json").read_text())}; A, S = P / "amostras", C / "falas"; S.mkdir(parents=True, exist_ok=True)
 so = sys.argv[3].split(",") if len(sys.argv) > 3 else None
 local = lambda r: snapshot_download(r, local_files_only=True)
 tts = Qwen3TTSModel.from_pretrained(local("Qwen/Qwen3-TTS-12Hz-1.7B-Base"), device_map="cpu", dtype=torch.float32)

@@ -1,0 +1,35 @@
+# Dublagem e cenas a partir de roteiro
+
+## Quem decide o quê
+O usuário entrega o roteiro. Transforme-o em planos, falas, cartas e sons sem mudar história, falas ou desfecho. Se algo conflitar com a ficha ou as regras, avise e proponha; não troque por conta própria. Leia `personagens/<id>/v<atual>/personagem.json` (`ficha`, `combate`, `interpretacao`) antes de animar.
+
+## Dublagem (local, gratuita)
+Kokoro-82M gera a voz-base em português do Brasil; Qwen3-TTS 1.7B Base grava as falas com ela; faster-whisper confere. As vozes são sintéticas: não clone pessoas reais sem consentimento.
+
+- Vozes do elenco: `personagens/vozes/vozes.json` (voz, tom, velocidade) e `personagens/vozes/amostras/`. São as mesmas em todas as cenas. Personagem novo: acrescente ali e rode `vozes_base.py`.
+- Falas da cena: `cenas/<cena>/vozes/falas.json`, `[[id, personagem, texto], ...]`.
+
+```bash
+cd animação; K=skill/rpg-visual-studio/scripts/voz; V=~/.cache/rpg-vozes; export HF_HOME=$V/hf HF_HUB_OFFLINE=1
+$K/instalar.sh                                                             # só na primeira vez (sem HF_HUB_OFFLINE)
+$V/kokoro/venv/bin/python $K/vozes_base.py personagens/vozes [ids]         # só para voz nova ou alterada
+$V/venv/bin/python $K/gravar.py personagens/vozes cenas/<cena>/vozes [ids] # só regrava texto novo
+$V/venv/bin/python $K/conferir.py cenas/<cena> <video.mp4>                 # áudio do vídeo FINAL
+```
+
+Cuidados aprendidos:
+- Meça o tom: homem 85–150 Hz, mulher 160–210 Hz. Só a fada (Iris) é aguda. O `VoiceDesign` do Qwen saiu com sotaque estrangeiro e vozes finas; não use.
+- Palavra embolada se resolve melhor reescrevendo a frase do que repetindo a tomada. Em roteiro do usuário, peça antes de trocar o texto.
+- Não engrosse a voz do dragão na mixagem: ela já é grave e fica ininteligível.
+- Confira sempre o mp4 final; a mixagem já saiu sem vozes uma vez. Reconhecimento de fala não julga sotaque nem emoção: quem aprova é o usuário.
+
+## Cena
+Modelo: `cenas/batalha-dragao-escarlate/` (veja `LEIA-ME.md`). Reaproveite `palco.mjs`, `fx.mjs`, `hud.mjs`, `cenario.mjs`, `render.mjs` e `som.py`.
+
+- Boca visível: close de quem fala ao lado da legenda, com a boca seguindo o envelope da voz.
+- Quem anda para a esquerda usa `-x` no ciclo de passos; senão as pernas andam para trás.
+- Bromm e a forma de urso nunca aparecem juntos.
+- Didático: magia, dados, PV e resistência em cartas, sem tapar a ação.
+- Confira as contas: PV, dano, imunidade, resistência e morte por dano massivo.
+- Antes do render completo, veja quadros de amostra de cada plano; depois, 0 erros e nenhuma carta sobre o título.
+- O mp4 original passa de 100 MB. Para o GitHub, gere `*-leve.mp4` (crf 23).
