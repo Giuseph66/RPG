@@ -23,6 +23,12 @@ Cuidados aprendidos:
 - Não engrosse a voz do dragão na mixagem: ela já é grave e fica ininteligível.
 - Confira sempre o mp4 final; a mixagem já saiu sem vozes uma vez. Reconhecimento de fala não julga sotaque nem emoção: quem aprova é o usuário.
 
+## ElevenLabs (preferida pelo usuário: menos monótona)
+- `audicao_eleven.py` testa vozes, `gravar_eleven.py ... --gravar` grava, `--conta` mostra o saldo. Chave em `.env` (`ELEVENLABS_API_KEY`), nunca no Git. Comandos no `LEIA-ME.md` da cena.
+- Custo: 1 crédito por caractere, contando marcas como `[shouting]`. Filme de 40 falas: cerca de 1.200. Uma conta só; não juntar contas grátis.
+- Plano grátis: só vozes prontas pela API. Voz da biblioteca devolve 402. Publicar: sem fim comercial e com crédito a elevenlabs.io.
+- `eleven_v4` não aceita velocidade: `velocidade` e `grave` são aplicados no computador. `[whispers]` engoliu consoantes na voz do dragão.
+
 ## Cena
 Modelo: `cenas/batalha-dragao-escarlate/` (veja `LEIA-ME.md`). Reaproveite `palco.mjs`, `fx.mjs`, `hud.mjs`, `cenario.mjs`, `render.mjs` e `som.py`.
 

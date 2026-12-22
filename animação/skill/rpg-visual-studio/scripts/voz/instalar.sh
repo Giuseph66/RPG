@@ -3,7 +3,7 @@
 set -euo pipefail
 V=${RPG_VOZES:-$HOME/.cache/rpg-vozes}; mkdir -p "$V/kokoro"; cd "$V"
 [ -d venv ] || uv venv --python 3.12 venv
-uv pip install --python venv/bin/python --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match "torch==2.16.0+cpu" "torchaudio==2.11.1+cpu" qwen-tts==0.1.1 faster-whisper==1.2.1 librosa==1.0.1 scipy soundfile
+uv pip install --python venv/bin/python --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match "torch==2.16.0+cpu" "torchaudio==2.11.1+cpu" qwen-tts==0.1.1 faster-whisper==1.2.1 elevenlabs==2.86.0 librosa==1.0.1 scipy soundfile
 [ -d kokoro/venv ] || uv venv --python 3.12 kokoro/venv
 uv pip install --python kokoro/venv/bin/python kokoro-onnx==0.6.1 soundfile
 for f in kokoro-v1.0.onnx voices-v1.0.bin; do [ -s "kokoro/$f" ] || curl -fL -o "kokoro/$f" "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/$f"; done

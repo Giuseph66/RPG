@@ -1,0 +1,964 @@
+{
+ "quadros": 3573,
+ "fps": 24,
+ "planos": [
+  {
+   "nome": "caminhada",
+   "t": 0,
+   "dur": 5.61
+  },
+  {
+   "nome": "rostos",
+   "t": 5.625,
+   "dur": 2.96
+  },
+  {
+   "nome": "queda",
+   "t": 8.583,
+   "dur": 7.3
+  },
+  {
+   "nome": "guarda",
+   "t": 15.875,
+   "dur": 4.55
+  },
+  {
+   "nome": "marca",
+   "t": 20.417,
+   "dur": 3.3
+  },
+  {
+   "nome": "mira",
+   "t": 23.708,
+   "dur": 2.7
+  },
+  {
+   "nome": "voo da flecha",
+   "t": 26.417,
+   "dur": 4.35
+  },
+  {
+   "nome": "kiran corre",
+   "t": 30.75,
+   "dur": 1.7
+  },
+  {
+   "nome": "rajada de golpes",
+   "t": 32.458,
+   "dur": 4.77
+  },
+  {
+   "nome": "amom",
+   "t": 37.208,
+   "dur": 5.75
+  },
+  {
+   "nome": "forma selvagem",
+   "t": 42.958,
+   "dur": 3.9
+  },
+  {
+   "nome": "urso ataca",
+   "t": 46.875,
+   "dur": 3.6
+  },
+  {
+   "nome": "khaeron",
+   "t": 50.458,
+   "dur": 4.89
+  },
+  {
+   "nome": "rajada e gelo",
+   "t": 55.333,
+   "dur": 5.23
+  },
+  {
+   "nome": "fogo das fadas",
+   "t": 60.583,
+   "dur": 5
+  },
+  {
+   "nome": "orbe cromática",
+   "t": 65.583,
+   "dur": 4.52
+  },
+  {
+   "nome": "inspira",
+   "t": 70.083,
+   "dur": 3.3
+  },
+  {
+   "nome": "sopro",
+   "t": 73.375,
+   "dur": 5.75
+  },
+  {
+   "nome": "medicina",
+   "t": 79.125,
+   "dur": 4.6
+  },
+  {
+   "nome": "cura amom",
+   "t": 83.708,
+   "dur": 9
+  },
+  {
+   "nome": "magias de ceelyn",
+   "t": 92.708,
+   "dur": 6.82
+  },
+  {
+   "nome": "surto 17",
+   "t": 99.542,
+   "dur": 7.01
+  },
+  {
+   "nome": "espirro",
+   "t": 106.542,
+   "dur": 4.3
+  },
+  {
+   "nome": "surto 95",
+   "t": 110.833,
+   "dur": 6.02
+  },
+  {
+   "nome": "todos juntos",
+   "t": 116.833,
+   "dur": 4.6
+  },
+  {
+   "nome": "estocada final",
+   "t": 121.417,
+   "dur": 3.3
+  },
+  {
+   "nome": "era só isso",
+   "t": 124.708,
+   "dur": 2.6
+  },
+  {
+   "nome": "massacre",
+   "t": 127.292,
+   "dur": 7.6
+  },
+  {
+   "nome": "fuga",
+   "t": 134.875,
+   "dur": 5.6
+  },
+  {
+   "nome": "fim",
+   "t": 140.458,
+   "dur": 8.4
+  }
+ ],
+ "sons": [
+  {
+   "t": 0,
+   "som": "ambiente"
+  },
+  {
+   "t": 3.2,
+   "som": "sombra"
+  },
+  {
+   "t": 0.4,
+   "som": "passo"
+  },
+  {
+   "t": 0.72,
+   "som": "passo"
+  },
+  {
+   "t": 1.04,
+   "som": "passo"
+  },
+  {
+   "t": 1.36,
+   "som": "passo"
+  },
+  {
+   "t": 1.68,
+   "som": "passo"
+  },
+  {
+   "t": 2,
+   "som": "passo"
+  },
+  {
+   "t": 2.32,
+   "som": "passo"
+  },
+  {
+   "t": 2.64,
+   "som": "passo"
+  },
+  {
+   "t": 2.96,
+   "som": "passo"
+  },
+  {
+   "t": 3.28,
+   "som": "passo"
+  },
+  {
+   "t": 6.175,
+   "som": "zunido"
+  },
+  {
+   "t": 6.975,
+   "som": "zunido"
+  },
+  {
+   "t": 6.525,
+   "som": "tremor"
+  },
+  {
+   "t": 8.583,
+   "som": "mergulho"
+  },
+  {
+   "t": 9.383,
+   "som": "queda"
+  },
+  {
+   "t": 10.633,
+   "som": "rugido"
+  },
+  {
+   "t": 15.875,
+   "som": "vento"
+  },
+  {
+   "t": 16.495,
+   "som": "espada"
+  },
+  {
+   "t": 16.775,
+   "som": "pose"
+  },
+  {
+   "t": 17.125,
+   "som": "feitico"
+  },
+  {
+   "t": 20.667,
+   "som": "marca"
+  },
+  {
+   "t": 23.808,
+   "som": "corda"
+  },
+  {
+   "t": 24.308,
+   "som": "vento"
+  },
+  {
+   "t": 25.758,
+   "som": "flecha"
+  },
+  {
+   "t": 26.417,
+   "som": "zunido"
+  },
+  {
+   "t": 27.167,
+   "som": "cravada"
+  },
+  {
+   "t": 27.367,
+   "som": "dor"
+  },
+  {
+   "t": 30.75,
+   "som": "corrida"
+  },
+  {
+   "t": 31.6,
+   "som": "garra"
+  },
+  {
+   "t": 31.75,
+   "som": "salto"
+  },
+  {
+   "t": 31.9,
+   "som": "baque"
+  },
+  {
+   "t": 32.578,
+   "som": "soco"
+  },
+  {
+   "t": 32.758,
+   "som": "soco"
+  },
+  {
+   "t": 32.918,
+   "som": "soco"
+  },
+  {
+   "t": 33.058,
+   "som": "soco"
+  },
+  {
+   "t": 33.198,
+   "som": "soco"
+  },
+  {
+   "t": 33.338,
+   "som": "soco"
+  },
+  {
+   "t": 33.458,
+   "som": "soco"
+  },
+  {
+   "t": 33.908,
+   "som": "salto"
+  },
+  {
+   "t": 34.078,
+   "som": "chute"
+  },
+  {
+   "t": 34.258,
+   "som": "dor"
+  },
+  {
+   "t": 37.208,
+   "som": "corrida"
+  },
+  {
+   "t": 37.908,
+   "som": "corte"
+  },
+  {
+   "t": 38.258,
+   "som": "corte"
+  },
+  {
+   "t": 38.628,
+   "som": "estocada"
+  },
+  {
+   "t": 39.008,
+   "som": "garra"
+  },
+  {
+   "t": 39.188,
+   "som": "baque"
+  },
+  {
+   "t": 39.708,
+   "som": "arrasta"
+  },
+  {
+   "t": 43.258,
+   "som": "folhas"
+  },
+  {
+   "t": 44.208,
+   "som": "transforma"
+  },
+  {
+   "t": 44.708,
+   "som": "urso"
+  },
+  {
+   "t": 46.875,
+   "som": "galope"
+  },
+  {
+   "t": 47.975,
+   "som": "garrada"
+  },
+  {
+   "t": 48.405,
+   "som": "garrada"
+  },
+  {
+   "t": 48.975,
+   "som": "mordida"
+  },
+  {
+   "t": 48.175,
+   "som": "dor"
+  },
+  {
+   "t": 50.558,
+   "som": "maldicao"
+  },
+  {
+   "t": 51.458,
+   "som": "carga"
+  },
+  {
+   "t": 51.958,
+   "som": "rajada"
+  },
+  {
+   "t": 55.513,
+   "som": "impacto"
+  },
+  {
+   "t": 56.383,
+   "som": "garra"
+  },
+  {
+   "t": 56.683,
+   "som": "gelo"
+  },
+  {
+   "t": 56.933,
+   "som": "dor"
+  },
+  {
+   "t": 60.683,
+   "som": "asas"
+  },
+  {
+   "t": 62.133,
+   "som": "brilho"
+  },
+  {
+   "t": 62.583,
+   "som": "fadas"
+  },
+  {
+   "t": 63.383,
+   "som": "rugido"
+  },
+  {
+   "t": 65.633,
+   "som": "orbe"
+  },
+  {
+   "t": 66.433,
+   "som": "zunido"
+  },
+  {
+   "t": 66.933,
+   "som": "gelo"
+  },
+  {
+   "t": 67.183,
+   "som": "dor"
+  },
+  {
+   "t": 70.183,
+   "som": "inspira"
+  },
+  {
+   "t": 73.375,
+   "som": "galope"
+  },
+  {
+   "t": 73.925,
+   "som": "fogo"
+  },
+  {
+   "t": 76.325,
+   "som": "transforma"
+  },
+  {
+   "t": 76.975,
+   "som": "baque"
+  },
+  {
+   "t": 77.375,
+   "som": "baque"
+  },
+  {
+   "t": 79.225,
+   "som": "passo"
+  },
+  {
+   "t": 81.525,
+   "som": "baque"
+  },
+  {
+   "t": 84.108,
+   "som": "folhas"
+  },
+  {
+   "t": 84.758,
+   "som": "cura"
+  },
+  {
+   "t": 85.808,
+   "som": "cura"
+  },
+  {
+   "t": 87.308,
+   "som": "espada"
+  },
+  {
+   "t": 90.728,
+   "som": "cura"
+  },
+  {
+   "t": 92.858,
+   "som": "carga"
+  },
+  {
+   "t": 93.208,
+   "som": "flecha"
+  },
+  {
+   "t": 93.658,
+   "som": "impacto"
+  },
+  {
+   "t": 95.058,
+   "som": "maldicao"
+  },
+  {
+   "t": 97.377,
+   "som": "brilho"
+  },
+  {
+   "t": 97.977,
+   "som": "impacto"
+  },
+  {
+   "t": 98.097,
+   "som": "impacto"
+  },
+  {
+   "t": 98.217,
+   "som": "impacto"
+  },
+  {
+   "t": 99.692,
+   "som": "dados"
+  },
+  {
+   "t": 100.692,
+   "som": "dado"
+  },
+  {
+   "t": 101.242,
+   "som": "surto"
+  },
+  {
+   "t": 102.192,
+   "som": "prende"
+  },
+  {
+   "t": 106.802,
+   "som": "espirro"
+  },
+  {
+   "t": 106.892,
+   "som": "penas"
+  },
+  {
+   "t": 108.322,
+   "som": "espirrao"
+  },
+  {
+   "t": 110.883,
+   "som": "dados"
+  },
+  {
+   "t": 111.883,
+   "som": "dado"
+  },
+  {
+   "t": 112.033,
+   "som": "surto"
+  },
+  {
+   "t": 112.383,
+   "som": "trinca"
+  },
+  {
+   "t": 117.383,
+   "som": "flecha"
+  },
+  {
+   "t": 117.583,
+   "som": "cravada"
+  },
+  {
+   "t": 117.883,
+   "som": "rajada"
+  },
+  {
+   "t": 117.983,
+   "som": "impacto"
+  },
+  {
+   "t": 118.333,
+   "som": "chute"
+  },
+  {
+   "t": 118.533,
+   "som": "raio"
+  },
+  {
+   "t": 118.683,
+   "som": "impacto"
+  },
+  {
+   "t": 118.833,
+   "som": "dor"
+  },
+  {
+   "t": 119.033,
+   "som": "impacto"
+  },
+  {
+   "t": 121.467,
+   "som": "salto"
+  },
+  {
+   "t": 122.067,
+   "som": "lento"
+  },
+  {
+   "t": 123.167,
+   "som": "zunido"
+  },
+  {
+   "t": 123.417,
+   "som": "estocada"
+  },
+  {
+   "t": 123.707,
+   "som": "final"
+  },
+  {
+   "t": 124.858,
+   "som": "tremor"
+  },
+  {
+   "t": 128.042,
+   "som": "garra"
+  },
+  {
+   "t": 128.292,
+   "som": "mordida"
+  },
+  {
+   "t": 128.392,
+   "som": "dor"
+  },
+  {
+   "t": 129.592,
+   "som": "garra"
+  },
+  {
+   "t": 129.842,
+   "som": "baque"
+  },
+  {
+   "t": 130.992,
+   "som": "mergulho"
+  },
+  {
+   "t": 131.392,
+   "som": "queda"
+  },
+  {
+   "t": 131.492,
+   "som": "vento"
+  },
+  {
+   "t": 132.192,
+   "som": "tombo"
+  },
+  {
+   "t": 135.475,
+   "som": "vento"
+  },
+  {
+   "t": 137.275,
+   "som": "passo"
+  },
+  {
+   "t": 137.675,
+   "som": "passo"
+  },
+  {
+   "t": 138.075,
+   "som": "passo"
+  },
+  {
+   "t": 138.475,
+   "som": "passo"
+  },
+  {
+   "t": 138.875,
+   "som": "passo"
+  },
+  {
+   "t": 139.275,
+   "som": "passo"
+  },
+  {
+   "t": 139.675,
+   "som": "passo"
+  },
+  {
+   "t": 140.758,
+   "som": "fim"
+  },
+  {
+   "t": 143.058,
+   "som": "lento"
+  },
+  {
+   "t": 143.658,
+   "som": "inspira"
+  },
+  {
+   "t": 146.758,
+   "som": "final"
+  }
+ ],
+ "falas": [
+  {
+   "id": "cam1",
+   "t": 0.9,
+   "quem": "ceelyn",
+   "dur": 3.19
+  },
+  {
+   "id": "cam2",
+   "t": 4.29,
+   "quem": "aerendir",
+   "dur": 1.02
+  },
+  {
+   "id": "ros1",
+   "t": 6.525,
+   "quem": "khaeron",
+   "dur": 1.76
+  },
+  {
+   "id": "que1",
+   "t": 11.183,
+   "quem": "dragao-vermelho-escarlate",
+   "dur": 2.6
+  },
+  {
+   "id": "gua1",
+   "t": 17.375,
+   "quem": "kiran",
+   "dur": 2.75
+  },
+  {
+   "id": "mar1",
+   "t": 20.717,
+   "quem": "aerendir",
+   "dur": 0.86
+  },
+  {
+   "id": "voo1",
+   "t": 28.417,
+   "quem": "dragao-vermelho-escarlate",
+   "dur": 2.05
+  },
+  {
+   "id": "kir1",
+   "t": 30.8,
+   "quem": "kiran",
+   "dur": 1.21
+  },
+  {
+   "id": "kir2",
+   "t": 34.758,
+   "quem": "kiran",
+   "dur": 2.17
+  },
+  {
+   "id": "amo1",
+   "t": 37.308,
+   "quem": "amom",
+   "dur": 2.11
+  },
+  {
+   "id": "amo2",
+   "t": 39.758,
+   "quem": "amom",
+   "dur": 2.9
+  },
+  {
+   "id": "bro1",
+   "t": 43.008,
+   "quem": "bromm",
+   "dur": 2.54
+  },
+  {
+   "id": "kha1",
+   "t": 50.558,
+   "quem": "khaeron",
+   "dur": 4.49
+  },
+  {
+   "id": "kha2",
+   "t": 57.083,
+   "quem": "khaeron",
+   "dur": 3.18
+  },
+  {
+   "id": "iri1",
+   "t": 62.033,
+   "quem": "iris",
+   "dur": 1.9
+  },
+  {
+   "id": "fad1",
+   "t": 64.133,
+   "quem": "dragao-vermelho-escarlate",
+   "dur": 0.73
+  },
+  {
+   "id": "iri2",
+   "t": 65.633,
+   "quem": "iris",
+   "dur": 1.83
+  },
+  {
+   "id": "iri3",
+   "t": 67.663,
+   "quem": "iris",
+   "dur": 2.14
+  },
+  {
+   "id": "ins1",
+   "t": 70.683,
+   "quem": "aerendir",
+   "dur": 0.89
+  },
+  {
+   "id": "med1",
+   "t": 79.375,
+   "quem": "amom",
+   "dur": 1.54
+  },
+  {
+   "id": "med2",
+   "t": 81.625,
+   "quem": "amom",
+   "dur": 1.44
+  },
+  {
+   "id": "cur0",
+   "t": 83.808,
+   "quem": "ceelyn",
+   "dur": 2.16
+  },
+  {
+   "id": "cur1",
+   "t": 86.168,
+   "quem": "bromm",
+   "dur": 2.48
+  },
+  {
+   "id": "cur3",
+   "t": 88.848,
+   "quem": "bromm",
+   "dur": 2.41
+  },
+  {
+   "id": "cur2",
+   "t": 91.458,
+   "quem": "amom",
+   "dur": 0.95
+  },
+  {
+   "id": "fog1",
+   "t": 92.758,
+   "quem": "ceelyn",
+   "dur": 1.2
+  },
+  {
+   "id": "fog2",
+   "t": 94.158,
+   "quem": "khaeron",
+   "dur": 2.49
+  },
+  {
+   "id": "mis1",
+   "t": 96.848,
+   "quem": "ceelyn",
+   "dur": 2.38
+  },
+  {
+   "id": "sur1",
+   "t": 101.242,
+   "quem": "ceelyn",
+   "dur": 3.56
+  },
+  {
+   "id": "sur2",
+   "t": 105.002,
+   "quem": "khaeron",
+   "dur": 1.25
+  },
+  {
+   "id": "esp1",
+   "t": 107.742,
+   "quem": "ceelyn",
+   "dur": 2.8
+  },
+  {
+   "id": "nov1",
+   "t": 112.033,
+   "quem": "ceelyn",
+   "dur": 2.3
+  },
+  {
+   "id": "nov2",
+   "t": 114.533,
+   "quem": "dragao-vermelho-escarlate",
+   "dur": 2.02
+  },
+  {
+   "id": "tod1",
+   "t": 116.883,
+   "quem": "amom",
+   "dur": 1.64
+  },
+  {
+   "id": "est1",
+   "t": 121.967,
+   "quem": "amom",
+   "dur": 1.04
+  },
+  {
+   "id": "era1",
+   "t": 125.208,
+   "quem": "dragao-vermelho-escarlate",
+   "dur": 1.39
+  },
+  {
+   "id": "mas1",
+   "t": 128.692,
+   "quem": "khaeron",
+   "dur": 2.24
+  },
+  {
+   "id": "mas2",
+   "t": 131.642,
+   "quem": "iris",
+   "dur": 1.66
+  },
+  {
+   "id": "fug1",
+   "t": 136.975,
+   "quem": "aerendir",
+   "dur": 1.05
+  },
+  {
+   "id": "fim1",
+   "t": 144.758,
+   "quem": "dragao-vermelho-escarlate",
+   "dur": 2.37
+  }
+ ]
+}

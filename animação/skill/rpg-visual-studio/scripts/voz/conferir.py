@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Confere se cada fala é entendida no áudio FINAL do vídeo. Uso: conferir.py pasta_da_cena video.mp4 [prefixo_do_personagem]"""
-import json, re, subprocess, sys, tempfile, unicodedata
+"""Confere se cada fala é entendida no áudio FINAL do vídeo. Uso: conferir.py pasta_da_cena video.mp4 [prefixo_do_personagem]
+   FALAS=falas-eleven no ambiente confere a gravação da ElevenLabs."""
+import json, os, re, subprocess, sys, tempfile, unicodedata
 from difflib import SequenceMatcher
 from pathlib import Path
 import soundfile as sf
 from huggingface_hub import snapshot_download
 from faster_whisper import WhisperModel
 
-cena = Path(sys.argv[1]); tmp = tempfile.NamedTemporaryFile(suffix='.wav')
+pasta = os.environ.get('FALAS', 'falas'); cena = Path(sys.argv[1]); tmp = tempfile.NamedTemporaryFile(suffix='.wav')
 subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', sys.argv[2], '-vn', '-ac', '1', '-ar', '16000', tmp.name], check=True)
-lt = json.loads((cena / 'linha-do-tempo.json').read_text())
-textos = json.loads((cena / 'vozes/falas/falas.json').read_text())
+lt = json.loads((cena / ('linha-do-tempo.json' if pasta == 'falas' else f'linha-do-tempo-{pasta}.json')).read_text())
+textos = json.loads((cena / 'vozes' / pasta / 'falas.json').read_text())
 audio, sr = sf.read(tmp.name, dtype='float32')
 ouvido = WhisperModel(snapshot_download('Systran/faster-whisper-small', local_files_only=True), device='cpu', compute_type='int8', cpu_threads=4)
 norm = lambda s: re.sub(r'[^a-z ]', '', unicodedata.normalize('NFD', s.lower())).strip()

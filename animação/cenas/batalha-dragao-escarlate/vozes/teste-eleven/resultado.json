@@ -1,0 +1,200 @@
+[
+ {
+  "quem": "aerendir",
+  "nome": "Eric",
+  "id": "cjVigY5qzO86Huf0OWal",
+  "arquivo": "aerendir-eric.mp3",
+  "dur": 2.4,
+  "hz": 111,
+  "nota": 1.0
+ },
+ {
+  "quem": "aerendir",
+  "nome": "Roger",
+  "id": "CwhRBWXzGAHq8TQ4Fs17",
+  "arquivo": "aerendir-roger.mp3",
+  "dur": 2.4,
+  "hz": 84,
+  "nota": 1.0
+ },
+ {
+  "quem": "amom",
+  "nome": "Charlie",
+  "id": "IKne3meq5aSn9XLyUdCD",
+  "arquivo": "amom-charlie.mp3",
+  "dur": 4.3,
+  "hz": 299,
+  "nota": 1.0
+ },
+ {
+  "quem": "amom",
+  "nome": "Liam",
+  "id": "TX3LPaxmHKxFdv7VOQHJ",
+  "arquivo": "amom-liam.mp3",
+  "dur": 4.1,
+  "hz": 296,
+  "nota": 1.0
+ },
+ {
+  "quem": "amom",
+  "nome": "Will",
+  "id": "bIHbv24MWmeRgasZH58o",
+  "arquivo": "amom-will.mp3",
+  "dur": 4.0,
+  "hz": 299,
+  "nota": 1.0
+ },
+ {
+  "quem": "khaeron",
+  "nome": "Callum",
+  "id": "N2lVS1w4EtoT3dr4eOWO",
+  "arquivo": "khaeron-callum.mp3",
+  "dur": 4.7,
+  "hz": 113,
+  "nota": 1.0
+ },
+ {
+  "quem": "khaeron",
+  "nome": "Harry",
+  "id": "SOYHLrjzK2X1ezoPC6cr",
+  "arquivo": "khaeron-harry.mp3",
+  "dur": 4.7,
+  "hz": 132,
+  "nota": 0.95
+ },
+ {
+  "quem": "khaeron",
+  "nome": "Adam",
+  "id": "pNInz6obpgDQGcFmaJgB",
+  "arquivo": "khaeron-adam.mp3",
+  "dur": 4.8,
+  "hz": 109,
+  "nota": 1.0
+ },
+ {
+  "quem": "kiran",
+  "nome": "Brian",
+  "id": "nPczCjzI2devNBz1zQrb",
+  "arquivo": "kiran-brian.mp3",
+  "dur": 3.7,
+  "hz": 99,
+  "nota": 0.94
+ },
+ {
+  "quem": "kiran",
+  "nome": "Bill",
+  "id": "pqHfZKP75CvOlQylNhV4",
+  "arquivo": "kiran-bill.mp3",
+  "dur": 3.9,
+  "hz": 117,
+  "nota": 0.9
+ },
+ {
+  "quem": "kiran",
+  "nome": "George",
+  "id": "JBFqnCBsd6RMkjVDRZzb",
+  "arquivo": "kiran-george.mp3",
+  "dur": 3.8,
+  "hz": 117,
+  "nota": 0.95
+ },
+ {
+  "quem": "ceelyn",
+  "nome": "Laura",
+  "id": "FGY2WhTYpPnrIDTdsKH5",
+  "arquivo": "ceelyn-laura.mp3",
+  "dur": 6.2,
+  "hz": 309,
+  "nota": 1.0
+ },
+ {
+  "quem": "ceelyn",
+  "nome": "Jessica",
+  "id": "cgSgspJ2msm6clMCkdW9",
+  "arquivo": "ceelyn-jessica.mp3",
+  "dur": 6.1,
+  "hz": 328,
+  "nota": 1.0
+ },
+ {
+  "quem": "ceelyn",
+  "nome": "Sarah",
+  "id": "EXAVITQu4vr4xnSDxMaL",
+  "arquivo": "ceelyn-sarah.mp3",
+  "dur": 6.3,
+  "hz": 309,
+  "nota": 1.0
+ },
+ {
+  "quem": "bromm",
+  "nome": "Chris",
+  "id": "iP95p4xoKVk53GoZ742B",
+  "arquivo": "bromm-chris.mp3",
+  "dur": 4.6,
+  "hz": 103,
+  "nota": 0.93
+ },
+ {
+  "quem": "bromm",
+  "nome": "Roger",
+  "id": "CwhRBWXzGAHq8TQ4Fs17",
+  "arquivo": "bromm-roger.mp3",
+  "dur": 4.3,
+  "hz": 116,
+  "nota": 0.94
+ },
+ {
+  "quem": "bromm",
+  "nome": "Brian",
+  "id": "nPczCjzI2devNBz1zQrb",
+  "arquivo": "bromm-brian.mp3",
+  "dur": 4.6,
+  "hz": 101,
+  "nota": 0.94
+ },
+ {
+  "quem": "iris",
+  "nome": "Jessica",
+  "id": "cgSgspJ2msm6clMCkdW9",
+  "arquivo": "iris-jessica.mp3",
+  "dur": 5.0,
+  "hz": 359,
+  "nota": 1.0
+ },
+ {
+  "quem": "iris",
+  "nome": "Laura",
+  "id": "FGY2WhTYpPnrIDTdsKH5",
+  "arquivo": "iris-laura.mp3",
+  "dur": 4.8,
+  "hz": 359,
+  "nota": 1.0
+ },
+ {
+  "quem": "dragao-vermelho-escarlate",
+  "nome": "Adam",
+  "id": "pNInz6obpgDQGcFmaJgB",
+  "arquivo": "dragao-vermelho-escarlate-adam.mp3",
+  "dur": 5.1,
+  "hz": 129,
+  "nota": 0.89
+ },
+ {
+  "quem": "dragao-vermelho-escarlate",
+  "nome": "Callum",
+  "id": "N2lVS1w4EtoT3dr4eOWO",
+  "arquivo": "dragao-vermelho-escarlate-callum.mp3",
+  "dur": 5.7,
+  "hz": 136,
+  "nota": 1.0
+ },
+ {
+  "quem": "dragao-vermelho-escarlate",
+  "nome": "Daniel",
+  "id": "onwK4e9ZLuTAKqWW03F9",
+  "arquivo": "dragao-vermelho-escarlate-daniel.mp3",
+  "dur": 5.9,
+  "hz": 125,
+  "nota": 0.93
+ }
+]

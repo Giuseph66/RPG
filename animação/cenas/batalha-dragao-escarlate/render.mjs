@@ -20,7 +20,8 @@ const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ?
 const lib = carregarBibliotecas(RAIZ), entidades = {};
 for (const id of ['aerendir', 'amom', 'bromm', 'ceelyn', 'iris', 'khaeron', 'kiran']) entidades[id] = carregarPersonagem(join(RAIZ, 'personagens', id) + '@1.1.0').dados;
 for (const id of ['dragao-vermelho-escarlate', 'urso-marrom']) entidades[id] = lerJson(join(RAIZ, 'criaturas', id, 'v1.0.0/criatura.json'));
-const indice = join(AQUI, 'vozes/falas/falas.json'), falas = existsSync(indice) ? lerJson(indice) : {};
+const vozes = arg('falas', 'falas'), linha = vozes === 'falas' ? 'linha-do-tempo.json' : `linha-do-tempo-${vozes}.json`; // --falas falas-eleven: outra gravação, mesma cena
+const indice = join(AQUI, 'vozes', vozes, 'falas.json'), falas = existsSync(indice) ? lerJson(indice) : {};
 const dados = JSON.stringify({ entidades, equipamentos: lib.equipamentos, expressoes: lib.expressoes, poses: lib.poses, estilo: lib.estilos['B-illustrated'], falas });
 
 const saida = resolve(arg('saida', join(tmpdir(), 'rvs-cena'))), esc = +arg('esc', 1), trab = +arg('trab', 5);
@@ -61,7 +62,7 @@ const t0 = Date.now();
 await trabalhador('info', 'info=1');
 if (!info) { console.error('a cena não carregou'); srv.close(); process.exit(1); }
 const { quadros: N, fps } = info;
-if (arg('info')) { writeFileSync(join(AQUI, 'linha-do-tempo.json'), JSON.stringify(info, null, 1) + '\n'); console.log(N, 'quadros', (N / fps).toFixed(1), 's'); srv.close(); process.exit(0); }
+if (arg('info')) { writeFileSync(join(AQUI, linha), JSON.stringify(info, null, 1) + '\n'); console.log(N, 'quadros', (N / fps).toFixed(1), 's'); srv.close(); process.exit(0); }
 let lista;
 if (arg('quadros')) lista = arg('quadros').split(',').map((x) => (x.endsWith('s') ? Math.round(parseFloat(x) * fps) : +x));
 else if (arg('folha')) { lista = []; const [a, b] = String(arg('de', `0-${N / fps}`)).split('-').map(Number); for (let t = a; t < b; t += +arg('folha')) lista.push(Math.round(t * fps)); } else lista = Array.from({ length: N }, (_, i) => i);

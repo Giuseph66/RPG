@@ -30,3 +30,7 @@ Versão vertical (1080×1920, Reels): acrescente `--vertical` ao comando do víd
 ## Vozes
 
 Método, instalação e cuidados: `.claude/skills/rpg-visual-studio/references/dublagem-e-cenas.md` (a partir de `animação/`).
+
+Versão ElevenLabs: `gravar_eleven.py ../../personagens/vozes vozes --gravar` grava em `vozes/falas-eleven/`; depois use `--falas falas-eleven` no `render.mjs` e `python3 som.py saida.wav falas-eleven`. Elenco em `personagens/vozes/elevenlabs.json`, emoções em `vozes/direcao.json`.
+
+Vozes da versão v4 geradas com ElevenLabs (elevenlabs.io), plano grátis: uso não comercial, com este crédito.

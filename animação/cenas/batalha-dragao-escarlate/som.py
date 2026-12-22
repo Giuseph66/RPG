@@ -4,7 +4,7 @@ import json, subprocess, sys, wave
 from pathlib import Path
 import numpy as np
 from scipy.signal import butter, sosfilt, fftconvolve
-SR = 44100; LT = json.loads((Path(__file__).parent / "linha-do-tempo.json").read_text())
+SR = 44100; LT = json.loads((Path(__file__).parent / (f"linha-do-tempo-{sys.argv[2]}.json" if len(sys.argv) > 2 else "linha-do-tempo.json")).read_text())
 DUR = LT["quadros"] / LT["fps"]; N = int(DUR * SR); R = np.random.default_rng(7)
 P = {p["nome"]: p["t"] for p in LT["planos"]}
 mus = np.zeros((N + SR * 4, 2)); efe = np.zeros_like(mus); rev = np.zeros_like(mus)
@@ -158,7 +158,7 @@ rv = np.stack([fftconvolve(rev[:, k], ir[:, k])[:len(rev)] for k in range(2)], 1
 mix = mus * duck * .55 + efe * .9 + rv * .42 * (.4 + .6 * duck); mix = mix[:N]
 mix /= np.percentile(np.abs(mix), 99.7)
 # ------------------------------------------------ dublagem (vozes/falas/*.wav), com a trilha abaixando por baixo
-FALAS = Path(__file__).parent / "vozes/falas"; voz = np.zeros((N, 2)); eco = np.zeros((N, 2))
+FALAS = Path(__file__).parent / "vozes" / (sys.argv[2] if len(sys.argv) > 2 else "falas"); voz = np.zeros((N, 2)); eco = np.zeros((N, 2))
 PAN = {"aerendir": -.22, "amom": .12, "bromm": -.12, "ceelyn": -.18, "iris": .22, "khaeron": .06, "kiran": -.06, "dragao-vermelho-escarlate": .15}
 def le(arq, filtro):  # decodifica, filtra e reamostra pelo ffmpeg
     p = subprocess.run(["ffmpeg", "-v", "error", "-i", str(arq), "-af", filtro, "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True)

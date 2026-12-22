@@ -1,0 +1,86 @@
+{
+ "modelo": "eleven_v4",
+ "vozes": {
+  "aerendir": {
+   "voice_id": "CwhRBWXzGAHq8TQ4Fs17",
+   "nome": "Roger",
+   "teste": "fug1",
+   "estabilidade": 0.5,
+   "velocidade": 0.95
+  },
+  "amom": {
+   "voice_id": "TX3LPaxmHKxFdv7VOQHJ",
+   "nome": "Liam",
+   "teste": "med1",
+   "estabilidade": 0.3,
+   "velocidade": 1.05
+  },
+  "khaeron": {
+   "voice_id": "pNInz6obpgDQGcFmaJgB",
+   "nome": "Adam",
+   "teste": "kha2",
+   "estabilidade": 0.4,
+   "velocidade": 0.95,
+   "preferida": {
+    "nome": "Flavio Francisco",
+    "voice_id": "x6uRgOliu4lpcrqMH3s1",
+    "motivo": "voz da biblioteca: exige plano pago na API"
+   }
+  },
+  "kiran": {
+   "voice_id": "pqHfZKP75CvOlQylNhV4",
+   "nome": "Bill",
+   "teste": "gua1",
+   "estabilidade": 0.5,
+   "velocidade": 0.95,
+   "preferida": {
+    "nome": "Borges",
+    "voice_id": "9pDzHy2OpOgeXM8SeL0t",
+    "motivo": "voz da biblioteca: exige plano pago na API"
+   }
+  },
+  "ceelyn": {
+   "voice_id": "FGY2WhTYpPnrIDTdsKH5",
+   "nome": "Laura",
+   "teste": "sur1",
+   "estabilidade": 0.3,
+   "velocidade": 1,
+   "preferida": {
+    "nome": "Carla",
+    "voice_id": "oJebhZNaPllxk6W0LSBA",
+    "motivo": "voz da biblioteca: exige plano pago na API"
+   }
+  },
+  "bromm": {
+   "voice_id": "iP95p4xoKVk53GoZ742B",
+   "nome": "Chris",
+   "teste": "cur3",
+   "estabilidade": 0.45,
+   "velocidade": 0.9,
+   "preferida": {
+    "nome": "Yuri",
+    "voice_id": "WSBwiRQRmi2mEG7BfKwS",
+    "motivo": "voz da biblioteca: exige plano pago na API"
+   },
+   "grave": 0.92
+  },
+  "iris": {
+   "voice_id": "cgSgspJ2msm6clMCkdW9",
+   "nome": "Jessica",
+   "teste": "iri3",
+   "estabilidade": 0.3,
+   "velocidade": 1.05
+  },
+  "dragao-vermelho-escarlate": {
+   "voice_id": "N2lVS1w4EtoT3dr4eOWO",
+   "nome": "Callum",
+   "teste": "que1",
+   "estabilidade": 0.4,
+   "velocidade": 0.9
+  }
+ },
+ "narrador_ocasional": {
+  "voice_id": "CstacWqMhJQlnfLPxRG4",
+  "nome": "Will - Deep, Smooth and Affectionate"
+ }
+}

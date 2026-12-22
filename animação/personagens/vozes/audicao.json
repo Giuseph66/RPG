@@ -1,0 +1,71 @@
+{
+ "aerendir": {
+  "estabilidade": 0.5,
+  "vozes": {
+   "Eric": "cjVigY5qzO86Huf0OWal",
+   "Roger": "CwhRBWXzGAHq8TQ4Fs17"
+  },
+  "texto": "[whispers] Silêncio. [cold] Nada pessoal."
+ },
+ "amom": {
+  "estabilidade": 0.3,
+  "vozes": {
+   "Charlie": "IKne3meq5aSn9XLyUdCD",
+   "Liam": "TX3LPaxmHKxFdv7VOQHJ",
+   "Will": "bIHbv24MWmeRgasZH58o"
+  },
+  "texto": "[shouting] Ei, lagartixa! Olha pra mim! [desperate] Fica comigo, monge!"
+ },
+ "khaeron": {
+  "vozes": {
+   "Callum": "N2lVS1w4EtoT3dr4eOWO",
+   "Harry": "SOYHLrjzK2X1ezoPC6cr",
+   "Adam": "pNInz6obpgDQGcFmaJgB"
+  },
+  "texto": "[sinister] Encosta em mim de novo. Eu deixo. [shouting] Corram! Corram agora!"
+ },
+ "kiran": {
+  "estabilidade": 0.5,
+  "vozes": {
+   "Brian": "nPczCjzI2devNBz1zQrb",
+   "Bill": "pqHfZKP75CvOlQylNhV4",
+   "George": "JBFqnCBsd6RMkjVDRZzb"
+  },
+  "texto": "[calm] Respirem. Ele também sangra. [determined] Minha vez."
+ },
+ "ceelyn": {
+  "estabilidade": 0.3,
+  "vozes": {
+   "Laura": "FGY2WhTYpPnrIDTdsKH5",
+   "Jessica": "cgSgspJ2msm6clMCkdW9",
+   "Sarah": "EXAVITQu4vr4xnSDxMaL"
+  },
+  "texto": "[panicked] Dezessete? Ah, não. Penas de novo não! [embarrassed] Desculpa! Desculpa, gente!"
+ },
+ "bromm": {
+  "estabilidade": 0.45,
+  "vozes": {
+   "Chris": "iP95p4xoKVk53GoZ742B",
+   "Roger": "CwhRBWXzGAHq8TQ4Fs17",
+   "Brian": "nPczCjzI2devNBz1zQrb"
+  },
+  "texto": "[casual] Com licença, que eu vou trocar de roupa. [friendly] Come, meu filho. É dos bons."
+ },
+ "iris": {
+  "estabilidade": 0.3,
+  "vozes": {
+   "Jessica": "cgSgspJ2msm6clMCkdW9",
+   "Laura": "FGY2WhTYpPnrIDTdsKH5"
+  },
+  "texto": "[giggles] Brilha, grandão! [surprised] Acertei? [excited] Eu acertei!"
+ },
+ "dragao-vermelho-escarlate": {
+  "estabilidade": 0.45,
+  "vozes": {
+   "Adam": "pNInz6obpgDQGcFmaJgB",
+   "Callum": "N2lVS1w4EtoT3dr4eOWO",
+   "Daniel": "onwK4e9ZLuTAKqWW03F9"
+  },
+  "texto": "[menacing] Quem ousa acordar o meu fogo? [evil laugh] Isso faz cócegas."
+ }
+}
