@@ -141,7 +141,8 @@
   "ficha": {
     "nivel": 3,
     "classes": [
-      "Druida"
+      "Druida 2",
+      "Clérigo 1"
     ],
     "subclasse": "Círculo da Lua",
     "antecedente": "Eremita",
@@ -201,5 +202,18 @@
       "alegria"
     ],
     "corMagia": "#8fdc6a"
+  },
+  "interpretacao": {
+    "confirmado": [
+      "Usa varinha, não cajado.",
+      "Bom Fruto dele cura 4 PV por fruto; também cura com espaço de 2º nível.",
+      "Não usa magias de ataque de clérigo; bônus e cura, sim.",
+      "Bromm e o urso são a mesma pessoa: nunca aparecem juntos.",
+      "Levanta os aliados caídos."
+    ],
+    "proposta": [
+      "Jeito de avô: calmo e bem-humorado."
+    ],
+    "voz": "Baixo grave, caloroso, sem pressa."
   }
 }

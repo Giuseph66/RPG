@@ -169,5 +169,15 @@
       "determinacao"
     ],
     "corMagia": "#8a7bd0"
+  },
+  "interpretacao": {
+    "confirmado": [
+      "Monge muito forte.",
+      "Ainda não visto lutando na mesa."
+    ],
+    "proposta": [
+      "Mestre calmo, de poucas palavras."
+    ],
+    "voz": "Grave, firme, pausado."
   }
 }

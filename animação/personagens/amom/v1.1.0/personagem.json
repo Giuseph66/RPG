@@ -158,5 +158,20 @@
       "raiva",
       "dor"
     ]
+  },
+  "ficha": {
+    "pv": 20,
+    "observacao": "Sem ficha no app; PV escolhido pelo usuário em 2026-12-22 para o filme."
+  },
+  "interpretacao": {
+    "confirmado": [
+      "Ataca corpo a corpo.",
+      "Vida de 20 PV no filme."
+    ],
+    "proposta": [
+      "Tiefling: resistência a fogo pela raça.",
+      "Provocador e corajoso; tenta ajudar mesmo sem saber (Medicina)."
+    ],
+    "voz": "Tenor jovem, atrevido."
   }
 }

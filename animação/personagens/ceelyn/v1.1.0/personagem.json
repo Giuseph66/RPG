@@ -211,5 +211,17 @@
       "concentracao"
     ],
     "corMagia": "#6fa8ff"
+  },
+  "interpretacao": {
+    "confirmado": [
+      "Magia caótica: rola o d100 no Surto.",
+      "Roupa mais azul do que roxa.",
+      "Voz não pode ser fina.",
+      "Variar as magias: raio de fogo, mísseis mágicos, raio de bruxa."
+    ],
+    "proposta": [
+      "Impulsiva e engraçada."
+    ],
+    "voz": "Voz feminina média, viva e teatral."
   }
 }

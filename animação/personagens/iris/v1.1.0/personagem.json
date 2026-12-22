@@ -209,5 +209,15 @@
       "determinacao"
     ],
     "corMagia": "#c79bff"
+  },
+  "interpretacao": {
+    "confirmado": [
+      "Voz fina combina, por ser fada.",
+      "Ainda não vista lutando na mesa."
+    ],
+    "proposta": [
+      "Alegre e travessa; luta voando."
+    ],
+    "voz": "Soprano leve e aguda."
   }
 }

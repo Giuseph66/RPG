@@ -220,5 +220,15 @@
       "determinacao"
     ],
     "corMagia": "#8fe0a8"
+  },
+  "interpretacao": {
+    "confirmado": [
+      "Fala pouco.",
+      "Ataca à distância."
+    ],
+    "proposta": [
+      "No filme, abandona o grupo e foge sozinho (baseado no defeito da ficha: só se importa consigo)."
+    ],
+    "voz": "Barítono seco e baixo, frases curtas."
   }
 }

@@ -239,5 +239,14 @@
       "determinacao"
     ],
     "corMagia": "#ff4a3d"
+  },
+  "interpretacao": {
+    "confirmado": [
+      "Ataca à distância e corpo a corpo."
+    ],
+    "proposta": [
+      "Sarcástico e ameaçador."
+    ],
+    "voz": "Barítono grave, lento."
   }
 }
