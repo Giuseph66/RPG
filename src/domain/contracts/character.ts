@@ -46,6 +46,24 @@ export type Alignment =
   | "chaotic-evil"
   | "unaligned";
 
+/** Rótulos em português das tendências (Livro do Jogador, cap. 4). */
+export const ALIGNMENT_LABELS: Readonly<Record<Alignment, string>> = {
+  "lawful-good": "Leal e bom",
+  "neutral-good": "Neutro e bom",
+  "chaotic-good": "Caótico e bom",
+  "lawful-neutral": "Leal e neutro",
+  "true-neutral": "Neutro",
+  "chaotic-neutral": "Caótico e neutro",
+  "lawful-evil": "Leal e mau",
+  "neutral-evil": "Neutro e mau",
+  "chaotic-evil": "Caótico e mau",
+  unaligned: "Sem alinhamento",
+};
+
+export function isAlignment(value: unknown): value is Alignment {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(ALIGNMENT_LABELS, value);
+}
+
 // ---------------------------------------------------------------------------
 // Formação
 // ---------------------------------------------------------------------------
@@ -224,7 +242,14 @@ export interface CastingSourceState {
   /** Lista de classe que valida os feitiços de uma fonte racial/feature, sem trocar seu dono. */
   readonly spellListClassId?: EntityId;
   /** Feitiços individuais concedidos por features e seu pool de uso próprio (ex.: 1/LR). */
-  readonly featureSpellResources?: readonly { readonly spellRef: DefinitionRef; readonly resourceId: Uuid }[];
+  readonly featureSpellResources?: readonly {
+    readonly spellRef: DefinitionRef;
+    readonly resourceId: Uuid;
+    /** Custo base da concessão; fontes antigas continuam custando 1 uso. */
+    readonly amount?: number;
+    /** Custo adicional por nível acima do nível base escolhido em CastRequest.slotLevel. */
+    readonly amountPerSlotLevel?: number;
+  }[];
   /** Ajustes por magia de uma concessão feature; não alteram a SpellDefinition global. */
   readonly featureSpellOverrides?: readonly { readonly spellRef: DefinitionRef; readonly ignoreMaterialComponents?: boolean; readonly concentrationAlternativeMinutes?: number }[];
 }
@@ -274,6 +299,7 @@ export interface ManualAdjustment {
 export interface CharacterSheetDisplay {
   readonly hideRace?: boolean;
   readonly hideClass?: boolean;
+  readonly hideBackground?: boolean;
 }
 
 export interface Character {

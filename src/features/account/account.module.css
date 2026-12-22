@@ -19,6 +19,14 @@
 .profileIdentity h2 { margin: 0; font-family: var(--typography-heading-font-family); font-size: 1.2rem; }
 .profileIdentity p { margin: 0 0 var(--spacing-xs); color: var(--color-text-muted); overflow-wrap: anywhere; }
 .profileEdit { margin-left: auto; }
+.profileEditContent { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; line-height: 1.2; }
+.profileEditIcon { display: block; flex: 0 0 auto; }
+/* Só no celular: no desktop o atalho continua no cabeçalho e no menu lateral. */
+.settingsEntry { display: none; align-items: center; gap: var(--spacing-md); width: 100%; min-height: 3.5rem; padding: var(--spacing-sm) var(--spacing-lg); color: var(--color-secondary); background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: var(--radius-surface); font: inherit; text-align: left; cursor: pointer; }
+.settingsEntry > span { display: grid; flex: 1; min-width: 0; }
+.settingsEntry strong { color: var(--color-text); font-family: var(--typography-heading-font-family); font-size: 1rem; }
+.settingsEntry small { color: var(--color-text-muted); font-size: .84rem; }
+.settingsEntry:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .syncDescription { margin: calc(var(--spacing-sm) * -1) 0 0; color: var(--color-text-muted); font-size: .88rem; }
 .dashboardGrid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(20rem, .8fr); align-items: start; gap: var(--spacing-xl); }
 .primaryColumn, .secondaryColumn { display: grid; gap: var(--spacing-xl); min-width: 0; }
@@ -81,4 +89,27 @@
   .campaignVisual { width: 3rem; height: 3rem; }
   .campaignCard button { grid-column: 1 / -1; width: 100%; }
 }
+@media (max-width: 767px) {
+  .profile + .settingsEntry { display: flex; margin-top: calc(var(--spacing-lg) - var(--spacing-section)); }
+  .settingsList > .preferencesRow { display: none; }
+  .preferencesRow + .settingRow { padding-top: 0; border-top: 0; }
+}
 @media (max-width: 36rem) { .roleChoice { grid-template-columns: 1fr; } }
+
+/* Celular: campos e botões da sessão ocupam a largura toda, empilhados. */
+@media (max-width: 767px) {
+  .session > .actions > button { flex: 1 1 100%; }
+}
+
+/* Desktop: o card usa a largura da tela em duas colunas. */
+@media (min-width: 768px) {
+  /* Sessão ativa: identidade à esquerda, perfil à direita, botões embaixo. */
+  .session { width: 100%; grid-template-columns: minmax(0, 1fr) minmax(0, 26rem); grid-template-rows: auto auto 1fr auto; column-gap: var(--spacing-xl); align-items: start; }
+  .session > .sessionEmail, .session > .sessionMeta { grid-column: 1; }
+  .session > .profileForm { grid-column: 2; grid-row: 1 / span 3; width: 100%; }
+  .session > .actions { grid-column: 1 / -1; grid-row: 4; }
+  .actions > button { min-width: 11rem; }
+  /* Entrar / criar conta: e-mail e senha lado a lado; avisos, papel e botões ocupam a linha toda. */
+  .form { width: 100%; max-width: 56rem; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--spacing-lg); align-items: start; }
+  .form > :not(:has(input[type="email"], input[type="password"], input[type="text"])) { grid-column: 1 / -1; }
+}

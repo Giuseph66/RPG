@@ -84,6 +84,26 @@ describe("resumo da criação", () => {
     expect(summary.conflicts.some((entry) => entry.id === "skill:nature")).toBe(false);
   });
 
+  it("Astuto (Tasha) dobra a proficiência de uma perícia que já se tem: Percepção do Elfo não é conflito", () => {
+    const tasha = asEntityId("tasha-ranger-options");
+    const composed = composeOptionalRuleContent(catalog.rulePack, [tasha], [
+      { supplementId: tasha, optionId: asEntityId("ranger.optional-canny"), selectedFeatureRefs: [ref("ranger.canny"), ref("ranger.roving"), ref("ranger.tireless")] },
+    ]);
+    if (!composed.ok) throw new Error(composed.error.message);
+    const summary = buildCreationSummary({ ...catalog, rulePack: composed.value }, draft({
+      raceRef: ref("elf"), selectedSupplementIds: [tasha], classes: [{ classId: asEntityId("ranger"), level: 1, choices: [] }],
+      choices: [pick("ranger.skills", ["stealth", "survival", "nature"], "ranger"), pick("ranger.canny.skill", ["perception"], "ranger")],
+    }));
+    expect(summary.conflicts.some((entry) => entry.id === "skill:perception")).toBe(false);
+    expect(summary.skills.find((line) => line.id === "perception")).toMatchObject({ expertise: true });
+    // Escolher na classe a mesma perícia que a raça já dá continua sendo conflito (essa escolha seria desperdiçada).
+    const wasted = buildCreationSummary({ ...catalog, rulePack: composed.value }, draft({
+      raceRef: ref("elf"), selectedSupplementIds: [tasha], classes: [{ classId: asEntityId("ranger"), level: 1, choices: [] }],
+      choices: [pick("ranger.skills", ["perception", "survival", "nature"], "ranger")],
+    }));
+    expect(wasted.conflicts.some((entry) => entry.id === "skill:perception")).toBe(true);
+  });
+
   it("mostra o que o antecedente traz e marca o que já vem da classe", () => {
     const base = draft({ raceRef: ref("human"), classes: [{ classId: asEntityId("druid"), level: 1, choices: [] }], choices: [pick("druid.skills", ["medicine", "nature"], "druid")] });
     const hermit = backgroundOverview(catalog, base, "hermit", { skill: (id) => (id === "medicine" ? "Medicina" : id) });

@@ -26,6 +26,7 @@ import type { AvailableAction, RuleResult } from "@domain/contracts/rules";
 
 import type { ActionAttackRoll, ActionCapability, ActionCapabilityKind, ActionCommitResult, ActionCost, ActionIntent, ActionPreview, ActionPreviewDetails, ActionRollDice, ActionSourceRef, ActionSpellRoll, ActionsProps } from "./types";
 import { ABILITY_LABELS, SKILL_ABILITY, SKILL_LABELS } from "@features/character/sheet/mapping";
+import { RationPanel, rationStackOf } from "./RationPanel";
 import { LoadPanel, loadSpeedPenaltyCm, loadTier } from "./LoadPanel";
 import { RestPanel, type RestKind } from "./RestPanel";
 import { readTurnActionBudget, spendTurnActionAfterSuccess, TURN_ACTION_BUDGET_CHANGED, TurnPanel } from "./TurnPanel";
@@ -377,7 +378,7 @@ function resolveSpellInputs(capability: ActionCapability, preview: ActionPreview
   }
 
   if (capability.spellRequiresMaterial) {
-    if (capability.spellMaterialRequiresTrackedItem !== false || (castPreviewOf(preview)?.componentsConsumed.length ?? 0) > 0) {
+    if (!capability.spellReagentName && (capability.spellMaterialRequiresTrackedItem !== false || (castPreviewOf(preview)?.componentsConsumed.length ?? 0) > 0)) {
       ready = false;
       reason ??= capability.spellMaterialRequiresTrackedItem === true || (castPreviewOf(preview)?.componentsConsumed.length ?? 0) > 0
         ? "Este componente exige um item específico do inventário, seleção ainda não disponível nesta revisão."
@@ -396,7 +397,7 @@ function resolveSpellInputs(capability: ActionCapability, preview: ActionPreview
   }
 
   const supportedInputReason = (pending: string) => targetReasonIsSupported(pending)
-    || pending === SPELL_MATERIAL_REQUIRED && capability.spellRequiresMaterial === true && capability.spellMaterialRequiresTrackedItem === false && (castPreviewOf(preview)?.componentsConsumed.length ?? 0) === 0
+    || pending === SPELL_MATERIAL_REQUIRED && capability.spellRequiresMaterial === true && (Boolean(capability.spellReagentName) || capability.spellMaterialRequiresTrackedItem === false && (castPreviewOf(preview)?.componentsConsumed.length ?? 0) === 0)
     || pending === SPELL_CONCENTRATION_REPLACEMENT_REQUIRED && featureCastingOptionSelected && capability.featureCastingOptions?.some((option) => option.kind === "drop-concentration" && option.durationMinutes === 1) === true;
   const knownInputOutcome = capability.kind === "spell"
     && capability.status !== "pending" && capability.status !== "blocked" && capability.status !== "unsupported"
@@ -441,7 +442,7 @@ function ReviewPanel({ capability, preview, state, onConfirm, onCancel, submitti
     && capability.assistedRacialGrant === true
     && restriction === "Alvo e efeito aguardam modelagem estruturada; a entrada permanece bloqueada.")) ?? [];
   const canSelectCurrentCharacter = (targeting?.type === "creature" || targeting?.type === "mixed") && (targeting.count === undefined || targeting.count === 1);
-  const canDeclareSimpleMaterial = capability.spellMaterialRequiresTrackedItem === false && (castPreviewOf(preview)?.componentsConsumed.length ?? 0) === 0;
+  const canDeclareSimpleMaterial = Boolean(capability.spellReagentName) || capability.spellMaterialRequiresTrackedItem === false && (castPreviewOf(preview)?.componentsConsumed.length ?? 0) === 0;
   const canUseFocus = capability.spellAllowsFocus === true && canDeclareSimpleMaterial;
   const unsupportedTargetChoice = targeting?.type === "object"
     || targeting?.type === "point" && targeting.count !== undefined && targeting.count !== 0
@@ -454,7 +455,7 @@ function ReviewPanel({ capability, preview, state, onConfirm, onCancel, submitti
     {targeting?.type === "point" ? <fieldset className={styles.spellDecision}><legend>Ponto escolhido na mesa (cm)</legend>{targetingRestrictions.length ? <ul className={styles.spellRestrictions}>{targetingRestrictions.map((restriction, index) => <li key={`${restriction}-${index}`}>{restriction}</li>)}</ul> : null}<p>Informe a posição inteira da área; nenhum ponto é preenchido automaticamente.</p><div className={styles.spellPointGrid}><Input label="Coordenada X (cm)" type="number" step="1" inputMode="numeric" value={spellInput.pointX} onChange={(event) => onSpellInputChange({ pointX: event.target.value })} /><Input label="Coordenada Y (cm)" type="number" step="1" inputMode="numeric" value={spellInput.pointY} onChange={(event) => onSpellInputChange({ pointY: event.target.value })} /></div></fieldset> : null}
     {canSelectCurrentCharacter ? <fieldset className={styles.spellDecision}><legend>Alvo</legend>{targetingRestrictions.length ? <ul className={styles.spellRestrictions}>{targetingRestrictions.map((restriction, index) => <li key={`${restriction}-${index}`}>{restriction}</li>)}</ul> : null}<label className={styles.featureCastingOption}><input type="checkbox" checked={spellInput.currentCharacterTarget} onChange={(event) => onSpellInputChange({ currentCharacterTarget: event.target.checked, targetVisibilityConfirmed: event.target.checked ? spellInput.targetVisibilityConfirmed : false })} /><span><strong>Selecionar {characterName}</strong><small>Usar a ficha atual como alvo desta magia.</small></span></label>{targeting?.visibilityRequired ? <label className={styles.featureCastingOption}><input type="checkbox" checked={spellInput.targetVisibilityConfirmed} disabled={!spellInput.currentCharacterTarget} onChange={(event) => onSpellInputChange({ targetVisibilityConfirmed: event.target.checked })} /><span><strong>Confirmo que o alvo está visível</strong></span></label> : null}</fieldset> : null}
     {unsupportedTargetChoice ? <InlineStatus tone="warning">{spellInputResolution?.reason ?? "Esta revisão não dispõe de todos os alvos exigidos; nenhuma seleção será inventada."}</InlineStatus> : null}
-    {capability.spellRequiresMaterial ? <fieldset className={styles.spellDecision}><legend>Componente material</legend>{canDeclareSimpleMaterial ? canUseFocus ? <><label className={styles.featureCastingOption}><input type="radio" name={`spell-material-${capability.id}`} checked={spellInput.materialChoice === "material"} onChange={() => onSpellInputChange({ materialChoice: "material" })} /><span><strong>Forneço o componente material real</strong></span></label><label className={styles.featureCastingOption}><input type="radio" name={`spell-material-${capability.id}`} checked={spellInput.materialChoice === "focus"} onChange={() => onSpellInputChange({ materialChoice: "focus" })} /><span><strong>Usarei um foco permitido por esta fonte</strong></span></label></> : <label className={styles.featureCastingOption}><input type="checkbox" checked={spellInput.materialChoice === "material"} onChange={(event) => onSpellInputChange({ materialChoice: event.target.checked ? "material" : "" })} /><span><strong>Confirmo que forneço o componente material real</strong></span></label> : <InlineStatus tone="warning">{spellInputResolution?.reason ?? "Esta magia exige item específico do inventário, ainda sem seleção nesta revisão."}</InlineStatus>}</fieldset> : null}
+    {capability.spellRequiresMaterial ? <fieldset className={styles.spellDecision}><legend>Componente material</legend>{canDeclareSimpleMaterial ? canUseFocus ? <><label className={styles.featureCastingOption}><input type="radio" name={`spell-material-${capability.id}`} checked={spellInput.materialChoice === "material"} onChange={() => onSpellInputChange({ materialChoice: "material" })} /><span><strong>Forneço o componente material real</strong></span></label><label className={styles.featureCastingOption}><input type="radio" name={`spell-material-${capability.id}`} checked={spellInput.materialChoice === "focus"} onChange={() => onSpellInputChange({ materialChoice: "focus" })} /><span><strong>Usarei um foco permitido por esta fonte</strong></span></label></> : <label className={styles.featureCastingOption}><input type="checkbox" checked={spellInput.materialChoice === "material"} onChange={(event) => onSpellInputChange({ materialChoice: event.target.checked ? "material" : "" })} /><span><strong>{capability.spellReagentName ? `Consumir 1 unidade de ${capability.spellReagentName}` : "Confirmo que forneço o componente material real"}</strong></span></label> : <InlineStatus tone="warning">{spellInputResolution?.reason ?? "Esta magia exige item específico do inventário, ainda sem seleção nesta revisão."}</InlineStatus>}</fieldset> : null}
     {capability.featureCastingOptions?.map((option) => <label className={styles.featureCastingOption} key={`${option.kind}-${option.durationMinutes}`}>
       <input type="checkbox" checked={featureCastingOptionSelected} onChange={(event) => onFeatureCastingOptionChange(event.target.checked)} />
       <span><strong>{option.label}</strong><small>Invocação assistida: registre a criatura e encerre-a manualmente após 1 minuto. Sua concentração atual permanece ativa.</small></span>
@@ -465,7 +466,7 @@ function ReviewPanel({ capability, preview, state, onConfirm, onCancel, submitti
     </div>
     {details.explanations.length ? <div className={styles.explanations}><h3>Explicação</h3><ul className={styles.detailList}>{details.explanations.map((explanation, index) => <li key={`${explanation}-${index}`}>{explanation}</li>)}</ul></div> : null}
     {rollOnConfirmReady ? <InlineStatus tone="info">O dado autorizado será rolado ao confirmar. A ficha e o recurso só mudam se a regra for concluída com sucesso.</InlineStatus> : null}
-    {details.pending.length ? <InlineStatus tone="warning" assertive>{details.pending.join(" ")}</InlineStatus> : null}
+    {details.pending.some((reason) => !state.reasons.includes(reason)) ? <InlineStatus tone="warning" assertive>{details.pending.filter((reason) => !state.reasons.includes(reason)).join(" ")}</InlineStatus> : null}
     {state.reasons.length && state.status !== "available" ? <InlineStatus tone={state.status === "pending" ? "warning" : "error"} assertive>{state.reasons.join(" ")}</InlineStatus> : null}
     <div className={styles.provenance}><h3>Fonte</h3>{(capability.sourceRefs?.length || details.sources.length) ? <ul className={styles.detailList}>{[...(capability.sourceRefs ?? []), ...details.sources].filter((source): source is ActionSourceRef => Boolean(source)).map((source, index) => <li key={`${sourceLabel(source)}-${index}`}>{sourceLabel(source)}</li>)}</ul> : <p className={styles.muted}>Fonte não registrada.</p>}</div>
     <div className={styles.confirmRow}><Button size="lg" disabled={disabled} disabledReason={disabledReason} busy={submitting} onClick={onConfirm}>Confirmar execução</Button></div>
@@ -757,7 +758,7 @@ function groupOf(capability: ActionCapability): CapabilityGroup {
   return "spells";
 }
 
-export function Actions({ character, derived, dice, capabilities = [], previews, availableActions, status = "idle", error, title = "Ações", onIntent, onCancel, onOpenConditions, attackRolls = [], unequippedWeapons = [], spellRolls = [], restInfo, carrying, walkSpeedCm, onOpenInventory, historyPanel }: ActionsProps) {
+export function Actions({ character, derived, dice, capabilities = [], previews, availableActions, status = "idle", error, title = "Ações", onIntent, onCancel, onOpenConditions, attackRolls = [], unequippedWeapons = [], spellRolls = [], restInfo, carrying, walkSpeedCm, onOpenInventory, onEatRation, historyPanel }: ActionsProps) {
   const [selectedId, setSelectedId] = useState<string>();
   const [openGroup, setOpenGroup] = useState<CapabilityGroup>();
   const [skillsOpen, setSkillsOpen] = useState(false);
@@ -957,6 +958,10 @@ export function Actions({ character, derived, dice, capabilities = [], previews,
 
     {carrying ? <Panel id="load-title" title="Carga" tagline="Sobrecarga">
       <LoadPanel carrying={carrying} onOpenInventory={onOpenInventory} />
+    </Panel> : null}
+
+    {onEatRation || rationStackOf(character).total > 0 ? <Panel id="rations-title" title="Rações" tagline="Comida de viagem">
+      <RationPanel key={String(character.id)} character={character} onEatRation={onEatRation} />
     </Panel> : null}
 
     <ActivityPanel dice={dice} />

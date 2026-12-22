@@ -3,6 +3,7 @@ import { asCentimeters, asCopperPieces } from "@domain/contracts/primitives";
 import { isEntityId, type EntityId } from "@domain/contracts/ids";
 import { RULESET_ID, spellId, spellSource } from "./common";
 import { EXTRACTED_PHB_SPELLS, type ExtractedBookSpell } from "./spells-book-catalog";
+import { xanatharSpells } from "./xanathar";
 
 const classes = (...ids: string[]): readonly EntityId[] => ids.map(spellId);
 const instant = { kind: "instantaneous" as const, endTriggers: [] as const };
@@ -15,7 +16,7 @@ const schoolByPtBr: Readonly<Record<string, SpellDefinition["school"]>> = {
 function extractedCastingTime(value: ExtractedBookSpell["castingTime"]): SpellDefinition["castingTime"] {
   if (value.includes("ação bônus")) return { kind: "bonus-action" };
   if (value.includes("reação")) return { kind: "reaction" };
-  if (value.includes("minuto")) return { kind: "minutes", amount: 1, unit: "minute" };
+  if (value.includes("minuto")) return { kind: "minutes", amount: Number(value.match(/^\d+/)?.[0] ?? 1), unit: "minute" };
   if (value.includes("hora")) return { kind: "hours", amount: 1, unit: "hour" };
   return { kind: "action" };
 }
@@ -125,12 +126,96 @@ export const spells: readonly SpellDefinition[] = [
   },
 ] as const;
 
+/** Alcance, duração e alvo conferidos no capítulo 11. Efeitos sobre o cenário
+ * ou outras criaturas são resolvidos na mesa, sem alterar os PV do conjurador. */
+const disciplineSpells: Readonly<Record<string, readonly [
+  range: number | "self" | "touch", minutes: number, target: "self" | "point" | "creature", effect: string,
+]>> = {
+  "ilusao-menor": [900, 1, "point", "Crie um som ou a imagem de um objeto de até 1,5 m de lado. Interação física revela a imagem."],
+  escuridao: [1800, 10, "point", "Escuridão mágica em uma esfera de 4,5 m de raio, inclusive contra visão no escuro."],
+  "visao-no-escuro": ["touch", 480, "creature", "A criatura tocada ganha visão no escuro com alcance de 18 m."],
+  "passos-sem-pegadas": ["self", 60, "self", "Criaturas escolhidas a até 9 m recebem +10 em Furtividade e não deixam rastros comuns."],
+  silencio: [3600, 10, "point", "Uma esfera de 6 m de raio impede sons e componentes verbais. Criaturas inteiramente dentro ficam surdas e imunes a dano trovejante."],
+  "maos-flamejantes": ["self", 0, "self", "Cone de 4,5 m. Destreza reduz 3d6 de fogo à metade."],
+  "onda-trovejante": ["self", 0, "self", "Cubo de 4,5 m. Constituição reduz 2d8 trovejante à metade e evita o empurrão de 3 m."],
+  "lufada-de-vento": ["self", 1, "self", "Linha de 18 m por 3 m. Força evita o empurrão de 4,5 m no início do turno."],
+  despedacar: [1800, 0, "point", "Esfera de 3 m de raio. Constituição reduz 3d8 trovejante à metade."],
+  "imobilizar-pessoa": [1800, 1, "creature", "Humanoide visível faz resistência de Sabedoria contra paralisia e repete ao final de cada turno."],
+  "forma-gasosa": ["touch", 60, "creature", "A criatura voluntária vira névoa, voa 3 m e pode atravessar frestas."],
+  voo: ["touch", 10, "creature", "Uma criatura voluntária ganha deslocamento de voo de 18 m."],
+  "pele-de-pedra": ["touch", 60, "creature", "Resistência a dano contundente, cortante e perfurante de ataques não mágicos."],
+  "muralha-de-fogo": [3600, 1, "point", "Escolha a face quente da muralha. Ao surgir, Destreza reduz 5d8 de fogo à metade."],
+  "muralha-de-pedra": [3600, 10, "point", "Modele dez painéis de pedra. A muralha se torna permanente ao completar a concentração."],
+  "cone-de-frio": ["self", 0, "self", "Cone de 18 m. Constituição reduz 8d8 de frio à metade."],
+};
+
+function structureDisciplineSpell(spell: SpellDefinition): SpellDefinition {
+  const rule = disciplineSpells[spell.id];
+  if (!rule) return spell;
+  const [range, minutes, type, description] = rule;
+  const endTriggers = spell.concentration ? [{ kind: "concentration-ends" as const }] : [];
+  return {
+    ...spell,
+    range: typeof range === "number" ? { kind: "distance", distanceCm: asCentimeters(range), origin: "point-chosen-in-range" } : { kind: range },
+    duration: minutes === 0 ? instant : minutes >= 60
+      ? { kind: "hours", amount: minutes / 60, unit: "hour", endTriggers }
+      : { kind: "minutes", amount: minutes, unit: "minute", endTriggers },
+    components: spell.id === "pele-de-pedra" && spell.components.material
+      ? { ...spell.components, material: { ...spell.components.material, costCp: asCopperPieces(10000) } }
+      : spell.components,
+    targetType: { type, ...(type === "point" ? {} : { count: 1 }), restrictions: [description], visibilityRequired: spell.id === "imobilizar-pessoa" },
+    effects: [{ kind: "narrative", description }],
+    automationStatus: "assisted",
+    pendingDecisionIds: [],
+  };
+}
+
+/** Magias do livro básico concedidas pelas novas características e invocações.
+ * A mesa escolhe os alvos externos. Componentes e concentração continuam validados. */
+const grantedSpellRules: Readonly<Record<string, readonly [number | "self" | "touch" | "special", number, string, number?]>> = {
+  "respirar-na-agua": [900, 1440, "Até dez criaturas voluntárias passam a respirar também debaixo d’água."],
+  "movimentacao-livre": ["touch", 60, "A criatura voluntária ignora terreno difícil e restrições mágicas ao movimento."],
+  invisibilidade: ["touch", 60, "A criatura tocada e seu equipamento ficam invisíveis até atacar ou conjurar uma magia."],
+  luz: ["touch", 60, "Um objeto emite luz plena a 6 m e penumbra nos 6 m seguintes."],
+  "chama-sagrada": [1800, 0, "Destreza evita dano radiante de 1d8, com mais 1d8 nos níveis 5, 11 e 17."],
+  estabilizar: ["touch", 0, "Estabilize uma criatura viva a 0 PV, exceto constructos e mortos-vivos."],
+  augurio: ["self", 0, "O mestre revela um presságio sobre uma ação planejada para os próximos 30 minutos.", 2500],
+  clarividencia: [150000, 10, "Crie um sensor invisível para ouvir ou ver em local conhecido ou evidente.", 10000],
+  comando: [1800, -1, "Uma palavra comanda o próximo turno do alvo se ele falhar na resistência de Sabedoria."],
+  "conjurar-animais": [1800, 60, "Espíritos feéricos tomam formas de bestas em espaços livres visíveis."],
+  "forma-eterea": ["self", 480, "Entre na fronteira do Plano Etéreo até encerrar a magia."],
+  sonho: ["special", 480, "Um mensageiro se comunica com uma criatura adormecida no mesmo plano."],
+  videncia: ["self", 10, "Observe e escute um local ou criatura no mesmo plano conforme as regras de vidência.", 100000],
+};
+
+function structureGrantedSpell(spell: SpellDefinition): SpellDefinition {
+  const rule = grantedSpellRules[spell.id];
+  if (!rule) return spell;
+  const [range, minutes, description, cost] = rule;
+  const endTriggers = spell.concentration ? [{ kind: "concentration-ends" as const }] : [];
+  return {
+    ...spell,
+    range: typeof range === "number" ? { kind: "distance", distanceCm: asCentimeters(range), origin: "caster" } : { kind: range },
+    duration: minutes === -1 ? { kind: "rounds", amount: 1, unit: "round", endTriggers }
+      : minutes === 0 ? instant : minutes >= 60
+      ? { kind: "hours", amount: minutes / 60, unit: "hour", endTriggers }
+      : { kind: "minutes", amount: minutes, unit: "minute", endTriggers },
+    components: cost && spell.components.material
+      ? { ...spell.components, material: { ...spell.components.material, costCp: asCopperPieces(cost) } } : spell.components,
+    targetType: { type: "mixed", restrictions: [], visibilityRequired: false, manualResolution: true },
+    effects: [{ kind: "narrative", description }],
+    automationStatus: "assisted", pendingDecisionIds: [],
+  };
+}
+
 const structuredNames = new Set(spells.map((spell) => spell.name.toLocaleLowerCase("pt-BR")));
 
 /** Catálogo do livro completa as listas de classe; registros estruturados têm precedência pelo nome. */
 const assistedBookSpells = EXTRACTED_PHB_SPELLS
   .filter((entry) => !structuredNames.has(entry.name.toLocaleLowerCase("pt-BR")))
-  .map(assistedFromBook);
+  .map(assistedFromBook)
+  .map(structureDisciplineSpell)
+  .map(structureGrantedSpell);
 
 /** Truques ganham `<classe>-cantrip` para escolhas fora da classe, ex.: truque de mago do Alto Elfo. */
 function withClassCantripTags(spell: SpellDefinition): SpellDefinition {
@@ -138,7 +223,7 @@ function withClassCantripTags(spell: SpellDefinition): SpellDefinition {
   return { ...spell, tags: [...new Set([...spell.tags, ...spell.classes.map((classId) => `${String(classId)}-cantrip`)])] };
 }
 
-export const SPELL_DEFINITIONS: readonly SpellDefinition[] = [...spells, ...assistedBookSpells].map(withClassCantripTags);
+export const SPELL_DEFINITIONS: readonly SpellDefinition[] = [...spells, ...assistedBookSpells, ...xanatharSpells].map(withClassCantripTags);
 export const spellsById: ReadonlyMap<EntityId, SpellDefinition> = new Map(SPELL_DEFINITIONS.map((spell) => [spell.id, spell]));
 
 export function findSpell(spellIdValue: string): SpellDefinition | undefined {
@@ -153,7 +238,8 @@ export const SPELL_CATALOG_COVERAGE = {
   status: "partial" as const,
   sourceId: RULESET_ID,
   includedIds: SPELL_DEFINITIONS.map((spell) => spell.id),
-  unresolved: "As demais magias e listas do capítulo 11 ainda aguardam catalogação campo a campo a partir do PDF local.",
+  unresolved: "Descrições e efeitos de Xanathar aguardam revisão semântica; metadados e listas de classe estão disponíveis no catálogo privado.",
+  supplementalSourceIds: ["xanathar-guide-to-everything"],
 } as const;
 
 /** Atributos da fonte de classe; origem racial/característica é resolvida por SPELL-002. */

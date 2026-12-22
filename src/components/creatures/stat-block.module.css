@@ -28,7 +28,7 @@
 .summary div { min-width: 0; padding: .35rem .5rem; background: rgba(0, 0, 0, .2); border-radius: var(--radius-control); }
 .summary dt { color: var(--color-text-muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; }
 .summary dd { margin: .1rem 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
-.speedLine, .sections p, .section p { margin: 0; line-height: 1.45; }
+.speedLine, .sections p, .section p { margin: 0; line-height: 1.45; white-space: pre-wrap; }
 .speedLine strong, .sections strong { color: #e3bd82; }
 .disabledSpeeds { color: var(--color-text-muted); font-style: italic; }
 .abilities { overflow-x: auto; }
@@ -43,7 +43,7 @@
 .section { display: grid; gap: .3rem; min-width: 0; }
 .section h3 { margin: 0; padding-top: .35rem; color: #e3bd82; border-top: 1px solid color-mix(in srgb, var(--color-secondary) 35%, transparent); font-size: .87rem; letter-spacing: .04em; text-transform: uppercase; }
 .traits, .spells { display: grid; gap: .35rem; margin: 0; padding-left: 1.1rem; }
-.traits li, .spells li { line-height: 1.45; }
+.traits li, .spells li { line-height: 1.45; white-space: pre-wrap; }
 .traits strong { color: #f0d5a3; }
 .actionMeta { display: block; margin-top: .12rem; color: var(--color-text-muted); font-size: .83rem; }
 .meta { color: var(--color-text-muted); font-size: .85rem; }
@@ -93,4 +93,29 @@
   .header > .badges { grid-column: 2; }
   .header > .identity:first-child, .header > .identity:first-child ~ .badges { grid-column: 1 / -1; }
   .avatar { width: 3.25rem; height: 3.25rem; grid-row: span 2; align-self: start; }
+}
+
+/* Visão do mestre: tabela com modificador e resistência; perícias em grade com o bônus final. Proficiente = fundo dourado. */
+.rollAbilities .rowLabel { width: 3.1rem; padding: .25rem .35rem .25rem 0; color: var(--color-text-muted); background: none; border: 0; font-size: .66rem; font-weight: 700; letter-spacing: .05em; text-align: left; text-transform: uppercase; }
+.rollAbilities .score { display: block; }
+.rollAbilities .mod { display: block; color: var(--color-text-muted); font-size: .76rem; font-weight: 600; }
+.rollAbilities tbody tr + tr td { border-top: 2px solid rgba(13, 14, 15, .9); }
+.rollAbilities td[data-tone="proficient"], .rollSkills li[data-tone="proficient"] { color: #f6dfb1; background: color-mix(in srgb, var(--color-secondary) 24%, rgba(0, 0, 0, .22)); }
+.rollAbilities td[data-tone="penalty"], .rollSkills li[data-tone="penalty"] { color: #ffc2b8; background: color-mix(in srgb, var(--color-hp, #c0392b) 26%, rgba(0, 0, 0, .22)); }
+.rollSkills { display: grid; gap: .35rem; min-width: 0; }
+.rollHeading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: 0; }
+.rollHeading strong { color: #e3bd82; }
+.rollLegends { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: .2rem .6rem; }
+.swatch.swatchPenalty { background: color-mix(in srgb, var(--color-hp, #c0392b) 50%, transparent); border-color: color-mix(in srgb, var(--color-hp, #c0392b) 80%, transparent); }
+.rollLegend { display: inline-flex; align-items: center; gap: .3rem; color: var(--color-text-muted); font-size: .74rem; }
+.swatch { width: .7rem; height: .7rem; background: color-mix(in srgb, var(--color-secondary) 45%, transparent); border: 1px solid color-mix(in srgb, var(--color-secondary) 75%, transparent); border-radius: 2px; }
+.rollSkills ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr)); gap: .25rem; margin: 0; padding: 0; list-style: none; }
+.rollSkills li { display: flex; align-items: baseline; justify-content: space-between; gap: .35rem; min-width: 0; padding: .22rem .45rem; background: rgba(0, 0, 0, .2); border-radius: var(--radius-control); font-size: .84rem; line-height: 1.3; overflow-wrap: normal; }
+.skillName { min-width: 0; }
+.skillName small { margin-left: .3rem; color: var(--color-text-muted); font-size: .64rem; letter-spacing: .05em; white-space: nowrap; }
+.rollSkills li strong { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) {
+  .rollSkills ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rollSkills li { align-items: center; }
+  .skillName small { display: block; margin-left: 0; line-height: 1.1; }
 }

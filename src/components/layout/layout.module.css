@@ -22,6 +22,8 @@
 .roleBadge[data-connection="pending"] { border-color: color-mix(in srgb, var(--color-warning) 70%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-warning) 14%, transparent); }
 .roleBadge[data-connection="error"] { border-color: color-mix(in srgb, var(--color-danger) 70%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-danger) 14%, transparent); }
 .headerSettingsButton { flex-shrink: 0; color: color-mix(in srgb, var(--color-border) 88%, transparent); }
+/* A engrenagem fica no cabeçalho também no celular; só some em telas tão estreitas que o título não caberia. */
+@media (max-width: 339px) { .headerActions .headerGear { display: none; } }
 .headerSettingsButton:hover { color: var(--color-secondary); }
 .shellBody { display: flex; width: 100%; min-height: calc(100vh - var(--app-bar-height)); margin: 0; }
 .navigation { position: sticky; top: var(--app-bar-height); align-self: flex-start; box-sizing: border-box; display: flex; flex: 0 0 15rem; flex-direction: column; width: 15rem; height: calc(100vh - var(--app-bar-height)); padding: var(--spacing-xl) var(--spacing-md); background-color: color-mix(in srgb, var(--color-background) 94%, transparent); background-image: linear-gradient(180deg, color-mix(in srgb, var(--color-background) 80%, transparent), color-mix(in srgb, var(--color-background) 92%, transparent)), url("../../assets/art/textures/header-stone.webp"); background-repeat: no-repeat; background-position: center; background-size: cover; border-right: 1px solid color-mix(in srgb, var(--color-border) 65%, transparent); }
@@ -35,6 +37,7 @@
 .navItemActive::before { position: absolute; inset: .55rem auto .55rem 0; width: 2px; border-radius: var(--radius-pill); background: var(--color-secondary); content: ""; }
 .navGlyph { display: grid; place-items: center; width: 1.3rem; color: color-mix(in srgb, var(--color-primary) 76%, var(--color-text-muted)); text-align: center; font-size: 1.05rem; opacity: .92; transition: color var(--motion-feedback) var(--motion-easing), filter var(--motion-feedback) var(--motion-easing), transform var(--motion-feedback) var(--motion-easing); }
 .navGlyph svg { width: 1.2rem; height: 1.2rem; }
+.navItem[data-badge]::after { display: grid; place-items: center; box-sizing: border-box; min-width: 1.15rem; height: 1.15rem; margin-left: auto; padding: 0 .25rem; color: var(--color-on-xp); background: var(--color-xp); border-radius: var(--radius-pill); content: attr(data-badge); font-size: .7rem; font-weight: 800; line-height: 1; }
 .navItemActive .navGlyph { color: var(--color-danger); opacity: 1; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-danger) 58%, transparent)) drop-shadow(0 0 14px color-mix(in srgb, var(--color-danger) 38%, transparent)); }
 .navDice { display: flex; width: 100%; margin-top: var(--spacing-xs); }
 .navDiceMark { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; flex: 0 0 auto; overflow: hidden; border-radius: 50%; }
@@ -43,7 +46,7 @@
 .navShortLabel { display: none; }
 .navigationRule { height: 1px; margin: auto var(--spacing-sm) var(--spacing-md); background: color-mix(in srgb, var(--color-border) 55%, transparent); }
 .navUtility { width: 100%; }
-.main { flex: 1; min-width: 0; padding: clamp(var(--spacing-lg), 3vw, 3rem) clamp(var(--spacing-lg), 3vw, 3.75rem); overflow-wrap: anywhere; }
+.main { flex: 1; min-width: 0; padding: clamp(var(--spacing-md), 1.5vw, 1.5rem) clamp(var(--spacing-lg), 3vw, 3.75rem); overflow-wrap: anywhere; }
 .utilityMain { padding-top: var(--spacing-xl); }
 .routeMount { width: 100%; min-width: 0; }
 .routeContent, .stateContent { max-width: 48rem; }
@@ -75,6 +78,7 @@
   .navigationRule, .navUtility span:last-child { display: none; }
   .navLabel { display: none; }
   .navShortLabel { display: inline; }
+  .navItem[data-badge]::after { position: absolute; top: .3rem; left: calc(50% + .45rem); z-index: 2; margin: 0; }
   .navUtility { display: none; }
   .navDice { position: absolute; z-index: 1; bottom: calc(env(safe-area-inset-bottom) + 2.75rem); left: 50%; width: 4.25rem; min-width: 4.25rem; min-height: 4.25rem; margin: 0; padding: 0; transform: translateX(-50%); color: var(--color-secondary); background: none; border: 0; border-radius: 50%; box-shadow: 0 4px 10px rgba(0, 0, 0, .45); }
   .navDice:hover { color: var(--color-text); }
@@ -111,9 +115,12 @@
   .shellBody { margin-top: calc(-1 * (var(--app-bar-height) + 1px) * var(--chrome-collapse)); padding-bottom: calc((var(--size-nav-height) + env(safe-area-inset-bottom)) * (1 - var(--chrome-collapse)) + var(--spacing-xl)); }
   /* Once folded, take the bars out of sight and out of the tab order. */
   .appShell[data-immersive] .header, .appShell[data-immersive] .navigation { visibility: hidden; transition: visibility 0s linear calc(var(--motion-transition) * 1.6); }
-  .main { padding: var(--spacing-xl) var(--spacing-md); }
+  .main { padding: var(--spacing-md); }
 }
 @media (max-width: 420px) {
+  .headerInner { gap: var(--spacing-xs); }
+  .identityButton { gap: var(--spacing-sm); }
+  .roleBadge { flex-shrink: 0; padding: 0 .45rem; }
   .identityContext { max-width: 18ch; }
 }
 @media (min-width: 768px) and (max-width: 1023px) {

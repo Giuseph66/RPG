@@ -31,16 +31,25 @@ import { createDiceOverlayController, type DiceOverlayController } from "@featur
 import { catalogItemsFromCreatureStatBlocks, createCompendiumService } from "@application/compendium";
 import { loadPhbPtBrLocal2017 } from "@data/rulepacks/phb-ptbr-local-2017";
 import { createLazyCompendiumLoader } from "./lazy-compendium";
+import { xanatharCompendiumItemsFor } from "./xanathar-compendium";
 import { registerPwa, type PwaPlatform, type RegisteredPwa } from "@infrastructure/pwa";
 import { deriveCharacter } from "@domain/rules";
 import { deriveActionCapabilities, type DeriveActionCapabilitiesResult } from "@application/character/action-capabilities";
 import { composeCharacterRuleContent } from "@domain/character/creation/optional-rules";
 import { publishLocalCharacters } from "@application/character";
+import { visibleCampaigns } from "@application/membership/visible-campaigns";
+import { protectOwnCharacters } from "@application/character/protect-own-characters";
 import { createActionDispatcher } from "@application/character/action-dispatcher";
 import { createInventoryDispatcher } from "@application/character/inventory-dispatcher";
 import { createCampaignDispatcher } from "@application/campaign/campaign-dispatcher";
 import { createLocalCampaignCleanupManifestReader } from "@application/campaign/cleanup-manifest-reader";
 import { createCreatureService } from "@application/campaign/creature-service";
+import { createMarkerService } from "@application/campaign/marker-service";
+import { createItemService, type ItemService } from "@application/campaign/item-service";
+import { createCampaignEquipmentRegistry } from "@application/campaign/campaign-equipment";
+import { buildEquipmentDefinition } from "@domain/campaign/items";
+import { catalogItemFromCampaignItem } from "./campaign-items-catalog";
+import type { EquipmentDefinition } from "@domain/contracts/definitions/equipment";
 import { createMapPublication } from "@application/campaign/map-publication";
 import { createCampaignRecordDispatcher } from "@application/campaign/campaign-record-dispatcher";
 import { createJournalDispatcher } from "@application/campaign/journal-dispatcher";
@@ -58,7 +67,7 @@ import { createCharacterDraft } from "@domain/character/creation";
 import { createCreatureApplicationRuntime, createWildShapeApplicationService, type CreatureApplicationRuntime } from "@application/character/wild-shape-service";
 import type { CreationWizardService } from "@features/character/creation";
 import type { JournalDraftState } from "@domain/campaign/journal";
-import type { AuthPort } from "@application/ports/auth-port";
+import type { AuthPort, AuthSession } from "@application/ports/auth-port";
 import type { AccountAvailability, AccountSyncState } from "@features/account";
 import type { AssetTransferPort } from "@application/ports/asset-transfer";
 import type { PortraitRemoteStore } from "@application/ports/portrait-store";
@@ -165,7 +174,7 @@ function decodeImportedAsset(asset: BackupEnvelope["assets"][number]): Asset {
  * registro existente (IDs são sempre novos), então não há nada para preservar.
  */
 function commitBackupEnvelope(database: IDBDatabase, clock: { readonly now: () => string }, input: { readonly envelope: BackupEnvelope; readonly mode: ImportMode }): Promise<Result<{ readonly rootId: BackupEnvelope["rootId"] }, AppError>> {
-  const stores = [STORE_NAMES.characters, STORE_NAMES.campaigns, STORE_NAMES.journalEntries, STORE_NAMES.maps, STORE_NAMES.rolls, STORE_NAMES.favorites, STORE_NAMES.assets, STORE_NAMES.recovery, STORE_NAMES.creatures, STORE_NAMES.sightings, STORE_NAMES.guesses, STORE_NAMES.proposals];
+  const stores = [STORE_NAMES.characters, STORE_NAMES.campaigns, STORE_NAMES.journalEntries, STORE_NAMES.maps, STORE_NAMES.rolls, STORE_NAMES.favorites, STORE_NAMES.assets, STORE_NAMES.recovery, STORE_NAMES.creatures, STORE_NAMES.sightings, STORE_NAMES.guesses, STORE_NAMES.proposals, STORE_NAMES.itemProposals, STORE_NAMES.campaignItems, STORE_NAMES.sessions];
   return runTransaction(database, stores, "readwrite", async (tx) => {
     const { envelope, mode } = input;
     const now = clock.now();
@@ -191,6 +200,9 @@ function commitBackupEnvelope(database: IDBDatabase, clock: { readonly now: () =
     for (const record of envelope.records.sightings ?? []) await put(STORE_NAMES.sightings, record);
     for (const record of envelope.records.guesses ?? []) await put(STORE_NAMES.guesses, record);
     for (const record of envelope.records.proposals ?? []) await put(STORE_NAMES.proposals, record);
+    for (const record of envelope.records.itemProposals ?? []) await put(STORE_NAMES.itemProposals, record);
+    for (const record of envelope.records.campaignItems ?? []) await put(STORE_NAMES.campaignItems, record);
+    for (const record of envelope.records.sessions ?? []) await put(STORE_NAMES.sessions, record);
     // O envelope expõe DiceRoll diretamente, mas o store local mantém o wrapper
     // `StoredRoll` usado pelo DiceHistoryRepository. Gravar o DiceRoll cru faria a
     // importação parecer bem-sucedida e corromperia o histórico na próxima leitura.
@@ -219,7 +231,7 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
 function resetLocalData(database: IDBDatabase, clock: { readonly now: () => string }, request: { readonly scope: ResetScope }): Promise<Result<void, AppError>> {
   const byScope: Record<ResetScope, readonly string[]> = {
     characters: [STORE_NAMES.characters, STORE_NAMES.drafts],
-    campaigns: [STORE_NAMES.campaigns, STORE_NAMES.journalEntries, STORE_NAMES.maps, STORE_NAMES.creatures, STORE_NAMES.sightings, STORE_NAMES.guesses, STORE_NAMES.proposals],
+    campaigns: [STORE_NAMES.campaigns, STORE_NAMES.journalEntries, STORE_NAMES.maps, STORE_NAMES.creatures, STORE_NAMES.sightings, STORE_NAMES.guesses, STORE_NAMES.markers, STORE_NAMES.proposals, STORE_NAMES.itemProposals, STORE_NAMES.campaignItems],
     assets: [STORE_NAMES.assets],
     "dice-history": [STORE_NAMES.rolls],
     all: Object.values(STORE_NAMES),
@@ -467,12 +479,12 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
   const assetTransfer = options.assetTransfer ?? (firebaseApp && cloud && auth
     ? cloud.createFirestoreMapAssetTransferAdapter({
         firestore: cloud.getFirestoreClient(firebaseApp).firestore,
-        isAuthenticated: () => auth.currentSession() !== null,
+        isAuthenticated: () => isConfirmed(auth.currentSession()),
         // Referências antigas continuam legíveis sem inicializar Storage para
         // as novas escritas Firestore; o adapter legado só nasce nesse fallback.
         legacy: () => cloud.createFirebaseAssetStorageAdapter({
           app: firebaseApp,
-          isAuthenticated: () => auth.currentSession() !== null,
+          isAuthenticated: () => isConfirmed(auth.currentSession()),
         }),
       })
     : undefined);
@@ -485,6 +497,13 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
       const uid = auth?.currentSession()?.uid;
       return uid ? asAccountId(uid) : localIdentity.accountId;
     },
+    clock,
+    idGenerator,
+  });
+  const markerService = createMarkerService({
+    repository: journeyRepository,
+    unitOfWork: new IndexedDbUnitOfWork(database),
+    syncOutbox: createSyncOutboxService(gatedOutboxRepository),
     clock,
     idGenerator,
   });
@@ -529,6 +548,7 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
   let unsubscribePortraitAuth: (() => void) | undefined;
   let unsubscribePortraitCharacter: (() => void) | undefined;
   let unsubscribeCharacterAuth: (() => void) | undefined;
+  let unsubscribeCampaignAuth: (() => void) | undefined;
   let unsubscribeLiveRefresh: (() => void) | undefined;
 
   try {
@@ -581,11 +601,64 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
     for (const campaign of campaigns.value) {
       await localMembership.ensureCampaignOwner({ actorId: localIdentity.accountId, campaignId: campaign.id });
     }
-    const campaignToRestore = chooseCampaignForRestore(campaigns.value);
+    const storedCampaignFor = (uid: string | undefined) => {
+      const current = services.settings.store.settings ?? settings.value;
+      return uid ? current.activeCampaignIdsByAccount?.[uid] : current.activeCampaignId;
+    };
+    const storedCampaignId = storedCampaignFor(initialAccountUid);
+    // Com conta conectada, só mesas dessa conta podem abrir (o aparelho guarda também mesas de outras contas e
+    // mesas de que a pessoa saiu).
+    const campaignsOfAccount = async (all: typeof campaigns.value, uid: string | undefined) => uid
+      ? (await visibleCampaigns(all, localMembership, asAccountId(uid))).map((entry) => entry.campaign)
+      : all;
+    const campaignToRestore = chooseCampaignForRestore(await campaignsOfAccount(campaigns.value, initialAccountUid), storedCampaignId);
     if (campaignToRestore) {
       const campaign = await services.campaign.hydrate(campaignToRestore.id);
       if (!campaign.ok) throw new Error(campaign.error.message);
     }
+
+    // Guarda a campanha escolhida (Jornada, Participantes) para que recarregar, fechar o app ou
+    // trocar de tela volte a ela. O fallback "mais recente" do boot nunca é gravado: se a escolha
+    // salva ainda não chegou da nuvem neste aparelho, ela continua salva e é aplicada quando o
+    // pull a trouxer (veja o tempo real, abaixo).
+    /** Depois de um sync (ou troca de conta), a mesa aberta deixa de valer se a conta não a vê mais. */
+    async function ensureVisibleActiveCampaign(): Promise<void> {
+      const uid = auth?.currentSession()?.uid;
+      const selected = services.campaign.store.selectedId;
+      if (!uid || !selected) return;
+      const listed = await services.campaign.list();
+      if (!listed.ok) return;
+      const visible = await campaignsOfAccount(listed.value, uid);
+      if (visible.some((campaign) => campaign.id === selected) || services.campaign.store.selectedId !== selected) return;
+      await services.campaign.select(chooseCampaignForRestore(visible)?.id);
+    }
+    let persistedCampaignId = campaignToRestore?.id;
+    let pendingPreferredCampaign = storedCampaignId !== undefined && storedCampaignId !== campaignToRestore?.id ? storedCampaignId : undefined;
+    services.campaign.store.subscribe(() => {
+      const id = services.campaign.store.getSnapshot().value?.id;
+      if (!id || id === persistedCampaignId) return;
+      persistedCampaignId = id;
+      pendingPreferredCampaign = undefined;
+      const uid = auth?.currentSession()?.uid;
+      void services.settings.update(uid ? { activeCampaignIdsByAccount: { ...services.settings.store.settings?.activeCampaignIdsByAccount, [uid]: id } } : { activeCampaignId: id });
+    });
+    let campaignAccountUid = initialAccountUid;
+    unsubscribeCampaignAuth = auth?.observeSession((current) => {
+      if (current?.uid === campaignAccountUid) return;
+      campaignAccountUid = current?.uid;
+      const preferred = storedCampaignFor(current?.uid);
+      pendingPreferredCampaign = undefined;
+      if (!preferred || preferred === services.campaign.store.selectedId) return;
+      void services.campaign.list().then((result) => {
+        if (!result.ok || campaignAccountUid !== current?.uid) return;
+        if (!result.value.some((campaign) => campaign.id === preferred)) {
+          pendingPreferredCampaign = preferred;
+          return;
+        }
+        persistedCampaignId = preferred;
+        void services.campaign.select(preferred);
+      });
+    });
 
     const diceOverlayController = createDiceOverlayController({
       history: {
@@ -604,7 +677,46 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
 
     const pack = loadPhbPtBrLocal2017();
     if (!pack.ok) throw new Error(pack.error.message);
-    const activePack = pack.value;
+    // O pack do livro ganha um mapa de equipamento que também responde pelos itens avulsos das campanhas.
+    const campaignEquipment = createCampaignEquipmentRegistry(pack.value);
+    const activePack = campaignEquipment.pack;
+    const baseItemService = createItemService({
+      repository: journeyRepository,
+      unitOfWork: new IndexedDbUnitOfWork(database),
+      syncOutbox: createSyncOutboxService(gatedOutboxRepository),
+      rulesetId: () => activePack.manifest.id,
+      clock,
+      idGenerator,
+    });
+    /** Relê os itens de todas as campanhas deste aparelho e, se mudaram, republica a ficha aberta para recalcular. */
+    async function refreshCampaignEquipment(): Promise<void> {
+      const listed = await services.campaign.list();
+      if (!listed.ok) return;
+      const definitions: EquipmentDefinition[] = [];
+      for (const campaign of listed.value) {
+        const items = await baseItemService.listItems(campaign.id);
+        if (items.ok) definitions.push(...items.value.map((item) => buildEquipmentDefinition(item)));
+      }
+      const changed = campaignEquipment.replace(definitions);
+      await syncCompendiumCampaignItems();
+      if (!changed) return;
+      const characterId = services.character.store.selectedId;
+      if (characterId) void services.character.hydrate(characterId);
+    }
+    /** Regras → Equipamentos mostra os itens avulsos só da jornada ativa, separados dos do livro. */
+    async function syncCompendiumCampaignItems(): Promise<void> {
+      const campaignId = services.campaign.store.selectedId;
+      const items = campaignId ? await baseItemService.listItems(campaignId) : undefined;
+      const ruleset = { id: activePack.manifest.id, version: activePack.manifest.version };
+      compendiumService.replaceGroup("campaign-items", items?.ok ? items.value.filter((item) => !item.disabled).map((item) => catalogItemFromCampaignItem(item, ruleset)) : []);
+    }
+    const itemService: ItemService = {
+      ...baseItemService,
+      async createItem(input) { const result = await baseItemService.createItem(input); if (result.ok) await refreshCampaignEquipment(); return result; },
+      async updateItem(item, draft) { const result = await baseItemService.updateItem(item, draft); if (result.ok) await refreshCampaignEquipment(); return result; },
+      async setItemDisabled(item, disabled) { const result = await baseItemService.setItemDisabled(item, disabled); if (result.ok) await refreshCampaignEquipment(); return result; },
+      async reviewProposal(input) { const result = await baseItemService.reviewProposal(input); if (result.ok && result.value.item) await refreshCampaignEquipment(); return result; },
+    };
     const wildShape = createWildShapeApplicationService({
       characterService: services.character,
       creatureService,
@@ -617,10 +729,21 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
     });
     const creatureRuntime = createCreatureApplicationRuntime({ service: creatureService, wildShape, baseRulePack: activePack });
     const compendiumService = createCompendiumService({ packs: [activePack], excludePackEntityTypes: ["spell", "condition", "race", "subrace", "class", "subclass", "feature", "resource", "progression", "background", "feat"] });
+    // Trocar de jornada troca também os itens da jornada que aparecem em Regras.
+    let compendiumCampaignId = services.campaign.store.selectedId;
+    services.campaign.store.subscribe(() => {
+      const id = services.campaign.store.selectedId;
+      if (id === compendiumCampaignId) return;
+      compendiumCampaignId = id;
+      void syncCompendiumCampaignItems();
+    });
     const loadCompendiumCatalog = createLazyCompendiumLoader(compendiumService, () => {
       // Criaturas publicadas viram a categoria “Criaturas” de Regras; blocos da campanha ficam fora.
       const published = wildShape.listCatalog({});
-      return published.ok ? catalogItemsFromCreatureStatBlocks(published.value, { id: activePack.manifest.id, version: activePack.manifest.version }) : [];
+      return [
+        ...(published.ok ? catalogItemsFromCreatureStatBlocks(published.value, { id: activePack.manifest.id, version: activePack.manifest.version }) : []),
+        ...xanatharCompendiumItemsFor(activePack),
+      ];
     });
 
     // `executionsHolder` liga a lista reativa de capacidades (recalculada a cada snapshot de
@@ -635,7 +758,7 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
       idGenerator,
       clock,
     });
-    const inventoryDispatcher = createInventoryDispatcher({ characterService: services.character });
+    const inventoryDispatcher = createInventoryDispatcher({ characterService: services.character, findDefinition: (equipmentId) => activePack.equipment.get(asEntityId(equipmentId)) });
 
     // `saveCharacter` não existe em `CharacterApplicationService` de propósito (ele só grava o
     // agregado já selecionado no store, ver `features/character/creation/types.ts`); o wizard
@@ -707,6 +830,7 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
       campaigns: campaignRepository,
       assets: assetRepository,
       journey: journeyRepository,
+      sessions: sessionRepository,
       appVersion: "0.0.0",
       now: () => clock.now(),
       idGenerator,
@@ -729,6 +853,7 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
         if (campaignId && input.envelope.records.campaigns.some((record) => record.id === campaignId)) {
           await services.campaign.hydrate(campaignId);
         }
+        if (input.envelope.records.campaignItems?.length) await refreshCampaignEquipment();
         return imported;
       },
     });
@@ -789,6 +914,8 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
       listJournalEntries: (campaignId) => campaignRepository.listJournalEntries(campaignId),
       getLocalAsset: (assetId) => assets.getLocal(assetId),
       creatures: creatureRuntime,
+      items: itemService,
+      markers: markerService,
       mapPublication,
       journalDraftState: () => journalDispatcher.getDraftState(),
       dataManagement: { service: dataManagement, previewImport: (envelope) => backup.previewImport(envelope) },
@@ -824,7 +951,23 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
           },
           afterHydration: async () => {
             const current = auth?.currentSession();
-            if (!current || characterBackfilledUid === current.uid) return;
+            if (!current) return;
+            // Fichas desta conta presas numa mesa revogada voltam para a conta; as vinculadas ganham cópia pessoal.
+            const protectedSheets = await protectOwnCharacters({
+              characters: characterRepository,
+              memberships: membershipRepository,
+              outbox: gatedOutboxRepository,
+              ownerUid: asAccountId(current.uid),
+              clock,
+              history: () => outboxRepository.history(),
+            });
+            if (!protectedSheets.ok) console.error("[sync] Não foi possível proteger as fichas da conta", { message: protectedSheets.error.message });
+            else if (protectedSheets.value.released.length > 0) {
+              console.info("[sync] Fichas devolvidas à conta pessoal", { total: protectedSheets.value.released.length });
+              const selected = services.character.store.selectedId;
+              if (selected && protectedSheets.value.released.includes(selected)) await services.character.hydrate(selected);
+            }
+            if (characterBackfilledUid === current.uid) return;
             const published = await publishLocalCharacters({
               characters: characterRepository,
               outbox: gatedOutboxRepository,
@@ -856,8 +999,19 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
         if (!hydration || hydration === seenHydration) return;
         seenHydration = hydration;
         const touched = new Set(hydration.touched ?? []);
-        const campaignId = services.campaign.store.selectedId;
-        if (campaignId && touched.has(`campaign:${campaignId}`) && !PENDING_STORE_STATUSES.has(services.campaign.store.getSnapshot().status)) void services.campaign.hydrate(campaignId);
+        void ensureVisibleActiveCampaign();
+        // Item avulso novo ou alterado por outra conta: o catálogo da mesa e as fichas se recalculam.
+        if ([...touched].some((key) => key.startsWith("campaign-item:"))) void refreshCampaignEquipment();
+        // A campanha salva chegou da nuvem depois do boot: volta para ela, salvo edição pendente.
+        const preferredCampaignId = pendingPreferredCampaign;
+        if (preferredCampaignId && touched.has(`campaign:${preferredCampaignId}`) && !PENDING_STORE_STATUSES.has(services.campaign.store.getSnapshot().status)) {
+          pendingPreferredCampaign = undefined;
+          persistedCampaignId = preferredCampaignId;
+          void services.campaign.select(preferredCampaignId);
+        } else {
+          const campaignId = services.campaign.store.selectedId;
+          if (campaignId && touched.has(`campaign:${campaignId}`) && !PENDING_STORE_STATUSES.has(services.campaign.store.getSnapshot().status)) void services.campaign.hydrate(campaignId);
+        }
         const characterId = services.character.store.selectedId;
         if (characterId && touched.has(`character:${characterId}`) && !PENDING_STORE_STATUSES.has(services.character.store.getSnapshot().status)) void services.character.hydrate(characterId);
       });
@@ -869,7 +1023,7 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
         if (current?.portraitAssetId) void portraits.publishExisting(current.portraitAssetId, current.campaignId, current.ownerUid);
       });
       unsubscribePortraitAuth = auth.observeSession((session) => {
-        if (!session) return;
+        if (!isConfirmed(session)) return;
         void characterRepository.list().then(async (listed) => {
           if (!listed.ok) return;
           for (const summary of listed.value) {
@@ -880,6 +1034,8 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
       });
     }
 
+    // Primeira carga: itens das campanhas já presentes neste aparelho entram no catálogo antes da primeira tela.
+    await refreshCampaignEquipment();
     return { database, services, membership: membershipWithSync, session, assets, diceOverlayController, registry, computeActionCapabilities, pack: activePack, creatures: creatureRuntime, createDraft, auth, authAvailability, sync: syncRuntime, dispose: () => { unsubscribeCharacterAuth?.(); unsubscribePortraitAuth?.(); unsubscribePortraitCharacter?.(); unsubscribeLiveRefresh?.(); }, onCharacterCreated: (character: Character) => { void services.character.select(character.id); } };
   } catch (cause) {
     services.character.dispose();
@@ -887,6 +1043,7 @@ export async function createApplicationRuntime(options: ApplicationRuntimeOption
     services.settings.dispose();
     services.dice.dispose();
     unsubscribeCharacterAuth?.();
+    unsubscribeCampaignAuth?.();
     unsubscribePortraitAuth?.();
     unsubscribePortraitCharacter?.();
     syncRuntime?.dispose();
@@ -915,6 +1072,11 @@ export function hasPendingApplicationWork(services: ApplicationServices, journal
   // `error` também mantém texto não persistido no dispatcher; só clean/saved
   // significam que o draft foi descartado ou gravado com sucesso.
   return journalState !== undefined && journalState.status !== "clean" && journalState.status !== "saved";
+}
+
+/** Conta confirmada pelo servidor; a salva no aparelho ainda não pode falar com a nuvem. */
+function isConfirmed(session: AuthSession | null): boolean {
+  return session !== null && !session.access;
 }
 
 function accountSyncState(snapshot: SyncRuntimeSnapshot): AccountSyncState {

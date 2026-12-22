@@ -128,6 +128,11 @@ function sameRef(a: DefinitionRef, b: DefinitionRef): boolean {
   return a.rulesetId === b.rulesetId && a.entityId === b.entityId;
 }
 
+export function isMonkCastingSource(source: CastingSourceState): boolean {
+  return source.sourceKind === "feature" && (source.grantingRef.entityId === "way-of-shadow-feature-level-3"
+    || source.grantingRef.entityId === "way-of-the-four-elements-feature-level-3");
+}
+
 function sourceFor(character: Character, request: CastRequest): CastingSourceState | undefined {
   return character.castingSources.find((source) => source.id === request.castingSourceId);
 }
@@ -148,6 +153,13 @@ function actionAvailable(request: CastRequest, context: SpellResolutionContext, 
   return undefined;
 }
 
+/** Apenas efeitos exclusivamente narrativos podem ser resolvidos fora da ficha. */
+export function supportsTableResolution(spell: SpellDefinition): boolean {
+  return spell.automationStatus === "assisted" && spell.targetType.manualResolution === true
+    && spell.pendingDecisionIds.length === 0 && spell.damage.length === 0 && spell.healing.length === 0
+    && spell.effects.length > 0 && spell.effects.every((effect) => effect.kind === "narrative");
+}
+
 function validateTargets(
   request: CastRequest,
   spell: SpellDefinition,
@@ -156,6 +168,10 @@ function validateTargets(
 ): string | undefined {
   const targets = request.targetContext.targetIds;
   if (spell.targetType.manualResolution === true) {
+    if (supportsTableResolution(spell)) {
+      return request.targetContext.manualResolution === true && targets.length === 0 && request.targetContext.pointCm === undefined
+        ? undefined : "Confirme a resolução dos alvos e efeitos na mesa, sem aplicar efeitos à ficha.";
+    }
     const isSupportedManualRacialCantrip = request.targetContext.manualResolution === true
       && targets.length === 0
       && request.targetContext.pointCm === undefined
@@ -344,7 +360,7 @@ function validateComponents(character: Character, request: CastRequest, spell: S
     const itemId = context.consumedInventoryItemId;
     if (!itemId) return { error: ask(spell, request.commandId as unknown as Uuid, "Selecione o item material específico que será usado nesta conjuração.") };
     const item = character.inventory.find((candidate) => candidate.id === itemId);
-    if (!item || (material.requiredItemKind !== undefined && item.equipmentRef.entityId !== material.requiredItemKind)) return { error: reject(spell, "O item material selecionado não satisfaz o componente exigido.") };
+    if (!item || item.quantity < 1 || item.equippedState === "stored" || item.equipmentRef.rulesetId !== request.spellRef.rulesetId || (material.requiredItemKind !== undefined && item.equipmentRef.entityId !== material.requiredItemKind)) return { error: reject(spell, "O item material selecionado não satisfaz o componente exigido.") };
     return { item };
   }
   return {};
@@ -370,7 +386,13 @@ function slotFor(character: Character, source: CastingSourceState, request: Cast
     return { index: -1 };
   }
   if (request.mode === "ritual" || request.mode === "feature") {
-    if (request.slotLevel !== undefined || request.resourcePoolId !== undefined) return { index: -1, error: reject(spell, `${request.mode} não usa espaço de magia nesta resolução.`) };
+    if (request.mode === "feature" && request.slotLevel !== undefined) {
+      const featureCost = source.featureSpellResources?.find((entry) => sameRef(entry.spellRef, request.spellRef));
+      if (!featureCost || featureCost.amountPerSlotLevel === undefined || request.slotLevel < spell.level) {
+        return { index: -1, error: reject(spell, "Esta concessão não permite elevar a magia por Chi; nenhum espaço foi consumido.", "invalid-command") };
+      }
+    }
+    if (request.resourcePoolId !== undefined || (request.mode === "ritual" && request.slotLevel !== undefined)) return { index: -1, error: reject(spell, `${request.mode} não usa espaço de magia nesta resolução.`) };
     return { index: -1 };
   }
   if (request.slotLevel === undefined || request.resourcePoolId === undefined) return { index: -1, error: ask(spell, request.commandId as unknown as Uuid, "Selecione explicitamente o espaço e o nível usados para a conjuração.") };
@@ -383,10 +405,10 @@ function slotFor(character: Character, source: CastingSourceState, request: Cast
   return { index };
 }
 
-function validateScaling(request: CastRequest, spell: SpellDefinition): RuleResult | undefined {
+function validateScaling(request: CastRequest, spell: SpellDefinition, featureScaling = false): RuleResult | undefined {
   if (request.slotLevel === undefined || request.slotLevel <= spell.level || spell.level === 0) return undefined;
   if (spell.higherLevels.kind === "none") return undefined;
-  if (spell.higherLevels.kind === "custom") return reject(spell, "Escalonamento acima do nível base não está estruturado para resolução automática; consulte a pendência da magia.", "unresolved-rule");
+  if (spell.higherLevels.kind === "custom" && !featureScaling) return reject(spell, "Escalonamento acima do nível base não está estruturado para resolução automática; consulte a pendência da magia.", "unresolved-rule");
   return undefined;
 }
 
@@ -409,7 +431,19 @@ export function castSpell(character: Character, spell: SpellDefinition, request:
   if (request.spellRef.rulesetId !== character.rulesetRef.id || request.spellRef.entityId !== spell.id) return reject(spell, "A referência da requisição não corresponde à definição de magia recebida.", "invalid-command");
   const known = hasRef(source.knownSpellRefs, request.spellRef);
   const prepared = hasRef(source.preparedSpellRefs, request.spellRef);
-  const explicitlyGrantedFeatureSpell = source.sourceKind === "feature" && source.usesSpellSlots === true && known;
+  const monkSource = isMonkCastingSource(source);
+  if (monkSource) {
+    const monk = character.classes.find((entry) => entry.classId === "monk" && entry.level >= 3
+      && `${entry.subclassId}-feature-level-3` === source.grantingRef.entityId);
+    if (!monk || !known || request.mode !== (spell.level === 0 ? "normal" : "feature")) return reject(spell, "Magia indisponível para esta tradição ou modo de conjuração.");
+    if (spell.level > 0 && !character.resources.some((entry) => entry.id === request.resourceStateId
+      && entry.definitionRef.entityId === "monk.ki" && entry.definitionRef.rulesetId === request.spellRef.rulesetId
+      && entry.ownerInstanceId === character.id)) return reject(spell, "Reserva de Chi indisponível.");
+  }
+  const explicitlyGrantedFeatureSpell = source.sourceKind === "feature" && (
+    ((source.usesSpellSlots === true || monkSource) && known)
+    || ((known || prepared) && (spell.level === 0 || request.mode === "feature"))
+  );
   const activeSubclassGrant = character.classes.flatMap((entry) => {
     if (entry.classId !== classId || !entry.subclassId) return [];
     const subclass = context.subclassDefinitions?.get(entry.subclassId);
@@ -430,7 +464,8 @@ export function castSpell(character: Character, spell: SpellDefinition, request:
   }
   const targetError = validateTargets(request, spell, source, context);
   if (targetError) return reject(spell, targetError);
-  const effectContextError = validateEffectContext(character, spell, request, context);
+  const elementalArea = monkSource && spell.id === "fireball" && request.targetContext.pointCm !== undefined && request.targetContext.targetIds.length === 0;
+  const effectContextError = elementalArea ? undefined : validateEffectContext(character, spell, request, context);
   if (effectContextError) return effectContextError;
   const actionError = actionAvailable(request, context, spell);
   if (actionError) return actionError;
@@ -439,19 +474,28 @@ export function castSpell(character: Character, spell: SpellDefinition, request:
   const slot = slotFor(character, source, request, spell, classDescriptor?.progressionType === "pact" || classId === "warlock");
   if (slot.error) return slot.error;
   let featureSpend: RuleResult | undefined;
-  const spellResourceId = source.featureSpellResources?.find((entry) => sameRef(entry.spellRef, request.spellRef))?.resourceId ?? source.featureResourceId;
+  const featureSpellResource = source.featureSpellResources?.find((entry) => sameRef(entry.spellRef, request.spellRef));
+  const spellResourceId = featureSpellResource?.resourceId ?? source.featureResourceId;
   const requiresFeatureResource = request.mode === "feature" && spell.level > 0 && (source.requiresFeatureResource === true || spellResourceId !== undefined);
   if (requiresFeatureResource) {
     if (!spellResourceId) return reject(spell, "A fonte exige um pool de uso por descanso, mas ele não foi restaurado; magia bloqueada.", "unsupported-ruleset");
     if (request.resourceStateId !== spellResourceId) return ask(spell, request.commandId as unknown as Uuid, "Selecione o uso por descanso da fonte desta magia.");
     const capacity = context.resourceCapacities?.get(String(spellResourceId));
     if (capacity === undefined) return reject(spell, "Capacidade do uso por descanso não foi derivada; nenhum recurso foi gasto.", "unsupported-ruleset");
-    featureSpend = spendResource(character, { resourceStateId: spellResourceId, amount: 1, capacity, ownerInstanceId: source.id, sourceRef: request.spellRef });
+    const levelIncrease = Math.max(0, (request.slotLevel ?? spell.level) - spell.level);
+    const amount = (featureSpellResource?.amount ?? 1) + levelIncrease * (featureSpellResource?.amountPerSlotLevel ?? 0);
+    if (!Number.isInteger(amount) || amount < 1) return reject(spell, "O custo de Chi desta concessão está inválido; nenhum recurso foi gasto.", "unsupported-ruleset");
+    if (String(source.grantingRef.entityId) === "way-of-the-four-elements-feature-level-3") {
+      const monkLevel = Math.max(0, ...character.classes.filter((entry) => String(entry.classId) === "monk").map((entry) => entry.level));
+      const maximumKiSpend = monkLevel < 3 ? 0 : monkLevel < 5 ? 2 : monkLevel < 9 ? 3 : monkLevel < 13 ? 4 : monkLevel < 17 ? 5 : 6;
+      if (amount > maximumKiSpend) return reject(spell, `A disciplina permite gastar no máximo ${maximumKiSpend} Chi nesta conjuração pelo nível atual de monge.`, "insufficient-resource");
+    }
+    featureSpend = spendResource(character, { resourceStateId: spellResourceId, amount, capacity, ownerInstanceId: monkSource ? character.id : source.id, sourceRef: request.spellRef });
     if (featureSpend.status !== "success") return featureSpend;
   } else if (request.resourceStateId !== undefined) {
     return reject(spell, "Pool de usos por descanso não é válido para este modo/fonte de conjuração.", "invalid-command");
   }
-  const scaling = validateScaling(request, spell);
+  const scaling = validateScaling(request, spell, featureSpellResource?.amountPerSlotLevel !== undefined);
   if (scaling) return scaling;
   if (spell.concentration && !noConcentrationAlternative && character.concentration && context.replaceConcentration !== true) return ask(spell, request.commandId as unknown as Uuid, "Confirme explicitamente a substituição da concentração ativa.");
   if (spell.concentration && !noConcentrationAlternative && !context.concentrationEffectId) return ask(spell, request.commandId as unknown as Uuid, "Forneça o ID do novo efeito de concentração para persistir sua identidade.");
@@ -459,7 +503,7 @@ export function castSpell(character: Character, spell: SpellDefinition, request:
   let nextState = featureSpend?.status === "success" ? featureSpend.nextState : character;
   const effects: Effect[] = [];
   const descriptions: string[] = [
-    ...(featureSpend?.status === "success" ? ["Uso por descanso consumido na mesma transação da conjuração."] : []),
+    ...(featureSpend?.status === "success" ? [`${featureSpend.effects.length ? "Recurso da característica" : "Uso por descanso"} consumido na mesma transação da conjuração${featureSpellResource ? ` (${featureSpellResource.amount ?? 1} base${featureSpellResource.amountPerSlotLevel ? ` + ${featureSpellResource.amountPerSlotLevel} por nível elevado` : ""}).` : "."}`] : []),
     request.mode === "ritual" ? "Conjuração ritual elegível: adicionou 10 minutos ao tempo e não consumiu espaço." : spell.level === 0 ? "Truque conjurado sem consumo de espaço." : request.mode === "feature" ? "Magia concedida por característica conjurada após validar seu recurso." : `Espaço de nível ${request.slotLevel} consumido somente após validação completa.`,
     ...(noConcentrationAlternative ? [`Variante da fonte aplicada: sem concentração por ${noConcentrationAlternative.durationMinutes} minuto(s). A invocação e sua expiração permanecem assistidas; registre a criatura e encerre-a manualmente ao fim da duração.`] : []),
   ];
@@ -485,7 +529,9 @@ export function castSpell(character: Character, spell: SpellDefinition, request:
     nextState = { ...nextState, concentration };
     effects.push({ kind: "concentration-started", targetCharacterId: character.id, sourceRef: spellRef, payload: { concentration } });
   }
-  const appliedSpellEffects = applySpellEffects(nextState, spell, request, context);
+  const appliedSpellEffects = elementalArea
+    ? { nextState, effects: [], descriptions: ["Resolva a salvaguarda e o dano de cada criatura na área da Bola de Fogo na mesa."] }
+    : applySpellEffects(nextState, spell, request, context);
   if ("status" in appliedSpellEffects) return appliedSpellEffects;
   nextState = appliedSpellEffects.nextState;
   effects.push(...appliedSpellEffects.effects);
@@ -516,7 +562,11 @@ export function previewCast(character: Character, spell: SpellDefinition, reques
   })() : spell.castingTime;
   const preview: CastPreview = {
     ...(request.mode === "normal" && spell.level > 0 && request.resourcePoolId && request.slotLevel !== undefined ? { slotCost: { poolId: request.resourcePoolId, slotLevel: request.slotLevel } } : {}),
-    resourceCosts: [],
+    resourceCosts: character.resources.flatMap((entry) => {
+      if (entry.id !== request.resourceStateId) return [];
+      const updated = result.nextState.resources.find((resource) => resource.id === entry.id);
+      return updated && updated.spent > entry.spent ? [{ resourceRef: entry.definitionRef, amount: updated.spent - entry.spent }] : [];
+    }),
     actionCost: ritualTime,
     componentsConsumed: sourceFor(character, request)?.featureSpellOverrides?.some((entry) => sameRef(entry.spellRef, request.spellRef) && entry.ignoreMaterialComponents === true) ? [] : spell.components.material?.consumed && spell.components.material.requiredItemKind ? [spell.components.material.requiredItemKind] : [],
     ...(character.concentration && spell.concentration && !request.featureCastingOption ? { concentrationReplaced: { priorEffectSourceRef: character.concentration.sourceRef } } : {}),

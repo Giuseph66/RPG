@@ -2,7 +2,7 @@ import { type Character, type ClassLevel, type ProgressionHistoryEntry } from "@
 import { RACIAL_SPELLS } from "@domain/character/evolution/racial-spells";
 import { type Explanation, type CharacterDerived, type Contribution, type SkillDerived, type AbilityScoreDerived, type SavingThrowDerived, type AttackOption, type SpellcastingSourceDerived, type ResourceCapacityDerived } from "@domain/contracts/derived";
 import { type RulePack } from "@domain/contracts/definitions/rulepack";
-import { type EquipmentDefinition } from "@domain/contracts/definitions/equipment";
+import { isCustomEquipmentId, type EquipmentDefinition } from "@domain/contracts/definitions/equipment";
 import { appError, err, ok, type AppError, type Result } from "@domain/contracts/errors";
 import { type DefinitionRef, type EntityId } from "@domain/contracts/ids";
 import { asCentimeters, type Ability, type Centimeters, type Skill, type SourceRef } from "@domain/contracts/primitives";
@@ -84,6 +84,8 @@ function equippedArmor(character: Character, pack: RulePack): Result<{
       return err(appError.missingRuleset({ id: item.equipmentRef.rulesetId, version: pack.manifest.version }, "Referência estrangeira em inventory.equipmentRef."));
     }
     const definition = pack.equipment.get(item.equipmentRef.entityId);
+    // Item avulso da campanha ainda não sincronizado (ou removido): a ficha segue sem ele em vez de quebrar.
+    if (!definition && isCustomEquipmentId(String(item.equipmentRef.entityId))) continue;
     if (!definition) return err(appError.notFound("equipment", String(item.equipmentRef.entityId)));
     if (definition.category !== "armor" || !definition.armor) continue;
     if (definition.armor.armorCategory === "shield") shields.push(definition);
@@ -379,6 +381,14 @@ function deriveAttacks(
   const martialArtsFeature = worn.armor || worn.shield ? undefined : rules.features.find((feature) => feature.effects.some((effect) => effect.kind === "martial-arts"));
   const martialArts = martialArtsFeature?.effects.find((effect): effect is Extract<typeof effect, { kind: "martial-arts" }> => effect.kind === "martial-arts");
   const bestOf = (first: Ability, second: Ability): Ability => modifierByAbility(scores, first).value >= modifierByAbility(scores, second).value ? first : second;
+  /**
+   * Arma à distância (Livro do Jogador, tabela de armas): as de munição (arcos, bestas, funda, zarabatana) e as
+   * de arremesso que não são de combate corpo a corpo (dardo, rede). Adaga, azagaia, lança etc. arremessadas
+   * continuam sendo armas corpo a corpo, então Arquearia não vale para elas.
+   */
+  const RANGED_WITHOUT_AMMUNITION = new Set(["dart", "net"]);
+  const isRangedWeapon = (definition: EquipmentDefinition): boolean =>
+    Boolean(definition.weapon?.properties.includes("ammunition")) || RANGED_WITHOUT_AMMUNITION.has(String(definition.id));
   const isMonkWeapon = (definition: EquipmentDefinition): boolean => {
     if (!martialArts || !definition.weapon) return false;
     if (martialArts.extraMonkWeaponIds.includes(String(definition.id))) return true;
@@ -410,10 +420,13 @@ function deriveAttacks(
     });
     const attack = numeric(
       abilityValue.value + (categoryProficient ? rules.proficiencyBonus : 0),
-      matchingModifiers(rules.modifiers, { kind: "attack-roll" }),
+      matchingModifiers(rules.modifiers, { kind: "attack-roll", weapon: isRangedWeapon(definition) ? "ranged" : "melee" }),
       [...abilityValue.contributions, contribution(rules.proficiencySource, categoryProficient ? rules.proficiencyBonus : 0, categoryProficient ? "proficiência com a arma" : "sem proficiência com a arma")],
     );
     if (!attack.ok) return attack;
+    // Bônus de dano (ex.: item avulso da campanha) entra uma vez, no primeiro dano da arma.
+    const damageBonus = numeric(abilityValue.value, matchingModifiers(rules.modifiers, { kind: "damage-roll" }), abilityValue.contributions);
+    if (!damageBonus.ok) return damageBonus;
     result.push({
       sourceRef: item.equipmentRef,
       attackModifier: attack.value,
@@ -421,7 +434,7 @@ function deriveAttacks(
         // Arma de monge: usa o dado marcial no lugar do dano normal quando ele for maior.
         expression: monkWeapon && martialArts && index === 0 && average(martialArts.die) > average(part.expression) ? martialArts.die : part.expression,
         damageType: part.damageType,
-        modifierBonus: explanation(abilityValue.value, abilityValue.contributions),
+        modifierBonus: index === 0 ? damageBonus.value : explanation(abilityValue.value, abilityValue.contributions),
       })),
     });
   }
@@ -429,7 +442,7 @@ function deriveAttacks(
     const ability = modifierByAbility(scores, bestOf("str", "dex"));
     const attack = numeric(
       ability.value + rules.proficiencyBonus,
-      matchingModifiers(rules.modifiers, { kind: "attack-roll" }),
+      matchingModifiers(rules.modifiers, { kind: "attack-roll", weapon: "melee" }),
       [...ability.contributions, contribution(rules.proficiencySource, rules.proficiencyBonus, "proficiência com ataque desarmado")],
     );
     if (!attack.ok) return attack;
@@ -638,9 +651,19 @@ export function deriveCharacter(
   if (!skillsResult.ok) return skillsResult;
   const savesResult = deriveSaves(abilities, effectiveRules, form);
   if (!savesResult.ok) return savesResult;
-  const initiative = numeric(modifierByAbility(abilities, "dex").value, matchingModifiers(effectiveRules.modifiers, { kind: "initiative" }), modifierByAbility(abilities, "dex").contributions);
-  if (!initiative.ok) return initiative;
   const dexterity = modifierByAbility(abilities, "dex");
+  let initiativeBase = dexterity.value;
+  const initiativeSources = [...dexterity.contributions];
+  for (const feature of effectiveRules.features) {
+    for (const effect of feature.effects) {
+      if (effect.kind !== "initiative-bonus") continue;
+      const bonus = modifierByAbility(abilities, effect.modifierAbility).value;
+      initiativeBase += bonus;
+      initiativeSources.push(contribution({ rulesetId: pack.manifest.id, entityId: feature.id }, bonus, feature.name));
+    }
+  }
+  const initiative = numeric(initiativeBase, matchingModifiers(effectiveRules.modifiers, { kind: "initiative" }), initiativeSources);
+  if (!initiative.ok) return initiative;
   const strengthScore = abilities.find((entry) => entry.ability === "str")?.score.value;
   if (strengthScore === undefined) return err(appError.unresolvedRule("Habilidade Força não foi derivada."));
   // Inventory impact is the single source for equipped armor/shield math. Its

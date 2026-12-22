@@ -52,6 +52,8 @@ UI-002 cedeu `CharacterDetailRoute` a CHAR-005 em 15/12/2026 para integrar os da
 
 Handoff temporário de UI-002 para CHAR-005 em `src/app/router.tsx`, exclusivamente para renderizar o controle PDF depois de `Inventory` em `CharacterDetailRoute`; integração entregue e caminho devolvido a UI-002 em `2026-12-15T14:10:38-06:00`. A reserva anterior de `router.tsx` de CRIATURAS-DRUIDA-FIX foi liberada após inspeção do workspace e ausência de executor/diff ativo; o owner mantém `wild-shape-service`.
 
+Handoff temporário de DATA-002 para ITEM-001 em `src/data/rulepacks/manifest.ts`, limitado ao checksum `equipment` após renomear `leather-armor`; concluído com validação e devolvido a DATA-002 em `2026-12-17`.
+
 Subagente Codex e Claude Code via MCP são executores temporários, não owners adicionais. Ambos recebem um único owner/tarefa, paths desta tabela e retornam handoff ao coordenador. Claude só usa lane `claude-sonnet` ou `claude-opus` quando a identidade/modelo efetivo estiver comprovado; fallback não altera ownership. A lane/modelo não cria permissão para editar path de outro owner.
 
 CORE-001 possui somente arquivos de configuração nomeados, bootstrap e setup; CORE-002 possui somente feature-registry. UI-002 possui layout/router/routes e não o bootstrap. DATA-002 não possui `src/data/**` inteiro: catálogos de raças, classes, magias, condições e equipamento têm donos distintos. DATA-003 não possui migrations/transfer; DATA-006 não possui adapter IndexedDB. JOUR-001 e MAP-001 têm subdiretórios disjuntos. UI-003 possui apresentação de magias em Ações; SPELL-002 possui apenas domínio, evitando duas SpellCards concorrentes.

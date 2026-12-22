@@ -22,6 +22,8 @@ export interface AggregateStoreOptions {
 
 interface Entry<T extends RevisableAggregate> {
   value?: T;
+  /** Última versão lida ou gravada; ponto de partida comum para mesclar uma gravação concorrente. */
+  base?: T;
   status: StoreSnapshot<T>["status"];
   error?: AppError;
   dirty: boolean;
@@ -85,9 +87,15 @@ export class AggregateStore<T extends RevisableAggregate> extends ExternalStore<
     }
     const token = ++this.nextToken;
     entry.loadToken = token;
-    entry.status = "hydrating";
-    entry.error = undefined;
-    if (this.selected === id) this.publishEntry(id);
+    if (entry.value !== undefined && entry.status === "clean") {
+      // Releitura de algo já carregado (ex.: o mestre mudou a ficha): acontece em segundo plano. Publicar
+      // "hydrating" aqui trocaria a tela por "Carregando" e fecharia os modais abertos.
+      if (this.selected === id && this.getSnapshot().selectedId !== id) this.publishEntry(id);
+    } else {
+      entry.status = "hydrating";
+      entry.error = undefined;
+      if (this.selected === id) this.publishEntry(id);
+    }
 
     return this.repository.get(id).then((result) => {
       const current = this.entries.get(id);
@@ -103,6 +111,7 @@ export class AggregateStore<T extends RevisableAggregate> extends ExternalStore<
         return ok(undefined);
       }
       current.value = immutableSnapshot(result.value);
+      current.base = current.value;
       current.status = "clean";
       current.dirty = false;
       current.error = undefined;
@@ -244,13 +253,25 @@ export class AggregateStore<T extends RevisableAggregate> extends ExternalStore<
 
   private async performSave(id: T["id"], version: number, value: T): Promise<Result<Revision, AppError>> {
     const entry = this.entry(id);
-    const currentValue = entry.value ?? value;
+    let currentValue = entry.value ?? value;
     if (entry.version === version) {
       entry.status = "saving";
       if (this.selected === id) this.publishEntry(id);
     }
-    const result = await this.repository.save(currentValue, currentValue.revision);
+    let result = await this.repository.save(currentValue, currentValue.revision);
+    // Outra gravação (o sync trazendo a edição do mestre) chegou antes: mescla sobre ela e tenta de novo,
+    // em vez de travar a ficha em conflito. Limitado para nunca girar sem fim.
+    for (let attempt = 0; attempt < 3 && !result.ok && result.error.code === "conflict" && entry.base && this.mergeConflict; attempt += 1) {
+      const stored = await this.repository.get(id);
+      if (!stored.ok || this.disposed) break;
+      const merged = this.mergeConflict(entry.base, entry.value ?? currentValue, stored.value);
+      entry.base = immutableSnapshot(stored.value);
+      entry.value = immutableSnapshot({ ...merged, revision: stored.value.revision });
+      currentValue = entry.value;
+      result = await this.repository.save(currentValue, currentValue.revision);
+    }
     if (result.ok) {
+      entry.base = immutableSnapshot({ ...currentValue, revision: result.value });
       entry.queuedVersion = undefined;
       entry.error = undefined;
       entry.value = immutableSnapshot({ ...entry.value ?? value, revision: result.value });
@@ -271,6 +292,9 @@ export class AggregateStore<T extends RevisableAggregate> extends ExternalStore<
     if (this.selected === id) this.publishEntry(id);
     return result;
   }
+
+  /** Junta a edição local com a versão gravada por outra origem. Sem implementação, o conflito fica exposto. */
+  protected mergeConflict?(base: T, local: T, stored: T): T;
 
   private publishEntry(id: T["id"]): void {
     if (this.selected !== id) return;

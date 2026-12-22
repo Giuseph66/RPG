@@ -69,6 +69,14 @@ export class IndexedDbOutboxRepository implements OutboxRepository {
     return write;
   }
 
+  /** Todo o histórico da fila, inclusive o já confirmado. Registros corrompidos ficam de fora. */
+  async history(): Promise<Result<readonly SyncOperation[], AppError>> {
+    return runTransaction(this.db, [STORE_NAMES.outbox], "readonly", async (tx) => {
+      const raw = await requestToPromise(tx.objectStore(STORE_NAMES.outbox).getAll()) as unknown[];
+      return ok(raw.filter(isSyncOperation));
+    });
+  }
+
   async get(operationId: CommandId): Promise<Result<SyncOperation, AppError>> {
     try {
       asCommandId(operationId);

@@ -45,7 +45,7 @@ describe("AppShell", () => {
     expect(destinations).toHaveLength(5);
     expect(Array.from(destinations ?? []).map((item) => item.lastElementChild?.textContent)).toEqual(["Ficha", "Ações", "Jornada", "Regras", "Conta"]);
     expect(navigation.querySelector("div")?.contains(diceButton)).toBe(false);
-    expect(mounted.container.textContent).toContain("Mesa de campanha");
+    expect(mounted.container.textContent).toContain("Mesa RPG");
     expect(mounted.container.textContent).toContain("Nenhum personagem");
     expect(mounted.container.querySelector('[aria-label="Abrir ajustes"]')).toBeTruthy();
     expect(mounted.container.textContent).toContain("Criar personagem");
@@ -58,7 +58,7 @@ describe("AppShell", () => {
     await mounted.unmount();
   });
 
-  it("keeps Criaturas inside Jornada instead of the primary sidebar", async () => {
+  it("keeps Criaturas out of the primary sidebar", async () => {
     const mounted = await mount(<AppShell route={matchRoute("/journey/creatures")} navigate={vi.fn()} isCampaignMaster />);
     const navigation = mounted.container.querySelector('[aria-label="Destinos principais"]')!;
     expect([...navigation.querySelectorAll("button")].some((button) => button.textContent?.includes("Criaturas"))).toBe(false);

@@ -22,6 +22,8 @@ import { type Result, err, ok } from "@domain/contracts/errors";
 
 import { type FirebaseApp } from "firebase/app";
 
+import { FirebaseSessionKeeper, type SessionKeeper } from "./session-keeper";
+
 function toSession(user: User): AuthSession {
   return { uid: user.uid, email: user.email };
 }
@@ -36,9 +38,12 @@ function toAuthError(error: unknown): AuthError {
 
 export class FirebaseAuthAdapter implements AuthPort {
   private readonly auth: Auth;
+  private readonly keeper: SessionKeeper;
+  private readonly unconfirmed = new Set<() => void>();
 
-  constructor(app: FirebaseApp) {
+  constructor(app: FirebaseApp, keeper?: SessionKeeper) {
     this.auth = getAuth(app);
+    this.keeper = keeper ?? new FirebaseSessionKeeper(app, this.auth);
   }
 
   async registerWithEmailAndPassword(email: string, password: string): Promise<Result<AuthSession, AuthError>> {
@@ -60,21 +65,42 @@ export class FirebaseAuthAdapter implements AuthPort {
   }
 
   async signOut(): Promise<Result<void, AuthError>> {
+    const user = this.auth.currentUser;
     try {
+      // Antes de sair: o aviso de "sem conta" não pode encontrar uma sessão para devolver.
+      this.keeper.forget();
       await firebaseSignOut(this.auth);
+      // Conta ainda não confirmada: para o SDK nada mudou, então ele não avisa ninguém.
+      if (!user) for (const refresh of this.unconfirmed) refresh();
       return ok(undefined);
     } catch (error) {
+      if (user) this.keeper.remember(user);
       return err(toAuthError(error));
     }
   }
 
   currentSession(): AuthSession | null {
-    return this.auth.currentUser ? toSession(this.auth.currentUser) : null;
+    return this.auth.currentUser ? toSession(this.auth.currentUser) : this.keeper.savedSession();
   }
 
   observeSession(listener: (session: AuthSession | null) => void): () => void {
-    return onAuthStateChanged(this.auth, (user) => {
-      listener(user ? toSession(user) : null);
+    const refresh = () => { if (!this.auth.currentUser) listener(this.currentSession()); };
+    this.unconfirmed.add(refresh);
+    const unsubscribeKeeper = this.keeper.subscribe(refresh);
+    const unsubscribe = onAuthStateChanged(this.auth, (user) => {
+      if (user) {
+        this.keeper.remember(user);
+        listener(toSession(user));
+        return;
+      }
+      // Ninguém saiu: a pessoa continua na própria conta enquanto a sessão é recuperada.
+      if (this.keeper.savedSession()) this.keeper.recover();
+      listener(this.keeper.savedSession());
     });
+    return () => {
+      this.unconfirmed.delete(refresh);
+      unsubscribeKeeper();
+      unsubscribe();
+    };
   }
 }

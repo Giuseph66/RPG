@@ -2,6 +2,7 @@ import { type FeatDefinition } from "@domain/contracts/definitions/feat";
 import { type Prerequisite, type RuleModifier } from "@domain/contracts/primitives";
 import { asEntityId } from "@domain/contracts/ids";
 import { ref, RULESET_ID } from "@data/classes/common";
+import { xanatharFeats } from "./xanathar";
 
 type FeatSpec = { id: string; name: string; page: number; pdfPage: number; prerequisite?: Prerequisite; scoreAbility?: "str" | "dex" | "con" | "int" | "wis" | "cha"; repeatable?: boolean; choice?: "ability" | "spell-list" | "skill-or-tool" | "element" };
 const FLEXIBLE_ABILITY_CHOICES: Readonly<Record<string, readonly ("str" | "dex" | "con" | "int" | "wis" | "cha")[]>> = {
@@ -33,7 +34,7 @@ const feat = (spec: FeatSpec): FeatDefinition => {
   return { id: asEntityId(spec.id), name: spec.name, tags: ["player-handbook", "optional-rule", "feat"], sourceRefs: [sourceRef], prerequisites: spec.prerequisite ? [spec.prerequisite] : [], grants: [...(allowedAbilities || spec.choice === "ability" ? [] : abilityScore(spec.id, spec.scoreAbility, sourceRef)), ...fixedModifiers], choices, repeatable: spec.repeatable ?? false, optionalRule: true };
 };
 
-export const feats: readonly FeatDefinition[] = ([
+const phbFeats: readonly FeatDefinition[] = ([
   ["elemental-adept", "Adepto Elemental", 167, 166, spellcasting, undefined, true, "element"],
   ["martial-adept", "Adepto Marcial", 167, 166],
   ["alert", "Alerta", 167, 166], ["dual-wielder", "Ambidestro", 167, 166], ["savage-attacker", "Atacante Bestial", 167, 166], ["sharpshooter", "Atirador Aguçado", 167, 166],
@@ -46,6 +47,7 @@ export const feats: readonly FeatDefinition[] = ([
   ["lightly-armored", "Proteção Leve", 172, 171, undefined, "dex"], ["moderately-armored", "Proteção Moderada", 172, 171, { kind: "has-proficiency", proficiencyRef: ref("proficiency.light-armor") }, "dex"], ["heavily-armored", "Proteção Pesada", 172, 171, { kind: "has-proficiency", proficiencyRef: ref("proficiency.medium-armor") }, "str"], ["resilient", "Resiliente", 172, 171, undefined, undefined, false, "ability"], ["durable", "Resistente", 172, 171, undefined, "con"], ["tough", "Robusto", 172, 171], ["sentinel", "Sentinela", 172, 171], ["skulker", "Sorrateiro", 172, 171, { kind: "min-ability-score", ability: "dex", score: 13 }], ["lucky", "Sortudo", 172, 171],
 ] as const).map(([id, name, page, pdfPage, prerequisite, scoreAbility, repeatable, choice]) => feat({ id, name, page, pdfPage, prerequisite, scoreAbility, repeatable, choice }));
 
+export const feats: readonly FeatDefinition[] = [...phbFeats, ...xanatharFeats];
 export const FEAT_DEFINITIONS = feats;
 export const featsById: ReadonlyMap<string, FeatDefinition> = new Map(feats.map((entry) => [entry.id, entry]));
 export function findFeat(featId: string): FeatDefinition | undefined { return featsById.get(featId); }

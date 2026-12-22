@@ -163,4 +163,48 @@ describe("FirebaseFirestoreSyncAdapter.pull", () => {
     unavailable.subscribe?.(vi.fn());
     expect(remote.deps.onSnapshot).toHaveBeenCalledTimes(2);
   });
+
+  it("reabre o listener que o Firestore encerrou por erro e ignora a cópia pessoal já coberta pela mesa", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const remote = fakeRemote();
+      const listeners = new Map<string, { next: (snapshot?: unknown) => void; fail: (cause: unknown) => void }[]>();
+      remote.deps.onSnapshot = vi.fn((target: { path: string; kind?: string }, next: (snapshot?: unknown) => void, fail: (cause: unknown) => void) => {
+        listeners.set(target.path, [...(listeners.get(target.path) ?? []), { next, fail }]);
+        return () => undefined;
+      }) as never;
+      const adapter = new FirebaseFirestoreSyncAdapter({ firestore: {} as never, ownerUid: "player", deps: remote.deps as never });
+      const updates: unknown[] = [];
+      const stop = adapter.subscribe((update) => updates.push(update ?? "full-pull"));
+      const doc = (path: string, data: Record<string, unknown>) => ({ ref: { path }, exists: () => true, data: () => data });
+      listeners.get("members")![0]!.next({ docs: [doc("campaigns/c1/members/player", remote.docs["campaigns/c1/members/player"]!)] });
+
+      const characters = () => listeners.get("campaigns/c1/characters")!;
+      characters()[0]!.fail(Object.assign(new Error("negado"), { code: "permission-denied" }));
+      expect(characters()).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(characters()).toHaveLength(2);
+
+      const sheet = (revision: number) => ({ id: "f1", campaignId: "c1", ownerUid: "player", schemaVersion: 1, revision, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" });
+      const copies = listeners.get("users/player/characters")![0]!;
+      copies.next({ docs: [doc("users/player/characters/f1", sheet(1))] });
+      characters()[1]!.next({ metadata: { fromCache: false }, docs: [doc("campaigns/c1/characters/f1", sheet(2))] });
+      copies.next({ docs: [doc("users/player/characters/f1", sheet(2))] });
+      await vi.advanceTimersByTimeAsync(1_500);
+      expect(updates).not.toContain("full-pull");
+      // Cópia à frente da mesa (ou ficha sem mesa) ainda pede a leitura completa.
+      copies.next({ docs: [doc("users/player/characters/f1", sheet(3))] });
+      await vi.advanceTimersByTimeAsync(1_500);
+      expect(updates.filter((update) => update === "full-pull")).toHaveLength(1);
+
+      stop();
+      characters()[1]!.fail(new Error("depois de encerrar"));
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(characters()).toHaveLength(2);
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
+  });
 });

@@ -172,7 +172,7 @@ export function createCreatureService(options: CreatureServiceOptions): Creature
   }
 
   function content(creature: CreatureRecord): CreatureContent {
-    return { kind: creature.kind, name: creature.name, appearance: creature.appearance, race: creature.race, description: creature.description, hitPoints: creature.hitPoints, armorClass: creature.armorClass, abilities: creature.abilities, notes: creature.notes, ...(creature.characterRef ? { characterRef: creature.characterRef } : {}), ...(creature.statBlock ? { statBlock: creature.statBlock } : {}) };
+    return { kind: creature.kind, name: creature.name, appearance: creature.appearance, race: creature.race, description: creature.description, hitPoints: creature.hitPoints, armorClass: creature.armorClass, abilities: creature.abilities, notes: creature.notes, ...(creature.characterRef ? { characterRef: creature.characterRef } : {}), ...(creature.statBlock ? { statBlock: creature.statBlock } : {}), ...(creature.image ? { image: creature.image } : {}) };
   }
 
   function proposalError(message: string, field = "proposal"): Result<never, AppError> {
@@ -198,7 +198,8 @@ export function createCreatureService(options: CreatureServiceOptions): Creature
       statBlock,
       // A aprovação devolve a proposta ao próprio proponente; o Mestre ainda controla
       // os demais jogadores com revelações independentes do registro de criatura.
-      reveals: [{ accountId: proposal.proposedBy, fields: ["name", "kind", "statBlock"] }],
+      // "image" acompanha: sem ele, a arte do bloco seria retirada da criatura do próprio proponente.
+      reveals: [{ accountId: proposal.proposedBy, fields: ["name", "kind", "image", "statBlock"] }],
       createdAt: now,
       updatedAt: now,
     };
@@ -242,7 +243,8 @@ export function createCreatureService(options: CreatureServiceOptions): Creature
     async save(creature) {
       const valid = validateCreatureContent(content(creature));
       if (!valid.ok) return valid;
-      const { characterRef: _dropped, ...withoutRef } = creature;
+      // Campos opcionais saem do registro antigo e voltam só se o conteúdo validado os tiver (remover a imagem precisa valer).
+      const { characterRef: _dropped, image: _image, ...withoutRef } = creature;
       return run((context) => persist({ ...withoutRef, ...valid.value }, context));
     },
 

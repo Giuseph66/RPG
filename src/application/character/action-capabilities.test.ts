@@ -348,6 +348,8 @@ describe("deriveActionCapabilities", () => {
 
     const resourceCapability = capabilities.find((c) => c.id === `resource:${char.resources[0].id}`);
     expect(resourceCapability?.status).toBe("available");
+    expect(resourceCapability?.preview).toMatchObject({ status: "success", effects: [expect.objectContaining({ kind: "resource-spent" })] });
+    expect(char.resources[0].spent).toBe(1);
     expect(resourceCapability?.costs).toEqual([{ label: "Usos restantes", remaining: 1 }]); // capacidade 2, gasto 1
     const resourceExecution = executions.get(resourceCapability!.id);
     expect(resourceExecution).toBeDefined();
@@ -450,6 +452,54 @@ describe("deriveActionCapabilities", () => {
     expect(withoutOption.char.castingSources[0]).toMatchObject({ sourceKind: "feature", ability: "wis", spellListClassId: "druid" });
     expect(withoutOption.capability).toMatchObject({ spellAllowsFocus: true, spellRequiresMaterial: true });
     expect(withOption.capability).toMatchObject({ spellAllowsFocus: true, spellRequiresMaterial: true });
+  });
+
+  it("Sudário das Sombras permite Invisibilidade à vontade sem gastar Chi nem espaço", () => {
+    const loaded = loadPhbPtBrLocal2017();
+    if (!loaded.ok) throw new Error(loaded.error.message);
+    const source = { ...character().castingSources[0], sourceKind: "feature" as const, ability: "cha" as const,
+      grantingRef: ref("invocacao-sudario-das-sombras"), knownSpellRefs: [], preparedSpellRefs: [ref("invisibilidade")] };
+    const char = character({ classes: [{ classId: asEntityId("warlock"), level: 15, choices: [] }], castingSources: [source] });
+    const actions = deriveActionCapabilities(char, derivedFor(char), loaded.value, fakeIdGenerator());
+    const spells = actions.capabilities.filter((item) => item.kind === "spell");
+    expect(spells).toHaveLength(1);
+    expect(spells[0]).toMatchObject({ label: "Invisibilidade (à vontade)", status: "available" });
+    const cast = actions.executions.get(spells[0].id)!.resolve({ character: char, rolls: new Map(), spellComponentContext: { materialProvided: true, focusUsed: false } });
+    expect(cast).toMatchObject({ status: "success", nextState: { resources: char.resources, spellSlots: char.spellSlots, concentration: { sourceRef: ref("invisibilidade") } } });
+  });
+
+  it("Golpe do arco abrasador cobra 2 Chi e usa ação bônus", () => {
+    const loaded = loadPhbPtBrLocal2017();
+    if (!loaded.ok) throw new Error(loaded.error.message);
+    const char = character({ classes: [{ classId: asEntityId("monk"), subclassId: asEntityId("way-of-the-sun-soul"), level: 6, choices: [] }],
+      castingSources: [], resources: [{ ...character().resources[0], ownerInstanceId: minimalCharacter.id, definitionRef: ref("monk.ki"), spent: 0 }] });
+    const actions = deriveActionCapabilities(char, { ...derivedFor(char), resourceCapacities: [{ definitionRef: ref("monk.ki"), capacity: exp(6) }] }, loaded.value, fakeIdGenerator());
+    const option = actions.capabilities.find((item) => item.label === "Golpe do arco abrasador")!;
+    expect(option).toMatchObject({ status: "available", actionCost: "bonus-action", preview: { status: "success" } });
+    const result = actions.executions.get(option.id)!.resolve({ character: char, rolls: new Map() });
+    expect(result).toMatchObject({ status: "success", nextState: { resources: [{ spent: 2 }] } });
+    expect(char.resources[0].spent).toBe(0);
+  });
+
+  it("registra magia narrativa assistida sem forçar a ficha como alvo ou dispensar o custo", () => {
+    const spell: SpellDefinition = {
+      ...knownSpell, automationStatus: "assisted", damage: [],
+      targetType: { type: "mixed", visibilityRequired: false, restrictions: [], manualResolution: true },
+      effects: [{ kind: "narrative", description: "Resolva a área na mesa." }],
+    };
+    const poolId = asUuid("55555555-5555-4555-8555-555555555551");
+    const char = character({
+      castingSources: [{ ...character().castingSources[0], sourceKind: "class", resourcePoolIds: [poolId], preparedSpellRefs: [ref("magic-missile")] }],
+      spellSlots: [{ poolId, kind: "spellcasting", slotLevel: 1, spent: 0 }],
+    });
+    const result = deriveActionCapabilities(char, derivedFor(char), { ...pack(), spells: new Map([[spell.id, spell]]) }, fakeIdGenerator());
+    const option = result.capabilities.find((entry) => entry.id.endsWith(":magic-missile:slot"))!;
+    expect(option.spellTargeting).toBeUndefined();
+    expect(option.effectSummary).toEqual(["Resolva a área na mesa."]);
+    const cast = result.executions.get(option.id)!.resolve({ character: char, rolls: new Map() });
+    expect(cast.status).toBe("success");
+    if (cast.status === "success") expect(cast.nextState.spellSlots[0].spent).toBe(1);
+    expect(char.spellSlots[0].spent).toBe(0);
   });
 
   it("explica efeito manual somente para a concessão racial assistida autorizada", () => {

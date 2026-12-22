@@ -3,8 +3,9 @@ import type { Ability, ChoiceDefinition, ChoiceSelection, Prerequisite } from "@
 import type { RulePack } from "@domain/contracts/definitions/rulepack";
 import type { EntityId } from "@domain/contracts/ids";
 import type { ProgressionIssue } from "@domain/character/progression/model";
+import { isSmallRace, raceIdsFor, raceRequirementMet } from "@domain/character/race-prerequisite";
 import { castingSourcesOf, chosenOptionIds, featureIdsOwned, projectClasses } from "./context";
-import { knownSpellIds, parseEvolutionChoiceId, spellConstraintFor, spellProblem } from "./spell-rules";
+import { bonusKnownSpellIds, projectedBonusSpellIds, knownSpellIds, parseEvolutionChoiceId, spellConstraintFor, spellProblem } from "./spell-rules";
 
 const issue = (code: ProgressionIssue["code"], field: string, message: string): ProgressionIssue => ({ code, field, message, blocking: true });
 
@@ -29,6 +30,7 @@ function unionKnown(character: Character): ReadonlySet<string> {
 }
 
 function describe(prerequisite: Prerequisite, pack: RulePack): string {
+  if (prerequisite.kind === "race-or-subrace") return [...prerequisite.ids.map((id) => pack.races.get(id)?.name ?? pack.subraces.get(id)?.name ?? String(id)), ...(prerequisite.allowSmall ? ["raça pequena"] : [])].join(" ou ");
   if (prerequisite.kind === "min-class-level") return `${pack.classes.get(prerequisite.classRef.entityId)?.name ?? String(prerequisite.classRef.entityId)} nível ${prerequisite.level}`;
   if (prerequisite.kind === "has-feature") return pack.features.get(prerequisite.featureRef.entityId)?.name ?? String(prerequisite.featureRef.entityId);
   if (prerequisite.kind === "knows-spell") return `conhecer ${pack.spells.get(prerequisite.spellRef.entityId)?.name ?? String(prerequisite.spellRef.entityId)}`;
@@ -42,12 +44,15 @@ export interface PrerequisiteContext {
   readonly ownedFeatures: ReadonlySet<string>;
   readonly knownSpells: ReadonlySet<string>;
   readonly casts: boolean;
+  readonly raceIds?: ReadonlySet<string>;
+  readonly smallRace?: boolean;
   readonly abilityScores?: Readonly<Partial<Record<Ability, number>>>;
 }
 
 /** `true` quando atendido, `false` quando não, `undefined` quando o requisito não é verificável aqui. */
 export function prerequisiteMet(prerequisite: Prerequisite, context: PrerequisiteContext): boolean | undefined {
   switch (prerequisite.kind) {
+    case "race-or-subrace": return context.raceIds ? raceRequirementMet(prerequisite, context.raceIds, context.smallRace === true) : undefined;
     case "min-class-level": return (context.classLevels.get(String(prerequisite.classRef.entityId)) ?? 0) >= prerequisite.level;
     case "has-feature": return context.ownedFeatures.has(String(prerequisite.featureRef.entityId));
     case "knows-spell": return context.knownSpells.has(String(prerequisite.spellRef.entityId));
@@ -66,7 +71,7 @@ export function validateEvolutionChoices(input: EvolutionValidationInput): reado
   const issues: ProgressionIssue[] = [];
   const classes = projectClasses(character, classId, targetLevel, subclassId);
   const sources = castingSourcesOf(classes);
-  const known = unionKnown(character);
+  const known = new Set([...unionKnown(character), ...projectedBonusSpellIds(character, pack, classes)]);
   const requested = new Set(choices.flatMap((selection) => selection.selectedIds.map((ref) => String(ref.entityId))));
   const owned = new Set<string>([...featureIdsOwned({ choices: character.choices, classes }, pack), ...requested]);
   const priorOptions = chosenOptionIds(character.choices);
@@ -75,6 +80,8 @@ export function validateEvolutionChoices(input: EvolutionValidationInput): reado
     ownedFeatures: owned,
     knownSpells: new Set([...known, ...requested]),
     casts: sources.length > 0,
+    raceIds: raceIdsFor(character),
+    smallRace: isSmallRace(character, pack),
     ...(input.abilityScores ? { abilityScores: input.abilityScores } : {}),
   };
   const definitionById = new Map(definitions.map((definition) => [definition.id, definition]));
@@ -106,7 +113,8 @@ export function validateEvolutionChoices(input: EvolutionValidationInput): reado
         if (ids.length === 2) {
           const keyKnown = knownSpellIds(character, parsed.key);
           if (!keyKnown.has(ids[0])) issues.push(issue("invalid-choice", field, `Você não conhece "${pack.spells.get(ids[0] as EntityId)?.name ?? ids[0]}" para trocá-la.`));
-          if (keyKnown.has(ids[1])) issues.push(issue("duplicate-choice", field, `Você já conhece "${pack.spells.get(ids[1] as EntityId)?.name ?? ids[1]}".`));
+          if (bonusKnownSpellIds(pack, classes, parsed.key).has(ids[0])) issues.push(issue("invalid-choice", field, "Magias extras concedidas pela subclasse não podem ser trocadas."));
+          if (known.has(ids[1])) issues.push(issue("duplicate-choice", field, `Você já conhece "${pack.spells.get(ids[1] as EntityId)?.name ?? ids[1]}".`));
           const problem = spellProblem(pack, ids[1], constraint);
           if (problem) issues.push(issue("invalid-choice", field, problem));
         }

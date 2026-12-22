@@ -60,6 +60,47 @@ describe("StatBlock", () => {
     await withoutImage.unmount();
   });
 
+  it("na visão do mestre mostra modificadores, os seis testes de resistência e todas as perícias somados", async () => {
+    const block = { ...syntheticBeast, savingThrows: { dex: 4 }, skills: { perception: 3, stealth: 6 } };
+    const rendered = await mount(<StatBlock creature={block} rollBonuses />);
+    const table = rendered.container.querySelector('[aria-label="Atributos e testes de resistência"]')!;
+    const saves = [...table.querySelectorAll("tbody tr:last-child td")];
+    // Publicado (DES +4) vem marcado; os demais usam o modificador do atributo.
+    expect(saves.map((cell) => cell.textContent)).toEqual(["+1", "+4 (proficiente)", "+1", "-4", "+1", "-2"]);
+    expect(saves.filter((cell) => cell.getAttribute("data-tone") === "proficient")).toHaveLength(1);
+    expect([...table.querySelectorAll("tbody tr:first-child td span:last-child")].map((cell) => cell.textContent)).toEqual(["+1", "+2", "+1", "-4", "+1", "-2"]);
+    const skills = [...rendered.container.querySelectorAll('[aria-label="Perícias"] li')];
+    expect(skills).toHaveLength(18);
+    const skill = (name: string) => skills.find((item) => item.textContent?.startsWith(name))!;
+    expect(skill("Furtividade").querySelector("strong")?.textContent).toBe("+6");
+    expect(skill("Furtividade").getAttribute("data-tone")).toBe("proficient");
+    expect(skill("Atletismo").querySelector("strong")?.textContent).toBe("+1");
+    expect(skill("Arcanismo").querySelector("strong")?.textContent).toBe("-4");
+    // Sem duplicar as linhas do livro, que a tabela e a grade já cobrem.
+    expect(rendered.container.textContent).not.toContain("Testes de resistência");
+    await rendered.unmount();
+  });
+
+  it("na visão do mestre marca valor abaixo do modificador como penalidade", async () => {
+    // SAB 12 (+1): resistência −2 e Percepção −1 são penalidades, não proficiência.
+    const rendered = await mount(<StatBlock creature={{ ...syntheticBeast, savingThrows: { wis: -2 }, skills: { perception: -1 } }} rollBonuses />);
+    const wisdom = rendered.container.querySelectorAll('[aria-label="Atributos e testes de resistência"] tbody tr:last-child td')[4]!;
+    expect(wisdom.getAttribute("data-tone")).toBe("penalty");
+    expect(wisdom.textContent).toBe("-2 (penalidade)");
+    const perception = [...rendered.container.querySelectorAll('[aria-label="Perícias"] li')].find((item) => item.textContent?.startsWith("Percepção"))!;
+    expect(perception.getAttribute("data-tone")).toBe("penalty");
+    expect(rendered.container.textContent).toContain("penalidade");
+    await rendered.unmount();
+  });
+
+  it("fora da visão do mestre mantém o formato do livro", async () => {
+    const rendered = await mount(<StatBlock creature={{ ...syntheticBeast, savingThrows: { dex: 4 }, skills: { perception: 3 } }} />);
+    expect(rendered.container.querySelector('[aria-label="Perícias"]')).toBeNull();
+    expect(rendered.container.textContent).toContain("Testes de resistência DES +4");
+    expect(rendered.container.textContent).toContain("Perícias Percepção +3");
+    await rendered.unmount();
+  });
+
   it("renderiza o bloco suplementar sem perder campos e sinaliza movimento indisponível", async () => {
     const { container, unmount } = await mount(<StatBlock creature={syntheticBeast} hitPointsOverride={{ current: 8, maximum: 11 }} hiddenSpeeds={["flyCm", "swimCm"]} />);
     const text = container.textContent ?? "";

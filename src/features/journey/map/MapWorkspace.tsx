@@ -25,6 +25,8 @@ export interface MapWorkspaceProps {
   readonly campaignId?: Uuid;
   readonly canManage?: boolean;
   readonly listMaps: (campaignId: Uuid) => Promise<Result<readonly MapRecord[], AppError>>;
+  /** Muda quando o sync traz novidades: relê a lista em segundo plano, sem desmontar o mapa aberto. */
+  readonly refreshKey?: object;
   readonly getAsset?: (assetId: Uuid) => Promise<Result<Asset, AppError>>;
   readonly importMap?: (input: MapImportInput) => Promise<Result<{ readonly map: MapRecord; readonly asset: Asset }, AppError>>;
   readonly addPin?: (input: { readonly mapId: Uuid; readonly x: number; readonly y: number; readonly label: string; readonly expectedRevision: Revision }) => Promise<Result<{ readonly pin: MapPin; readonly revision: Revision }, AppError>>;
@@ -79,7 +81,7 @@ function formatBytes(size: number): string {
   return size >= 1024 * 1024 ? `${(size / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(size / 1024))} KB`;
 }
 
-export function MapWorkspace({ campaignId, canManage = false, listMaps, getAsset, importMap, addPin, updatePin, removePin, saveMap, deleteMap, loadImage, publication, players = [] }: MapWorkspaceProps) {
+export function MapWorkspace({ campaignId, canManage = false, listMaps, refreshKey, getAsset, importMap, addPin, updatePin, removePin, saveMap, deleteMap, loadImage, publication, players = [] }: MapWorkspaceProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [maps, setMaps] = useState<readonly MapRecord[]>([]);
   const [loadingMaps, setLoadingMaps] = useState(true);
@@ -101,27 +103,41 @@ export function MapWorkspace({ campaignId, canManage = false, listMaps, getAsset
   const selectedMap = maps.find((map) => String(map.id) === selectedId);
   const markers = useMemo(() => selectedMap?.pins ?? [], [selectedMap]);
 
+  const loadedCampaignRef = useRef<Uuid>(undefined);
+  const reloadTokenRef = useRef(0);
+  const imageMissingRef = useRef(false);
+  const [imageAttempt, setImageAttempt] = useState(0);
+  imageMissingRef.current = Boolean(selectedMap) && !imageUrl;
+
   async function reload(preferredId?: string) {
-    if (!campaignId) { setMaps([]); setSelectedId(undefined); setMapListFailed(false); setLoadingMaps(false); return; }
-    setLoadingMaps(true);
+    const token = ++reloadTokenRef.current;
+    if (!campaignId) { loadedCampaignRef.current = undefined; setMaps([]); setSelectedId(undefined); setMapListFailed(false); setLoadingMaps(false); return; }
+    // Com a lista desta campanha já na tela, reler é silencioso: "Consultando o atlas" fecharia os modais abertos.
+    const background = loadedCampaignRef.current === campaignId;
+    if (!background) setLoadingMaps(true);
     try {
       const result = await listMaps(campaignId);
-      if (!result.ok) { setMapListFailed(true); setMessage(result.error.message); return; }
+      if (token !== reloadTokenRef.current) return;
+      if (!result.ok) { if (!background) { setMapListFailed(true); setMessage(result.error.message); } return; }
+      loadedCampaignRef.current = campaignId;
       setMapListFailed(false);
       setMaps(result.value);
+      // A imagem que ainda não tinha chegado é tentada de novo; a que já está na tela não é recarregada.
+      if (imageMissingRef.current) setImageAttempt((value) => value + 1);
       setSelectedId((current) => {
         const preferred = preferredId ?? current;
         return result.value.some((map) => String(map.id) === preferred) ? preferred : result.value[0] ? String(result.value[0].id) : undefined;
       });
     } catch (error) {
+      if (token !== reloadTokenRef.current || background) return;
       setMapListFailed(true);
       setMessage(error instanceof Error ? error.message : "Não foi possível carregar os mapas desta campanha.");
     } finally {
-      setLoadingMaps(false);
+      if (token === reloadTokenRef.current) setLoadingMaps(false);
     }
   }
 
-  useEffect(() => { void reload(); }, [campaignId, listMaps]);
+  useEffect(() => { void reload(); }, [campaignId, listMaps, refreshKey]);
   useEffect(() => {
     let active = true;
     setAsset(undefined);
@@ -130,7 +146,7 @@ export function MapWorkspace({ campaignId, canManage = false, listMaps, getAsset
     if (!selectedMap || !load) { setImageUrl(undefined); return () => { active = false; }; }
     void load().then((result) => {
       if (!active) return;
-      if (!result.ok) { setAsset(undefined); setImageUrl(undefined); setMessage(result.error.code === "not-found" ? "A imagem deste mapa ainda não chegou. Toque em Atualizar em instantes." : result.error.message); return; }
+      if (!result.ok) { setAsset(undefined); setImageUrl(undefined); setMessage(result.error.code === "not-found" ? "A imagem deste mapa ainda não chegou." : result.error.message); return; }
       setAsset(result.value);
       const buffer = result.value.bytes.slice().buffer as ArrayBuffer;
       const url = URL.createObjectURL(new Blob([buffer], { type: result.value.mediaType }));
@@ -142,7 +158,7 @@ export function MapWorkspace({ campaignId, canManage = false, listMaps, getAsset
       setMessage(error instanceof Error ? error.message : "Não foi possível carregar a imagem deste mapa.");
     });
     return () => { active = false; };
-  }, [getAsset, loadImage, selectedMap?.assetId]);
+  }, [getAsset, loadImage, selectedMap?.assetId, imageAttempt]);
   useEffect(() => () => { if (imageUrl) URL.revokeObjectURL(imageUrl); }, [imageUrl]);
 
   async function importFile(file?: File) {
@@ -279,6 +295,7 @@ export function MapWorkspace({ campaignId, canManage = false, listMaps, getAsset
     <input ref={fileInput} className={styles.fileInput} type="file" accept="image/png,image/jpeg,image/webp" aria-label="Escolher imagem do mapa" onChange={(event) => void importFile(event.currentTarget.files?.[0])} />
     <AppModal open={canManage && renaming} title="Renomear mapa" onClose={() => { setRenaming(false); setDraftName(""); }}><div className={styles.nameEditor}><Input label="Nome do mapa" value={draftName} onChange={(event) => setDraftName(event.currentTarget.value)} maxLength={80} /><Button size="sm" disabled={busy || !draftName.trim()} onClick={() => void renameSelected()}>Salvar nome</Button><Button size="sm" variant="ghost" onClick={() => { setRenaming(false); setDraftName(""); }}>Cancelar</Button></div></AppModal>
     {message ? <InlineStatus tone={/importado|atualizado|removido|confirmada|compartilhado|visível só/.test(message) ? "success" : message.includes("ainda não chegou") ? "info" : "error"}>{message}</InlineStatus> : null}
+    {message?.includes("ainda não chegou") && selectedMap && !imageUrl ? <Button size="sm" variant="secondary" onClick={() => { setMessage(undefined); setImageAttempt((value) => value + 1); }}>Tentar de novo</Button> : null}
     {!campaignId ? <div className={styles.empty}><MapTrifold size={36} weight="duotone" aria-hidden="true" /><strong>Escolha uma campanha</strong><span>Os mapas ficam guardados junto à campanha selecionada.</span></div> : loadingMaps ? <div className={styles.empty} role="status"><MapTrifold size={34} weight="duotone" aria-hidden="true" /><strong>Consultando o atlas…</strong><span>Carregando os mapas salvos nesta campanha.</span></div> : mapListFailed ? <div className={styles.empty}><MapTrifold size={34} weight="duotone" aria-hidden="true" /><strong>Não foi possível carregar os mapas</strong><span>O atlas da campanha não respondeu. Tente carregar novamente.</span><Button variant="secondary" onClick={() => { setMessage(undefined); void reload(); }}>Tentar novamente</Button></div> : maps.length === 0 ? <div className={styles.empty}><span className={styles.emptySeal}><MapTrifold size={34} weight="duotone" aria-hidden="true" /></span><p className={styles.eyebrow}>A CARTOGRAFIA COMEÇA AQUI</p><h2>Nenhum mapa nesta campanha</h2><p>{canManage ? "Importe o mapa do mundo, uma cidade ou uma região. Ele começa visível só para você; depois escolha quem pode ver." : "O mestre ainda não liberou nenhum mapa para você."}</p>{canManage ? <div className={styles.importForm}><Input label="Nome do mapa (opcional)" value={draftName} onChange={(event) => setDraftName(event.currentTarget.value)} placeholder="Ex.: Costa das Brumas" /><Button onClick={() => fileInput.current?.click()} busy={busy}><Plus size={17} aria-hidden="true" /> Escolher imagem</Button><small>PNG, JPG ou WebP · até 10 MB</small></div> : null}</div> : <div className={styles.mapLayout}>
       <aside className={styles.mapRail} aria-label="Mapas desta campanha"><div className={styles.railHeading}><strong>Atlas</strong><span>{maps.length}</span></div><ul>{maps.map((map, index) => <li key={String(map.id)}><button type="button" aria-current={selectedId === String(map.id) ? "true" : undefined} onClick={() => { setSelectedId(String(map.id)); setSelectedPinId(undefined); setEditingPinId(undefined); setPinCoordinate(undefined); setRenaming(false); }}><span className={styles.mapIndex}>{String(index + 1).padStart(2, "0")}</span><span><strong>{map.name}</strong><small>{map.pins.length} {map.pins.length === 1 ? "local" : "locais"}{canManage ? ` · ${audienceLabel(map, players)}` : ""}</small></span>{canManage ? (map.visibleTo?.length ? <Eye size={16} className={styles.railEye} aria-label="Compartilhado" /> : <EyeSlash size={16} className={styles.railEye} aria-label="Só o mestre" />) : null}</button></li>)}</ul><p className={styles.railNote}>{canManage ? "Mapas começam visíveis só para você." : "Mapas liberados pelo mestre."}</p></aside>
       <div className={styles.mapStage}>

@@ -107,6 +107,20 @@ describe("AccountPanel", () => {
     await mounted.unmount();
   });
 
+  it("depois de criada a conta, o papel aparece só como texto e não tem opções para trocar", async () => {
+    const auth = fakeAuth({ uid: "user-1", email: "mestre@example.com" });
+    const membership = {
+      localActor: () => undefined,
+      ensureAccount: vi.fn(async () => ok({ displayName: "Mestre", preferredCampaignRole: "master" as const })),
+    } as unknown as import("@application/membership").MembershipService;
+    const mounted = await mount(<AccountPanel auth={auth} availability={{ available: true }} membership={membership} />);
+    await act(async () => { await Promise.resolve(); });
+    expect(mounted.container.querySelectorAll('input[type="radio"]')).toHaveLength(0);
+    expect(mounted.container.textContent).toContain("Não pode ser alterado depois");
+    expect(mounted.container.textContent).toContain("Mestre");
+    await mounted.unmount();
+  });
+
   it("mostra erro acionável e limpa a senha", async () => {
     const auth = fakeAuth();
     const credentialsError: AuthError = { code: "auth-credentials-error", reason: "wrong-password", message: "wrong" };
@@ -159,6 +173,28 @@ describe("AccountPanel", () => {
     const collaborationButton = [...mounted.container.querySelectorAll("button")].find((item) => item.textContent?.includes("Abrir colaboração"));
     await fireEvent(collaborationButton!, new MouseEvent("click", { bubbles: true }));
     expect(onOpenCollaboration).toHaveBeenCalledTimes(1);
+    await mounted.unmount();
+  });
+
+  it("conta salva nunca mostra o login enquanto é confirmada; recusada, pede para entrar de novo", async () => {
+    const saved = await mount(<AccountPanel auth={fakeAuth({ uid: "u1", email: "a@b.com", access: "recovering" })} availability={{ available: true }} />);
+    expect(saved.container.textContent).toContain("Sessão ativa");
+    expect(saved.container.querySelector("form")).toBeNull();
+    await saved.unmount();
+    const rejected = await mount(<AccountPanel auth={fakeAuth({ uid: "u1", email: "a@b.com", access: "rejected" })} availability={{ available: true }} />);
+    expect(rejected.container.textContent).toContain("Entrar novamente");
+    expect((rejected.container.querySelector('input[type="email"]') as HTMLInputElement).value).toBe("a@b.com");
+    expect([...rejected.container.querySelectorAll("button")].some((item) => item.textContent === "Sair da conta")).toBe(true);
+    await rejected.unmount();
+  });
+
+  it("abre as configurações pelo atalho logo abaixo do perfil", async () => {
+    const onOpenSettings = vi.fn();
+    const mounted = await mount(<AccountPanel onOpenSettings={onOpenSettings} />);
+    const entry = mounted.container.querySelector('[aria-labelledby="account-profile-title"] + button')!;
+    expect(entry.textContent).toContain("Configurações");
+    await fireEvent(entry, new MouseEvent("click", { bubbles: true }));
+    expect(onOpenSettings).toHaveBeenCalledOnce();
     await mounted.unmount();
   });
 

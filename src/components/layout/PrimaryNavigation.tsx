@@ -1,4 +1,4 @@
-import { PRIMARY_NAV_ROUTES, pathForRoute, primaryRouteFor, type RouteMatch } from "@app/routes";
+import { PRIMARY_NAV_ROUTES, pathForRoute, primaryRouteFor, type PrimaryRouteId, type RouteMatch } from "@app/routes";
 import { GiCrossedSwords, GiPerson, GiScrollUnfurled, GiSpellBook, User } from "../../assets/icons";
 import diceMedallion from "../../assets/art/icons/d20-medallion.webp";
 import styles from "./layout.module.css";
@@ -7,10 +7,11 @@ interface PrimaryNavigationProps {
   readonly route: RouteMatch;
   readonly navigate: (to: string) => void;
   readonly isCampaignMaster?: boolean;
+  readonly badges?: Partial<Record<PrimaryRouteId, number>>;
   readonly onOpenDice?: () => void;
 }
 
-export function PrimaryNavigation({ route, navigate, isCampaignMaster = false, onOpenDice }: PrimaryNavigationProps) {
+export function PrimaryNavigation({ route, navigate, isCampaignMaster = false, badges, onOpenDice }: PrimaryNavigationProps) {
   const active = primaryRouteFor(route.kind);
   return (
     <nav className={styles.navigation} aria-label="Destinos principais" data-dice-hidden={route.kind === "chat" || undefined}>
@@ -20,6 +21,7 @@ export function PrimaryNavigation({ route, navigate, isCampaignMaster = false, o
           const campaignCharacters = item.id === "character" && isCampaignMaster;
           const selected = active === item.id;
           const label = campaignCharacters ? "Personagens" : item.label;
+          const badge = badges?.[item.id] ?? 0;
           const shortLabel = campaignCharacters ? "Personagens" : item.shortLabel;
           return (
             <button
@@ -27,6 +29,8 @@ export function PrimaryNavigation({ route, navigate, isCampaignMaster = false, o
               type="button"
               className={[styles.navItem, styles[`nav-${item.id}` as keyof typeof styles], selected ? styles.navItemActive : ""].filter(Boolean).join(" ")}
               aria-current={selected ? "page" : undefined}
+              aria-label={badge ? `${label}, ${badge} ${badge === 1 ? "novidade" : "novidades"}` : undefined}
+              data-badge={badge ? (badge > 9 ? "9+" : badge) : undefined}
               onClick={() => navigate(pathForRoute(item.id))}
             >
               <span className={styles.navGlyph} aria-hidden="true">{item.id === "character" ? <GiPerson /> : item.id === "actions" ? <GiCrossedSwords /> : item.id === "journey" ? <GiScrollUnfurled /> : item.id === "compendium" ? <GiSpellBook /> : item.id === "account" ? <User weight="fill" /> : <GiPerson />}</span>

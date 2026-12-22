@@ -29,6 +29,7 @@ import { PHB_SKILL_DESCRIPTIONS } from "@data/correto/descricoes/skills";
 import { PHB_WEAPON_DESCRIPTIONS } from "@data/correto/descricoes/weapons";
 import { EXTRACTED_PHB_SPELLS } from "@data/spells/spells-book-catalog";
 import { PHB_BACKED_TEXT_BY_ID, PHB_CANONICAL_DESCRIPTION_REGISTRY } from "@data/correto/integracao";
+import { XANATHAR_COMPENDIUM_ITEMS } from "./xanathar";
 import type { CompendiumCatalogItem, StaticCompendiumCategory } from "@application/compendium";
 
 const ruleset = {
@@ -474,6 +475,7 @@ export const STATIC_COMPENDIUM_ITEMS: readonly CompendiumCatalogItem[] = [
   staticEntry("adventure", "object-interaction", "Interação com objetos", "Interagir com um objeto durante a ação exige a atividade apropriada e considera se o objeto pode ser manipulado na situação descrita.", ["aventura", "objeto", "interação", "ação"], [ADVENTURE_OBJECTS]),
   staticEntry("adventure", "social-interaction", "Interação social", "A interação social organiza a atitude de uma criatura e a abordagem usada; a decisão e o resultado permanecem dependentes do contexto narrado e do Mestre.", ["aventura", "social", "interação", "atitude"], [ADVENTURE_SOCIAL]),
   staticEntry("adventure", "downtime", "Tempo livre entre aventuras", "Entre aventuras, o personagem pode escolher atividades de tempo livre, como recuperação, trabalho, pesquisa, treinamento ou fabricação, conforme duração, custo e condições da atividade.", ["aventura", "tempo livre", "descanso", "pesquisa", "treinamento"], [ADVENTURE_DOWNTIME]),
+  ...XANATHAR_COMPENDIUM_ITEMS,
 ];
 
 export const STATIC_COMPENDIUM_COUNTS = {

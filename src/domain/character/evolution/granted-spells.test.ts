@@ -11,6 +11,7 @@ import { evolveCharacter } from "./apply";
 import { bonusCantripCount } from "./spell-rules";
 import { CIRCLE_TERRAIN_SPELLS } from "./terrain-spells";
 import { TASHA_RANGER_SUPPLEMENT_ID } from "@data/rulepacks/optional-supplements";
+import { deriveActionCapabilities } from "@application/character/action-capabilities";
 import { resolveCharacterCommand } from "@application/character/command-dispatcher";
 import { composeCharacterRuleContent } from "@domain/character/creation/optional-rules";
 import { syncSpellcasting } from "./spell-state";
@@ -168,6 +169,100 @@ describe("magias concedidas por subclasse, raça de escolha e características",
     expect(ids(styleSource?.knownSpellRefs ?? []).sort()).toEqual([kept, learned].sort());
   });
 
+  it.each(["gloom-stalker", "horizon-walker", "monster-slayer", "swarmkeeper", "fey-wanderer"])("Patrulheiro Tasha + Xanathar do nível 1 ao 20 — %s", (subclassId) => {
+    const awareness = [3, 5, 9, 13, 17];
+    const option = (id: string, features: string[]) => ({ supplementId: TASHA_RANGER_SUPPLEMENT_ID, optionId: asEntityId(id), selectedFeatureRefs: features.map(ref) });
+    let ranger: Character = { ...createTashaRanger(), optionalRuleSelections: [
+      option("ranger.optional-primal-awareness", awareness.map((level) => level === 3 ? "ranger.primal-awareness" : `ranger.primal-awareness-level-${level}`)),
+      option("ranger.optional-favored-foe", ["ranger.favored-foe"]),
+      option("ranger.optional-natures-veil", ["ranger.natures-veil"]),
+      option("ranger.optional-fighting-style", []),
+    ] };
+    const composed = composeCharacterRuleContent(pack, ranger);
+    if (!composed.ok) throw new Error(composed.error.message);
+    const rules = composed.value;
+    const grants = rules.subclasses.get(asEntityId(subclassId))!.spellGrants;
+    expect(grants.filter((grant) => grant.spellRef.entityId !== "maos-magicas").map((grant) => grant.level)).toEqual(awareness);
+    const bonus = new Set([...ids(grants.map((grant) => grant.spellRef)), "falar-com-animais", "sentido-bestial", "falar-com-plantas", "localizar-criatura", "comunhao-com-a-natureza"]);
+    const picks = spellsOf("ranger", 1).filter((id) => !bonus.has(id));
+    const learned: string[] = [];
+    for (let level = 2; level <= 20; level++) {
+      const choices: ChoiceSelection[] = [];
+      const count = level === 2 ? 2 : level % 2;
+      if (count) {
+        const spells = picks.splice(0, count);
+        learned.push(...spells);
+        choices.push(pick(`ranger.spells.${level}`, spells, level, "ranger"));
+      }
+      if (level === 2) choices.push(pick("ranger.fighting-style.2", ["ranger.druidic-warrior"], 2, "ranger"),
+        pick("ranger.cantrips.2", ["druidismo", "magia-criar-fogueira"], 2, "ranger.druidic-warrior"));
+      if (level === 3 && subclassId === "fey-wanderer") choices.push(pick("fey-wanderer.otherworldly-glamour.skill", ["performance"], 3, "fey-wanderer.otherworldly-glamour"));
+      ranger = mustEvolve(ranger, "ranger", level, { choices, ...(level === 3 ? { subclassId } : {}) });
+      ranger = syncSpellcasting(JSON.parse(JSON.stringify(ranger)), pack, []);
+      const source = ranger.castingSources.find((source) => source.grantingRef.entityId === "ranger")!;
+      const extra = grants.filter((grant) => grant.level <= level).map((grant) => String(grant.spellRef.entityId));
+      expect(ids(source.knownSpellRefs).sort(), String(level)).toEqual([...learned, ...extra].sort());
+      const primal = ranger.castingSources.filter((source) => source.grantingRef.entityId.startsWith("ranger.primal-awareness"));
+      const primalCount = awareness.filter((unlock) => unlock <= level).length;
+      expect(primal, String(level)).toHaveLength(primalCount);
+      expect(new Set(primal.flatMap((source) => source.featureSpellResources?.map((entry) => entry.resourceId) ?? [])).size).toBe(primalCount);
+      expect(ranger.castingSources.find((source) => source.grantingRef.entityId === "ranger.druidic-warrior")?.knownSpellRefs).toHaveLength(2);
+    }
+    expect(learned).toHaveLength(11);
+    const derived = deriveCharacter(ranger, rules, { gameTime: { day: 0, hour: 0, minute: 0 }, availableActions: [], tablePolicies: [] });
+    if (!derived.ok) throw new Error(derived.error.message);
+    const actionsFor = (char: Character) => deriveActionCapabilities(char, derived.value, rules, { uuid: idGenerator, commandId: () => asCommandId(idGenerator()) });
+    const before = actionsFor(ranger);
+    const mod = (ability: "wis" | "dex") => derived.value.abilityScores.find((entry) => entry.ability === ability)!.modifier.value;
+    expect(derived.value.initiative.value).toBe(mod("dex") + (subclassId === "gloom-stalker" ? mod("wis") : 0));
+    expect(before.capabilities.find((item) => item.id === "feature:ranger.natures-veil")).toMatchObject({ status: "available", actionCost: "bonus-action" });
+    if (subclassId === "horizon-walker") {
+      const step = before.capabilities.find((item) => item.id.endsWith(":forma-eterea:feature"))!;
+      expect(step).toMatchObject({ status: "available", actionCost: "bonus-action" });
+      expect(before.executions.get(step.id)!.resolve({ character: ranger, rolls: new Map() }).status).toBe("success");
+    }
+    if (subclassId === "fey-wanderer") {
+      const misty = before.capabilities.filter((item) => item.id.includes(":passo-nebuloso:"));
+      expect(misty.map((item) => item.id.split(":").at(-1)).sort()).toEqual(["feature", "slot"]);
+    }
+    if (subclassId === "swarmkeeper") {
+      expect(before.capabilities.find((item) => item.id === "feature:swarmkeeper-writhing-tide")).toMatchObject({ status: "available", actionCost: "bonus-action" });
+      expect(before.capabilities.find((item) => item.id === "feature:swarmkeeper-swarming-dispersal")).toMatchObject({ status: "available", actionCost: "reaction" });
+    }
+    const materials = ["holy-water", "magic-circle-powder", "teleportation-circle-inks"];
+    ranger = { ...ranger, inventory: [...ranger.inventory, ...materials.map((id) => ({
+      id: idGenerator(), equipmentRef: ref(id), equippedState: "carried" as const, quantity: 1, notes: "",
+    }))] };
+    const actions = actionsFor(ranger);
+    for (const id of [...bonus, "druidismo", "magia-criar-fogueira"]) {
+      if (["maos-magicas", "druidismo", "magia-criar-fogueira"].includes(id)) {
+        const cantrips = actions.capabilities.filter((item) => item.id.endsWith(`:${id}`));
+        expect(cantrips, id).toHaveLength(1);
+        const cast = actions.executions.get(cantrips[0].id)!.resolve({ character: ranger, rolls: new Map() });
+        expect(cast).toMatchObject({ status: "success", nextState: { spellSlots: ranger.spellSlots, resources: ranger.resources } });
+        continue;
+      }
+      const options = actions.capabilities.filter((item) => item.kind === "spell" && item.id.includes(`:${id}:`) && (!grants.some((grant) => grant.spellRef.entityId === id) || item.id.includes(`:${ranger.castingSources.find((entry) => entry.grantingRef.entityId === "ranger")!.id}:`)));
+      expect(options.length, id).toBe(grants.some((grant) => grant.spellRef.entityId === id) ? 1 : 2);
+      for (const item of options) {
+        expect(item.status, item.id).toBe("available");
+        if (item.spellReagentName) expect(before.executions.has(item.id)).toBe(false);
+        const result = actions.executions.get(item.id)!.resolve({ character: ranger, rolls: new Map(),
+          spellComponentContext: { materialProvided: Boolean(item.spellRequiresMaterial), focusUsed: false },
+          ...(item.spellTargeting ? { spellTargetContext: { targetIds: [ranger.id] } } : {}) });
+        if (result.status !== "success") throw new Error(item.id + JSON.stringify(result));
+        const free = item.id.endsWith(":feature");
+        expect(result.nextState.spellSlots.reduce((n, slot) => n + slot.spent, 0), item.id).toBe(free ? 0 : 1);
+        expect(result.nextState.inventory.length).toBe(ranger.inventory.length - (item.spellReagentName ? 1 : 0));
+        if (free) {
+          const after = actionsFor(result.nextState);
+          expect(after.executions.has(item.id)).toBe(false);
+          expect(after.executions.has(item.id.replace(/:feature$/, ":slot"))).toBe(true);
+        }
+      }
+    }
+  });
+
   it("Andarilho Feérico aprende magias extras nos níveis 3 e 5, sem consumir escolhas, após JSON reload", () => {
     let ranger = createTashaRanger();
     const level2Picks = spellsOf("ranger", 1).slice(0, 2);
@@ -189,6 +284,8 @@ describe("magias concedidas por subclasse, raça de escolha e características",
     expect(ranger.progressionHistory.flatMap((entry) => entry.choices).flatMap((entry) => ids(entry.selectedIds))).not.toContain("enfeiticar-pessoa");
 
     ranger = JSON.parse(JSON.stringify(ranger)) as Character;
+    const invalidSwap = evolve(ranger, "ranger", 4, { choices: [pick("ranger.spell-swap.4", ["enfeiticar-pessoa", spellsOf("ranger", 1)[3]], 4, "ranger")] });
+    expect(invalidSwap.ok).toBe(false);
     ranger = mustEvolve(ranger, "ranger", 4);
     ranger = mustEvolve(ranger, "ranger", 5, { choices: [pick("ranger.spells.5", [spellsOf("ranger", 1)[3]], 5, "ranger")] });
     const finalSource = ranger.castingSources.find((entry) => String(entry.grantingRef.entityId) === "ranger")!;

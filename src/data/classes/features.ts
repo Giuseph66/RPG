@@ -7,6 +7,8 @@ import { CLASS_FEATURE_NAMES, SUBCLASS_FEATURE_NAMES } from "./feature-names";
 import { OPTION_GROUPS, optionFeatureId } from "@data/evolution/options";
 import { SUBCLASS_FEATURE_CHOICES } from "@data/evolution/choices";
 import { type Prerequisite } from "@domain/contracts/primitives";
+import { xanatharFeatures, xanatharResources } from "@data/classes/xanathar";
+import { xanatharInvocationFeatures, xanatharInvocationResources } from "@data/invocations";
 
 const classFeatureNames = classes.flatMap((entry) => entry.progression.flatMap((level) => level.featureRefs.map((item) => item.entityId)));
 const subclassIds = classes.flatMap((entry) => entry.subclassIds);
@@ -71,8 +73,8 @@ const classAndSubclassFeatures: readonly FeatureDefinition[] = featureIds.map((f
     choices: SUBCLASS_FEATURE_CHOICES[featureId] ?? [],
     // Artes Sombrias concede Ilusão Menor como fonte própria de magia. O descritor
     // é necessário para que a derivação reconheça a origem criada pela evolução.
-    ...(featureId === "way-of-shadow-feature-level-3"
-      ? { spellcastingSource: { ability: "wis" as const, spellListClassId: asEntityId("wizard") } }
+    ...(featureId === "way-of-shadow-feature-level-3" || featureId === "way-of-the-four-elements-feature-level-3"
+      ? { spellcastingSource: { ability: "wis" as const } }
       : {}),
     automationStatus: FEATURE_PENDING_DECISIONS[featureId]?.length ? "blocked" : "assisted",
     pendingDecisionIds: FEATURE_PENDING_DECISIONS[featureId] ?? [],
@@ -109,22 +111,39 @@ function optionSource(group: (typeof OPTION_GROUPS)[number]): ReturnType<typeof 
   return source(printedPage, pdfPage, group.label);
 }
 
+/**
+ * Efeito mecânico das opções que o motor já calcula. As demais ficam só no texto (narrativas) e são resolvidas na mesa.
+ * Arquearia: +2 nas jogadas de ataque com armas à distância (Livro do Jogador, Estilo de Luta).
+ */
+function optionModifiers(featureId: string, sourceRef: ReturnType<typeof source>): FeatureDefinition["effects"] {
+  if (featureId === "fighting-style.archery") return [{ kind: "modifier", modifier: {
+    id: "fighting-style.archery.attack", sourceRef, target: { kind: "attack-roll", weapon: "ranged" },
+    operator: "add", value: { kind: "number", amount: 2 }, predicate: { kind: "always" },
+  } }];
+  return [];
+}
+
 /** Opções que o jogador escolhe ao evoluir (estilos de luta, metamagia, invocações…) viram características do pack. */
-const optionFeatures: readonly FeatureDefinition[] = OPTION_GROUPS.flatMap((group) => group.options.map((option) => ({
+const optionFeatures: readonly FeatureDefinition[] = OPTION_GROUPS.flatMap((group) => group.options.filter((option) =>
+  !xanatharInvocationFeatures.some((feature) => feature.id === optionFeatureId(group.id, option.id)),
+).map((option) => ({
   id: asEntityId(optionFeatureId(group.id, option.id)),
   name: option.name,
   tags: ["player-handbook", "evolution-option", group.id],
   sourceRefs: [optionSource(group)],
   activation: { kind: "passive" as const },
   eligibility: optionEligibility(group.ownerId, option.prerequisites),
-  effects: [{ kind: "narrative" as const, description: option.summary ?? "Regra detalhada no texto da característica." }],
+  effects: [...optionModifiers(optionFeatureId(group.id, option.id), optionSource(group)), { kind: "narrative" as const, description: option.summary ?? "Regra detalhada no texto da característica." }],
   resourceCosts: [],
   choices: [],
   automationStatus: "assisted" as const,
   pendingDecisionIds: [],
 })));
 
-export const features: readonly FeatureDefinition[] = [...classAndSubclassFeatures, ...optionFeatures];
+export const features: readonly FeatureDefinition[] = [...classAndSubclassFeatures, ...optionFeatures, ...xanatharFeatures, ...xanatharInvocationFeatures.map((feature) => {
+  const option = OPTION_GROUPS.find((group) => group.id === "invocation")?.options.find((item) => optionFeatureId("invocation", item.id) === feature.id);
+  return { ...feature, eligibility: [...optionEligibility("warlock", option?.prerequisites), ...feature.eligibility] };
+})];
 export const classFeatures = features;
 
 const RESOURCE_SPECS: readonly [string, string, "charges" | "uses" | "points" | "dice", ResourceDefinition["capacityRule"], ResourceDefinition["recoveryTriggers"], number, number][] = [
@@ -145,7 +164,7 @@ const RESOURCE_SPECS: readonly [string, string, "charges" | "uses" | "points" | 
   ["rogue.stroke-of-luck", "Golpe de Sorte", "uses", { kind: "fixed", amount: 1 }, [{ kind: "short-rest" }, { kind: "long-rest" }], 89, 88],
 ];
 
-export const resources: readonly ResourceDefinition[] = RESOURCE_SPECS.map(([resourceId, name, unit, capacityRule, recoveryTriggers, printedPage, pdfPage]) => ({
+export const resources: readonly ResourceDefinition[] = [...RESOURCE_SPECS.map(([resourceId, name, unit, capacityRule, recoveryTriggers, printedPage, pdfPage]): ResourceDefinition => ({
   id: asEntityId(resourceId),
   name,
   tags: ["player-handbook", "class-resource"],
@@ -156,6 +175,6 @@ export const resources: readonly ResourceDefinition[] = RESOURCE_SPECS.map(([res
   spendRules: [{ kind: "per-use", amount: 1 }],
   recoveryTriggers,
   recoveryAmountRule: { kind: "full" },
-}));
+})), ...xanatharResources, ...xanatharInvocationResources];
 
 export const classResources = resources;

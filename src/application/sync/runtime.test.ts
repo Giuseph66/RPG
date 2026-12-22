@@ -96,6 +96,18 @@ describe("SyncRuntime", () => {
     runtime.dispose();
   });
 
+  it("conta salva e não confirmada não fala com a nuvem; ao confirmar, sincroniza", () => {
+    const auth = new FakeAuth();
+    auth.setSession({ ...session("a"), access: "recovering" });
+    const createAdapter = vi.fn(() => undefined);
+    const runtime = createSyncRuntime({ auth, outbox: emptyOutbox(), clock, createAdapter, isOnline: () => true, events: events() });
+    expect(runtime.snapshot).toMatchObject({ state: "offline", uid: "a" });
+    expect(createAdapter).not.toHaveBeenCalled();
+    auth.setSession(session("a"));
+    expect(createAdapter).toHaveBeenCalledWith("a");
+    runtime.dispose();
+  });
+
   it("pausa offline, retoma no evento online e remove handlers ao encerrar", async () => {
     const auth = new FakeAuth();
     const target = events();
@@ -250,5 +262,71 @@ describe("SyncRuntime", () => {
     expect(hydration.hydrate).toHaveBeenCalled();
     expect(runtime.snapshot.lastError?.message).toContain("Coleção recusada");
     runtime.dispose();
+  });
+
+  it("reaplica a mudança remota que chegou enquanto havia gravação local a caminho", async () => {
+    const auth = new FakeAuth();
+    const outbox = emptyOutbox();
+    let notifyRemote: ((update?: { readonly records: readonly never[] }) => void) | undefined;
+    const adapter: RemoteSyncAdapter = {
+      isAvailable: () => true,
+      apply: vi.fn(),
+      pull: vi.fn(async () => ({ ok: true as const, value: { records: [] } })),
+      subscribe: vi.fn((listener) => { notifyRemote = listener; return () => undefined; }),
+    };
+    let blocked = true;
+    const hydration = { hydrate: vi.fn(async (input: { readonly pull: unknown }) => {
+      const live = "visibleCampaigns" in (input.pull as object) || !blocked;
+      return { ok: true as const, value: { received: 1, applied: live && !blocked ? 1 : 0, skipped: 1, conflicts: live && blocked ? [{ aggregateType: "character" as const, aggregateId: "ficha", remoteRevision: 3, message: "pendente" }] : [] } };
+    }) };
+    const runtime = createSyncRuntime({ auth, outbox, clock, createAdapter: () => adapter, hydration, isOnline: () => true });
+    auth.setSession(session("player"));
+    await vi.waitFor(() => expect(runtime.snapshot).toMatchObject({ state: "ready", lastHydration: expect.anything() }));
+    const initial = runtime.snapshot.lastHydration;
+    notifyRemote?.({ records: [], visibleCampaigns: [] } as never);
+    await vi.waitFor(() => expect(hydration.hydrate).toHaveBeenCalledTimes(2));
+    blocked = false;
+    runtime.notifyPending();
+    await vi.waitFor(() => expect(hydration.hydrate).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => expect(runtime.snapshot.lastHydration?.applied).toBe(1));
+    expect(runtime.snapshot.lastHydration).not.toBe(initial);
+    runtime.dispose();
+  });
+
+  it("leitura completa sem novidade não troca a última hidratação", async () => {
+    const auth = new FakeAuth();
+    const adapter: RemoteSyncAdapter = { isAvailable: () => true, apply: vi.fn(), pull: vi.fn(async () => ({ ok: true as const, value: { records: [] } })) };
+    const hydration = { hydrate: vi.fn(async () => ({ ok: true as const, value: { received: 0, applied: 0, skipped: 0, conflicts: [] } })) };
+    const runtime = createSyncRuntime({ auth, outbox: emptyOutbox(), clock, createAdapter: () => adapter, hydration, isOnline: () => true });
+    auth.setSession(session("player"));
+    await vi.waitFor(() => expect(runtime.snapshot).toMatchObject({ state: "ready", lastHydration: expect.anything() }));
+    const first = runtime.snapshot.lastHydration;
+    expect(first).toBeDefined();
+    await runtime.run();
+    expect(hydration.hydrate).toHaveBeenCalledTimes(2);
+    expect(runtime.snapshot.lastHydration).toBe(first);
+    runtime.dispose();
+  });
+
+  it("agenda sozinho a nova tentativa de um envio que falhou por rede", async () => {
+    const auth = new FakeAuth();
+    const outbox = emptyOutbox();
+    const operation = { operationId: "op", ownerUid: "player", aggregateType: "character", aggregateId: "ficha", mutation: "upsert", baseRevision: 0, payload: {}, status: "pending", attempts: 0, createdAt: clock.now(), updatedAt: clock.now(), dedupeKey: "op" } as never as { status: string };
+    const stored: { current?: Record<string, unknown> } = { current: operation as never };
+    outbox.listPending = vi.fn(async () => ({ ok: true as const, value: stored.current ? [stored.current] : [] })) as never;
+    outbox.markSyncing = vi.fn(async () => ({ ok: true as const, value: stored.current = { ...stored.current, status: "syncing", attempts: 1 } })) as never;
+    outbox.markFailed = vi.fn(async (_id, failure) => ({ ok: true as const, value: stored.current = { ...stored.current, status: "failed", nextRetryAt: clock.now(), lastError: failure.message } })) as never;
+    outbox.markAcked = vi.fn(async () => { const value = { ...stored.current, status: "acked" }; stored.current = undefined; return { ok: true as const, value }; }) as never;
+    const apply = vi.fn()
+      .mockResolvedValueOnce({ ok: false, error: { code: "remote-network", message: "sem rede", retryable: true } })
+      .mockResolvedValue({ ok: true, value: { kind: "acked", remoteRevision: 1 } });
+    const silent = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const runtime = createSyncRuntime({ auth, outbox, clock, createAdapter: () => ({ isAvailable: () => true, apply }), isOnline: () => true });
+    auth.setSession(session("player"));
+    await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    await vi.waitFor(() => expect(runtime.snapshot.state).toBe("ready"));
+    runtime.dispose();
+    silent.mockRestore();
   });
 });

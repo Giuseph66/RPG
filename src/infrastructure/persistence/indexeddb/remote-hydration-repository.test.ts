@@ -267,4 +267,58 @@ describe("IndexedDbRemoteHydrationRepository", () => {
     expect(stored.find((item) => item.id === "own")).not.toHaveProperty("campaignId");
     expect(stored.find((item) => item.id === "kept")).toMatchObject({ campaignId: "c1" });
   });
+
+  it("num aparelho novo, a cópia da mesa vale sobre a pessoal; sem a da mesa, a ficha volta da pessoal", async () => {
+    const repository = new IndexedDbRemoteHydrationRepository(db);
+    const read = () => new Promise<Record<string, unknown> | undefined>((resolve, reject) => {
+      const request = db.transaction([STORE_NAMES.characters], "readonly").objectStore(STORE_NAMES.characters).get("ficha-2");
+      request.onsuccess = () => resolve(request.result as Record<string, unknown> | undefined);
+      request.onerror = () => reject(request.error);
+    });
+    const payload = (campaignId: string | undefined, revision: number) => ({ id: "ficha-2", ownerUid: "player", ...(campaignId ? { campaignId } : {}), schemaVersion: 1, revision, name: "Heroína", createdAt: clock.now(), updatedAt: clock.now() });
+    const personal = { aggregateType: "character" as const, aggregateId: "ficha-2", scope: { ownerUid: "player" as never }, revision: asRevision(3), payload: payload(undefined, 3) };
+    const onTable = { aggregateType: "character" as const, aggregateId: "ficha-2", scope: { campaignId: "c1" as never }, revision: asRevision(3), payload: payload("c1", 3) };
+
+    const both = await repository.hydrate({ ownerUid: "player", pull: { records: [...pull().records, personal, onTable] }, pending: [], clock });
+    expect(both.ok).toBe(true);
+    expect(await read()).toMatchObject({ campaignId: "c1" });
+
+    await new Promise<void>((resolve, reject) => {
+      const request = db.transaction([STORE_NAMES.characters], "readwrite").objectStore(STORE_NAMES.characters).delete("ficha-2");
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    });
+    // Acesso revogado ou ficha tirada da mesa: só a pessoal chega, e a ficha aparece sem mesa.
+    await repository.hydrate({ ownerUid: "player", pull: { records: [personal] }, pending: [], clock });
+    const restored = await read();
+    expect(restored).toMatchObject({ name: "Heroína", ownerUid: "player" });
+    expect(restored).not.toHaveProperty("campaignId");
+  });
+
+  it("vínculo de jogador que sumiu da nuvem vira revogado; o do mestre e o de outra conta não mudam", async () => {
+    const repository = new IndexedDbRemoteHydrationRepository(db);
+    const put = (value: unknown) => new Promise<void>((resolve, reject) => {
+      const request = db.transaction([STORE_NAMES.memberships], "readwrite").objectStore(STORE_NAMES.memberships).put(value);
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    });
+    const all = () => new Promise<Record<string, unknown>[]>((resolve, reject) => {
+      const request = db.transaction([STORE_NAMES.memberships], "readonly").objectStore(STORE_NAMES.memberships).getAll();
+      request.onsuccess = () => resolve(request.result as Record<string, unknown>[]);
+      request.onerror = () => reject(request.error);
+    });
+    const link = (campaignId: string, accountId: string, role: string) => ({ campaignId, accountId, role, status: "active", revision: 4, createdAt: clock.now(), updatedAt: clock.now() });
+    await put(link("gone", "player", "player"));
+    await put(link("mine", "player", "master"));
+    await put(link("gone", "someone", "player"));
+    const status = async () => Object.fromEntries((await all()).map((item) => [`${item.campaignId}/${item.accountId}`, item.status]));
+
+    // Recorte em tempo real: não se conclui nada da ausência.
+    await repository.hydrate({ ownerUid: "player", pull: { records: [] }, pending: [], clock });
+    expect((await status())["gone/player"]).toBe("active");
+
+    await repository.hydrate({ ownerUid: "player", pull: { records: [], ownMembershipsComplete: true }, pending: [], clock });
+    expect(await status()).toMatchObject({ "gone/player": "revoked", "mine/player": "active", "gone/someone": "active" });
+  });
 });
+

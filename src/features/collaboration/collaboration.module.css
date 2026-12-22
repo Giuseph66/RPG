@@ -126,11 +126,6 @@
 .vitalsForm { display: grid; gap: var(--spacing-lg); }
 .vitalsFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spacing-md); }
 .vitalsFields > div { min-width: 0; }
-.conditionsField { margin: 0; padding: var(--spacing-md); border: 1px solid var(--color-border-soft); border-radius: var(--radius-control); }
-.conditionsField legend { padding-inline: var(--spacing-xs); color: var(--color-text); font-weight: 700; }
-.conditionsField > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spacing-xs); max-height: 16rem; overflow-y: auto; }
-.conditionsField label { display: flex; align-items: center; gap: var(--spacing-xs); min-height: 2.2rem; color: var(--color-text); font-size: .88rem; }
-.conditionsField p { color: var(--color-text-muted); }
 .adjustmentsField { display: grid; gap: var(--spacing-sm); padding: var(--spacing-md); border: 1px solid var(--color-border-soft); border-radius: var(--radius-control); }
 .adjustmentsField h3, .adjustmentsField p { margin: 0; }
 .adjustmentsField h3 { font-size: 1rem; }
@@ -144,7 +139,10 @@
 .adjustmentInputs label { display: grid; gap: var(--spacing-xs); font-size: .85rem; }
 .adjustmentInputs select { width: 100%; min-height: var(--size-touch-target); padding: .65rem; color: var(--color-text); background: var(--color-background); border: 1px solid var(--color-border-soft); border-radius: var(--radius-control); }
 .adjustmentInputs :global(button) { justify-self: start; }
-.vitalsActions { display: flex; justify-content: flex-end; gap: var(--spacing-sm); }
+.vitalsActions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--spacing-sm); }
+.saveStatus { margin: 0; color: var(--color-text-muted); font-size: .82rem; }
+.saveStatus[data-status="pending"] { color: var(--color-secondary); }
+.saveStatus[data-status="saved"] { color: var(--color-xp); }
 .linkSection, .participantPanel { display: grid; gap: var(--spacing-md); padding: clamp(var(--spacing-lg), 3vw, var(--spacing-xl)); background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: var(--radius-surface); }
 .linkSection h2 { margin: 0; color: var(--color-text); font-family: var(--typography-heading-font-family); }
 .linkSection p { margin: var(--spacing-xs) 0 0; color: var(--color-text-muted); }
@@ -154,7 +152,7 @@
 .inviteLinkResult { display: grid; gap: var(--spacing-sm); max-width: 34rem; margin-top: var(--spacing-md); }
 .inviteLinkResult code { overflow-wrap: anywhere; user-select: all; }
 .inviteLinkActions { display: flex; flex-wrap: wrap; gap: var(--spacing-sm); }
-@media (max-width: 620px) { .focusedHeader { align-items: flex-start; flex-direction: column; } .conditionsField > div, .adjustmentInputs { grid-template-columns: 1fr; } }
+@media (max-width: 620px) { .focusedHeader { align-items: flex-start; flex-direction: column; } .adjustmentInputs { grid-template-columns: 1fr; } }
 
 /* ====================================================================== */
 /* Mesa do mestre · Personagens — mesma linguagem da ficha e de Ações:     */
@@ -369,13 +367,6 @@
 .hpSteps button[data-tone="damage"] { color: #F3A1A4; border-color: rgba(194, 72, 77, .5); }
 .hpSteps button[data-tone="heal"] { color: #A6D995; border-color: rgba(125, 186, 106, .5); }
 .hpSteps button:hover { background: rgba(208, 171, 114, .1); }
-.conditionsField { border-color: rgba(190, 144, 91, .3); border-radius: 8px; }
-.conditionsField legend { color: var(--color-secondary); font-family: var(--typography-heading-font-family); }
-.conditionsField > div { display: flex; flex-wrap: wrap; gap: .4rem; }
-.conditionsField label { position: relative; min-height: 2rem; padding: 0 .7rem; color: #CDBFAE; background: rgba(0, 0, 0, .3); border: 1px solid rgba(190, 144, 91, .25); border-radius: var(--radius-pill); font-size: .82rem; cursor: pointer; }
-.conditionsField label input { position: absolute; opacity: 0; pointer-events: none; }
-.conditionsField label:has(input:checked) { color: #F0E4D4; background: rgba(194, 72, 77, .18); border-color: rgba(194, 72, 77, .7); }
-.conditionsField label:has(input:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .adjustmentsField { border-color: rgba(190, 144, 91, .3); border-radius: 8px; }
 .adjustmentsField h3 { color: var(--color-secondary); font-family: var(--typography-heading-font-family); }
 .adjustmentsField li[data-kind="buff"] strong { color: #A6D995; }
@@ -409,3 +400,71 @@
 /* Excluir fica afastado das ações do dia a dia, para não ser clicado por engano. */
 .linkActions .linkButton[data-danger="true"] { margin-left: auto; border-color: transparent; }
 .linkActions .linkButton[data-danger="true"]:hover:not(:disabled) { background: color-mix(in srgb, var(--color-danger) 12%, transparent); border-color: color-mix(in srgb, var(--color-danger) 55%, transparent); }
+
+/* Tendência na janela do mestre: um campo simples acima das condições. */
+.alignmentField { display: grid; gap: .3rem; }
+.alignmentField > span { color: var(--color-text); font-size: .86rem; font-weight: 700; }
+.alignmentField select { min-height: var(--size-touch-target, 44px); padding: 0 .6rem; color: var(--color-text); background: var(--color-background); border: 1px solid var(--color-border-soft); border-radius: var(--radius-control); font: inherit; }
+.alignmentField select:focus-visible { border-color: var(--color-focus); outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-focus) 35%, transparent); }
+.alignmentField small { color: var(--color-text-muted); font-size: .78rem; }
+
+/* Nível de exaustão no diálogo do mestre: seletor 1–6 com estado pressionado visível. */
+
+/* Condições do mestre: ativas em cima (com nível de exaustão na própria linha), aplicáveis embaixo. */
+.conditionsField { display: grid; gap: var(--spacing-sm); margin: 0; padding: var(--spacing-md); border: 1px solid var(--color-border-soft); border-radius: 8px; }
+.conditionsField legend { padding-inline: var(--spacing-xs); color: var(--color-secondary); font-family: var(--typography-heading-font-family); }
+.conditionsHint { margin: 0; color: var(--color-text-muted); font-size: .82rem; }
+.conditionsHeading { display: flex; align-items: center; gap: .4rem; margin: .2rem 0 0; color: var(--color-text); font-size: .9rem; }
+.conditionsHeading span { color: var(--color-text-muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.conditionsEmpty { margin: 0; color: var(--color-text-muted); font-size: .86rem; }
+
+.activeList { display: grid; gap: .45rem; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 640px) {
+  .activeList { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .activeRow[data-kind="level"] { grid-column: 1 / -1; }
+}
+.activeRow { display: grid; gap: .45rem; padding: .5rem .55rem; border: 1px solid var(--color-border-soft); border-left-width: 1px; border-radius: 6px; background: rgba(0, 0, 0, .25); }
+.activeTop { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.activeName { display: inline-flex; align-items: center; gap: .4rem; min-height: 1.9rem; padding: 0 .6rem; border: 1px solid var(--color-border-soft); border-radius: var(--radius-pill); color: var(--color-text); font-size: .88rem; font-weight: 700; }
+.activeRemove { display: grid; place-items: center; width: var(--size-touch-target); height: var(--size-touch-target); margin-right: -.5rem; color: var(--color-text-muted); background: none; border: 0; border-radius: 50%; cursor: pointer; }
+.activeRemove:hover { color: var(--color-danger); }
+
+.levelPicker { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .3rem; }
+.levelPickerLabel { grid-column: 1 / -1; color: var(--color-text-muted); font-size: .8rem; }
+.levelButton { min-width: var(--size-touch-target); min-height: var(--size-touch-target); padding: 0 .4rem; color: var(--color-text-muted); background: rgba(0, 0, 0, .3); border: 1px solid var(--color-border-soft); border-radius: var(--radius-control); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
+.levelButton[aria-pressed="true"] { color: var(--color-on-warning); background: var(--color-warning); border-color: var(--color-warning); font-weight: 700; }
+
+.addGrid { display: flex; flex-wrap: wrap; gap: .4rem; }
+.addChip { display: inline-flex; align-items: center; gap: .35rem; min-height: var(--size-touch-target); padding: 0 .7rem; color: var(--color-text); background: rgba(0, 0, 0, .3); border: 1px solid var(--color-border-soft); border-radius: var(--radius-pill); font: inherit; font-size: .86rem; cursor: pointer; }
+.addChip:hover { border-color: var(--color-border); background: rgba(208, 171, 114, .08); }
+
+/* Tom da condição: mesma família de cores do Badge do sistema (texto e ícone seguem o tom). */
+.activeRow[data-tone="danger"] .activeName { color: var(--color-danger); border-color: color-mix(in srgb, var(--color-danger) 60%, transparent); }
+.activeRow[data-tone="magic"] .activeName { color: var(--color-magic); border-color: color-mix(in srgb, var(--color-magic) 60%, transparent); }
+.activeRow[data-tone="xp"] .activeName { color: var(--color-xp); border-color: color-mix(in srgb, var(--color-xp) 60%, transparent); }
+.activeRow[data-tone="warning"] .activeName { color: var(--color-warning); border-color: color-mix(in srgb, var(--color-warning) 60%, transparent); }
+.activeRow[data-tone="neutral"] .activeName { color: var(--color-text); }
+.addChip[data-tone="danger"] svg { color: var(--color-danger); }
+.addChip[data-tone="magic"] svg { color: var(--color-magic); }
+.addChip[data-tone="xp"] svg { color: var(--color-xp); }
+.addChip[data-tone="warning"] svg { color: var(--color-warning); }
+.addChip[data-tone="neutral"] svg { color: var(--color-text-muted); }
+.activeRow[data-tone="danger"] { border-color: color-mix(in srgb, var(--color-danger) 35%, transparent); }
+.activeRow[data-tone="magic"] { border-color: color-mix(in srgb, var(--color-magic) 35%, transparent); }
+.activeRow[data-tone="xp"] { border-color: color-mix(in srgb, var(--color-xp) 35%, transparent); }
+.activeRow[data-tone="warning"] { border-color: color-mix(in srgb, var(--color-warning) 35%, transparent); }
+
+@media (prefers-reduced-motion: reduce) { .activeRemove, .addChip { transition: none; } }
+
+
+/* Explicações de regra (diálogo do mestre, desktop): cards laterais vêm do AppModal; estes são os soltos pela tela. */
+.infoEmpty { margin: 0; color: var(--color-text-muted); font-size: .88rem; }
+.floatCard { position: fixed; z-index: var(--z-overlay-popover); display: flex; flex-direction: column; width: min(22rem, calc(100vw - 2rem)); max-height: min(70vh, 36rem); overflow: hidden; background: var(--color-surface-elevated); border: 1px solid var(--color-border); border-radius: var(--radius-overlay); box-shadow: var(--shadow-overlay); }
+.floatHeader { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .45rem .6rem .45rem .8rem; border-bottom: 1px solid var(--color-border-soft); cursor: grab; touch-action: none; user-select: none; }
+.floatHeader strong { color: var(--color-secondary); font-family: var(--typography-heading-font-family); font-size: 1rem; }
+.floatClose { display: grid; place-items: center; flex: 0 0 auto; width: var(--size-touch-target); height: var(--size-touch-target); color: var(--color-text-muted); background: none; border: 0; border-radius: 50%; cursor: pointer; }
+.floatClose:hover { color: var(--color-text); }
+.floatClose:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.floatBody { min-height: 0; overflow: auto; padding: .7rem .8rem; }
+/* Condição com explicação fixada: anel discreto no chip, sem mudar o texto. */
+[data-pinned] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-focus) 55%, transparent); }

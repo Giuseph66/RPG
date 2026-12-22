@@ -83,9 +83,11 @@ import { REST_RULE_SOURCE_REF, resolveRest, type RestInput } from "@domain/rules
 import { deriveCharacter } from "@domain/rules/derived/derive-character";
 import { spendResource } from "@domain/rules/resources";
 import { resolveCharacterCommand } from "./command-dispatcher";
-import { previewCast } from "@domain/spells";
+import { reconcileMonkSpells } from "@domain/character/evolution/spell-state";
+import { isMonkCastingSource, previewCast, supportsTableResolution } from "@domain/spells";
 import { type ResourceDefinition } from "@domain/contracts/definitions/resource";
 import { type ActionCapability, type ActionCapabilityKind } from "@features/actions/types";
+import { rangerTableSpell } from "@data/spells/ranger-assisted";
 import { EXTRACTED_PHB_SPELLS } from "@data/spells/spells-book-catalog";
 
 const ABILITY_SHORT_LABELS: Readonly<Record<string, string>> = {
@@ -206,6 +208,11 @@ function collectGrantedFeatures(character: Character, pack: RulePack): readonly 
         if (grant.level > classLevel.level) continue;
         push(grant.featureRef.entityId);
       }
+    }
+  }
+  for (const choice of character.choices) {
+    for (const selected of choice.selectedIds) {
+      if (selected.rulesetId === pack.manifest.id && pack.features.get(selected.entityId)?.tags.includes("invocation")) push(selected.entityId);
     }
   }
   return features;
@@ -392,10 +399,23 @@ function buildSpellCapabilities(
   const hasRangerDruidicFocus = character.classes.some((entry) => String(entry.classId) === "ranger")
     && grantedFeatures.some((feature) => String(feature.id) === "ranger.druidic-focus");
 
+  character = reconcileMonkSpells(character, pack);
+  const rangerSource = character.castingSources.find((entry) => entry.grantingRef.entityId === "ranger");
+  const styleCantrips = character.castingSources.find((entry) => entry.grantingRef.entityId === "ranger.druidic-warrior")?.knownSpellRefs;
   for (const source of character.castingSources) {
+    const monkSource = isMonkCastingSource(source);
+    const isRangerDruidicWarriorSource = source.sourceKind === "feature" && String(source.grantingRef.entityId) === "ranger.druidic-warrior";
+    const isRangerSpellSource = source.sourceKind !== "race" && (
+      String(source.grantingRef.entityId) === "ranger"
+      || String(source.spellListClassId) === "ranger"
+      || isRangerDruidicWarriorSource
+    );
     const spellRefs = dedupeRefs([...source.knownSpellRefs, ...source.preparedSpellRefs]);
     for (const spellRef of spellRefs) {
-      const spell: SpellDefinition | undefined = pack.spells.get(spellRef.entityId);
+      if (source === rangerSource && styleCantrips?.some((entry) => sameRef(entry, spellRef))) continue;
+      const definition = pack.spells.get(spellRef.entityId);
+      const spell = definition && isRangerSpellSource
+        ? rangerTableSpell(definition, source.grantingRef.entityId) : definition;
       const baseId = `spell:${source.id}:${String(spellRef.entityId)}`;
       if (!spell) {
         capabilities.push({
@@ -410,22 +430,23 @@ function buildSpellCapabilities(
         continue;
       }
 
-      const featureResourceId = source.featureSpellResources?.find((entry) => sameRef(entry.spellRef, spellRef))?.resourceId ?? source.featureResourceId;
-      const featureResourceState = featureResourceId ? character.resources.find((entry) => entry.id === featureResourceId && entry.ownerInstanceId === source.id) : undefined;
+      const featureSpellResource = source.featureSpellResources?.find((entry) => sameRef(entry.spellRef, spellRef));
+      const featureResourceId = featureSpellResource?.resourceId ?? source.featureResourceId;
+      const featureResourceState = featureResourceId ? character.resources.find((entry) => entry.id === featureResourceId && entry.ownerInstanceId === (monkSource ? character.id : source.id)) : undefined;
       const featureResourceCapacity = featureResourceState
         ? derived.resourceCapacities.find((entry) => sameRef(entry.definitionRef, featureResourceState.definitionRef))
         : undefined;
-      const hasFeatureUse = spell.level > 0 && (source.requiresFeatureResource === true || featureResourceId !== undefined);
-      const selfHealing = spell.healing.length > 0 && spell.damage.length === 0 && spell.targetType.type === "creature" && spell.targetType.count === 1;
       const featureSpellOverride = source.sourceKind === "feature"
         ? source.featureSpellOverrides?.find((entry) => sameRef(entry.spellRef, spellRef))
         : undefined;
-      const isRangerDruidicWarriorSource = source.sourceKind === "feature" && String(source.grantingRef.entityId) === "ranger.druidic-warrior";
-      const isRangerSpellSource = source.sourceKind !== "race" && (
-        String(source.grantingRef.entityId) === "ranger"
-        || String(source.spellListClassId) === "ranger"
-        || isRangerDruidicWarriorSource
-      );
+      const invocation = source.sourceKind === "feature" && pack.features.get(source.grantingRef.entityId)?.tags.includes("invocation");
+      const atWill = invocation && source.grantingRef.entityId === "invocacao-sudario-das-sombras";
+      // A opção por espaço de Passo Nebuloso já vem da classe. Preserve o uso sem espaço da característica.
+      const duplicateRangerSlot = source.sourceKind === "feature" && isRangerSpellSource && !featureSpellOverride
+        && rangerSource?.knownSpellRefs.some((entry) => sameRef(entry, spellRef));
+      const noSlots = duplicateRangerSlot || monkSource || invocation || (source.sourceKind === "feature" && !source.usesSpellSlots && pack.features.get(source.grantingRef.entityId)?.tags.includes("xanathar"));
+      const hasFeatureUse = spell.level > 0 && (atWill || source.requiresFeatureResource === true || featureResourceId !== undefined);
+      const selfHealing = spell.healing.length > 0 && spell.damage.length === 0 && spell.targetType.type === "creature" && spell.targetType.count === 1;
       // Guerreiro Druídico usa a lista de Druida somente para escolher truques; esses
       // truques contam como magias de Guardião e não herdam o foco permitido a Druidas.
       const focusClassId = source.sourceKind === "race"
@@ -441,6 +462,12 @@ function buildSpellCapabilities(
         && !featureSpellOverride?.ignoreMaterialComponents
         && (spell.components.material.costCp !== undefined || spell.components.material.consumed || spell.components.material.requiredItemKind !== undefined),
       );
+      const reagentId = isRangerSpellSource && requiresTrackedMaterial && spell.components.material?.consumed
+        ? spell.components.material.requiredItemKind : undefined;
+      const reagent = reagentId ? character.inventory.find((entry) => entry.equipmentRef.entityId === reagentId
+        && entry.equipmentRef.rulesetId === pack.manifest.id && entry.quantity > 0 && entry.equippedState !== "stored") : undefined;
+      const reagentName = reagentId ? pack.equipment.get(reagentId)?.name : undefined;
+      const missingMaterial = requiresTrackedMaterial && !(reagent && reagentName);
       const spellFocusAllowed = spellcastingFocusAllowed && !requiresTrackedMaterial;
       const racialGrant = source.sourceKind === "race"
         ? pack.races.get(character.raceRef.entityId)?.spellcastingSources?.find((entry) => sameRef(
@@ -474,6 +501,7 @@ function buildSpellCapabilities(
       const assistedRacialGrant = spell.automationStatus === "blocked"
         && (explicitlySupportedRacialAssist || explicitlySupportedRacialCantripAssist);
       const manualRacialCantripResolution = explicitlySupportedRacialCantripAssist && spell.targetType.manualResolution === true;
+      const resolveAtTable = manualRacialCantripResolution || supportsTableResolution(spell);
       if (spell.automationStatus === "blocked" && !assistedRacialGrant) {
         capabilities.push({
           id: baseId,
@@ -484,6 +512,7 @@ function buildSpellCapabilities(
           ...(actionCostForSpell(spell) ? { actionCost: actionCostForSpell(spell) } : {}),
           spellRequiresMaterial: Boolean(spell.components.material && !featureSpellOverride?.ignoreMaterialComponents),
           spellMaterialRequiresTrackedItem: requiresTrackedMaterial,
+          ...(reagent && reagentName ? { spellReagentName: reagentName } : {}),
           spellAllowsFocus: spellFocusAllowed,
           status: "blocked",
           blockedReason: `Bloqueada pela fonte: ${spell.pendingDecisionIds.length ? spell.pendingDecisionIds.join(", ") : "pendência sem ID registrado"}.`,
@@ -502,10 +531,13 @@ function buildSpellCapabilities(
           ? `; +${spell.higherLevels.diceIncrease.quantity}d${spell.higherLevels.diceIncrease.faces} por nível acima do ${spell.level}º`
           : "";
         return `Cura ${part.expression.quantity}d${part.expression.faces}${bonus}${scaling} na própria ficha, limitada ao máximo de PV.`;
-      }) : undefined;
+      }) : spell.automationStatus === "assisted"
+        ? spell.effects.flatMap((effect) => effect.kind === "narrative" ? [effect.description] : [])
+        : undefined;
       const casterAbilityModifier = derived.abilityScores.find((entry) => entry.ability === source.ability)?.modifier.value;
       const baseCastContext = {
         subclassDefinitions: pack.subclasses,
+        ...(reagent ? { consumedInventoryItemId: reagent.id } : {}),
         availableActions: ["action", "bonus-action", "reaction", "free"] as const,
         // Esta camada não modela silêncio nem mãos ocupadas; estados explícitos de incapacidade
         // continuam barrados pelo resolver canônico. Material permanece confirmação do jogador.
@@ -523,12 +555,29 @@ function buildSpellCapabilities(
       const modes = spell.level === 0
         ? [{ kind: "cantrip" as const, mode: "normal" as const }]
         : [
-          { kind: "slot" as const, mode: "normal" as const },
-          ...(hasFeatureUse ? [{ kind: "feature" as const, mode: "feature" as const }] : []),
+          ...(noSlots ? [] : [{ kind: "slot" as const, mode: "normal" as const }]),
+          ...(hasFeatureUse ? (() => {
+            const baseCost = featureSpellResource?.amount ?? 1;
+            const costPerLevel = featureSpellResource?.amountPerSlotLevel ?? 0;
+            const monkLevel = Math.max(0, ...character.classes.filter((entry) => String(entry.classId) === "monk").map((entry) => entry.level));
+            const maximumChi = String(source.grantingRef.entityId) === "way-of-the-four-elements-feature-level-3"
+              ? monkLevel < 3 ? 0 : monkLevel < 5 ? 2 : monkLevel < 9 ? 3 : monkLevel < 13 ? 4 : monkLevel < 17 ? 5 : 6
+              : Number.POSITIVE_INFINITY;
+            const availableChi = featureResourceState && featureResourceCapacity
+              ? featureResourceCapacity.capacity.value - featureResourceState.spent
+              : 0;
+            const maximumCost = Math.min(maximumChi, availableChi);
+            const levelCount = costPerLevel > 0 ? Math.max(0, Math.floor((maximumCost - baseCost) / costPerLevel)) : 0;
+            return Array.from({ length: levelCount + 1 }, (_, index) => ({
+              kind: "feature" as const,
+              mode: "feature" as const,
+              ...(index > 0 ? { slotLevel: spell.level + index } : {}),
+            }));
+          })() : []),
         ];
 
       for (const castingMode of modes) {
-        const id = spell.level === 0 ? baseId : `${baseId}:${castingMode.kind}`;
+        const id = spell.level === 0 ? baseId : `${baseId}:${castingMode.kind}${"slotLevel" in castingMode && castingMode.slotLevel !== undefined ? `:${castingMode.slotLevel}` : ""}`;
         const commandId = idGenerator.commandId();
         const castContext = {
           ...baseCastContext,
@@ -553,13 +602,16 @@ function buildSpellCapabilities(
         ];
         const targetContext: SpellTargetContext = {
           targetIds: selfHealing ? [character.id] : [],
-          ...(manualRacialCantripResolution ? { manualResolution: true } : {}),
+          ...(resolveAtTable ? { manualResolution: true } : {}),
         };
         const featureMode = castingMode.kind === "feature";
+        const featureCostAmount = featureMode
+          ? (featureSpellResource?.amount ?? 1) + Math.max(0, (("slotLevel" in castingMode ? castingMode.slotLevel : undefined) ?? spell.level) - spell.level) * (featureSpellResource?.amountPerSlotLevel ?? 0)
+          : 0;
         const featureRemaining = featureResourceState && featureResourceCapacity
           ? Math.max(0, featureResourceCapacity.capacity.value - featureResourceState.spent)
           : 0;
-        const featureReady = featureMode && Boolean(featureResourceState && featureResourceCapacity && featureRemaining > 0);
+        const featureReady = featureMode && Boolean(atWill || featureResourceState && featureResourceCapacity && featureRemaining >= featureCostAmount);
         const command: Command = {
           commandId,
           characterId: character.id,
@@ -574,7 +626,7 @@ function buildSpellCapabilities(
             choices: [],
             diceResultIds: effectRollPlans.map((planned) => planned.id),
             ...(featureMode && featureResourceId ? { resourceStateId: featureResourceId } : {}),
-            ...(slot ? { resourcePoolId: slot.poolId, slotLevel: slot.slotLevel } : {}),
+            ...(slot ? { resourcePoolId: slot.poolId, slotLevel: slot.slotLevel } : "slotLevel" in castingMode && castingMode.slotLevel !== undefined ? { slotLevel: castingMode.slotLevel } : {}),
           },
         };
         const castCommand = command as Extract<Command, { readonly kind: "cast-spell" }>;
@@ -591,7 +643,9 @@ function buildSpellCapabilities(
           preview = undefined;
         }
         const modeDescription = castingMode.kind === "feature"
-          ? featureReady
+          ? atWill ? "À vontade, sem gastar espaço de magia." : monkSource
+            ? `Custa ${featureCostAmount} Chi. Restam ${featureRemaining} pontos. Não consome espaço de magia.`
+            : featureReady
             ? "Usa 1 conjuração gratuita da característica; não gasta espaço de magia."
             : !featureResourceState
               ? "A fonte concede conjuração gratuita, mas seu estado de uso não foi restaurado; opção bloqueada sem gasto."
@@ -610,8 +664,9 @@ function buildSpellCapabilities(
           modeDescription,
           selfHealing ? "A rolagem de cura e o modificador efetivo da fonte são resolvidos na ficha." : undefined,
           assistedDescription,
+          resolveAtTable && !manualRacialCantripResolution ? "Confirme a conjuração e resolva os alvos e efeitos na mesa." : undefined,
         ].filter(Boolean).join(" ");
-        const available = !requiresTrackedMaterial && (castingMode.kind === "cantrip" || castingMode.kind === "slot" && slot !== undefined || featureReady);
+        const available = !missingMaterial && (castingMode.kind === "cantrip" || castingMode.kind === "slot" && slot !== undefined || featureReady);
         const capabilityStatus = available ? "available" : "blocked";
         capabilities.push({
           id,
@@ -620,15 +675,15 @@ function buildSpellCapabilities(
           label: spell.level === 0
             ? `${spell.name} (truque)`
             : castingMode.kind === "feature"
-              ? `${spell.name} (uso gratuito da característica)`
+              ? atWill ? `${spell.name} (à vontade)` : monkSource ? `${spell.name} (${featureCostAmount} Chi)` : `${spell.name} (uso gratuito da característica)`
               : `${spell.name} (espaço de ${slot?.slotLevel ?? spell.level}º nível)`,
           description,
-          costs: spell.level === 0
+          costs: spell.level === 0 || atWill
             ? [{ label: "Custo", value: "Sem gasto" }]
             : castingMode.kind === "feature"
               ? [
-                { label: "Custo", value: "1 uso gratuito; sem espaço" },
-                { label: "Usos restantes", remaining: featureRemaining },
+                { label: "Custo", value: monkSource ? `${featureCostAmount} Chi; sem espaço` : "1 uso gratuito; sem espaço" },
+                { label: monkSource ? "Chi restante" : "Usos restantes", remaining: featureRemaining },
               ]
               : [{ label: "Custo", value: slot ? `Espaço ${slot.slotLevel}º nível` : `Espaço de nível ${spell.level}+` }],
           effectSummary: assistedRacialGrant
@@ -641,9 +696,10 @@ function buildSpellCapabilities(
           ...(spell.concentration && character.concentration ? { spellRequiresEndingConcentration: true as const } : {}),
           ...(assistedRacialGrant ? { assistedRacialGrant: true as const } : {}),
           ...(actionCostForSpell(spell) ? { actionCost: actionCostForSpell(spell) } : {}),
-          ...(!selfHealing && !spell.effects.some((effect) => effect.kind === "summon") && !manualRacialCantripResolution ? { spellTargeting: spell.targetType } : {}),
+          ...(!selfHealing && !spell.effects.some((effect) => effect.kind === "summon") && !resolveAtTable ? { spellTargeting: spell.targetType } : {}),
           spellRequiresMaterial: Boolean(spell.components.material && !featureSpellOverride?.ignoreMaterialComponents),
           spellMaterialRequiresTrackedItem: requiresTrackedMaterial,
+          ...(reagent && reagentName ? { spellReagentName: reagentName } : {}),
           spellAllowsFocus: spellFocusAllowed,
           status: capabilityStatus,
           ...(featureCastingOptions ? {
@@ -653,15 +709,17 @@ function buildSpellCapabilities(
             })),
           } : {}),
           ...(!available ? {
-            blockedReason: castingMode.kind === "feature"
-              ? requiresTrackedMaterial
+            blockedReason: missingMaterial && reagentName ? `Falta no inventário carregado: ${reagentName}.` : castingMode.kind === "feature"
+              ? missingMaterial
                 ? "O componente material exige item/custo rastreável no inventário; esta confirmação não pode ser concluída neste fluxo. Nenhum recurso será gasto."
+                : monkSource
+                  ? `Chi insuficiente. Custo de ${featureCostAmount} pontos, saldo de ${featureRemaining}.`
                 : !featureResourceState
                   ? "O estado do uso gratuito da característica não está disponível."
                   : !featureResourceCapacity
                     ? "A capacidade do uso gratuito não foi derivada."
                     : "Todos os usos gratuitos desta característica foram gastos."
-              : requiresTrackedMaterial
+              : missingMaterial
                 ? "O componente material exige item/custo rastreável no inventário; esta confirmação não pode ser concluída neste fluxo. Nenhum recurso será gasto."
                 : `Nenhum espaço de nível ${spell.level} ou superior está disponível para esta magia.`,
           } : {}),
@@ -677,7 +735,7 @@ function buildSpellCapabilities(
               const resolvedCommand = currentCommand?.kind === "cast-spell" ? currentCommand : castCommand;
               const resolvedTargetContext = spellTargetContext ?? resolvedCommand.payload.targetContext;
               const resolvedComponentContext = spellComponentContext ?? resolvedCommand.payload.componentContext;
-              const targetContext = manualRacialCantripResolution
+              const targetContext = resolveAtTable
                 && resolvedTargetContext.targetIds.length === 0
                 && resolvedTargetContext.pointCm === undefined
                 ? { ...resolvedTargetContext, manualResolution: true as const }
@@ -688,7 +746,7 @@ function buildSpellCapabilities(
                 expectedRevision: liveCharacter.revision,
                 payload: { ...resolvedCommand.payload, targetContext, componentContext: resolvedComponentContext },
               } as Extract<Command, { readonly kind: "cast-spell" }>;
-              return resolveCharacterCommand(liveCharacter, commandForDomain, {
+              return resolveCharacterCommand(monkSource ? reconcileMonkSpells(liveCharacter, pack) : liveCharacter, commandForDomain, {
                 spellDefinitions: new Map([[spell.id, spell]]),
                 classDefinitions: pack.classes,
                 subclassDefinitions: pack.subclasses,
@@ -967,10 +1025,13 @@ function buildResourceCapabilities(
       kind: "spend-resource",
       payload: { resourceStateId: resourceState.id, amount: spendRule.amount },
     };
+    const resolveSpend = (liveCharacter: Character) =>
+      spendResource(liveCharacter, { ...command.payload, capacity: capacity.capacity.value, sourceRef: definition.sourceRefs[0], ownerInstanceId: resourceState.ownerInstanceId });
     capabilities.push({
       id,
       commandId,
       kind: "resource",
+      preview: resolveSpend(character),
       label: definition.name,
       description: `Gasta ${spendRule.amount} uso(s) de ${definition.name}.`,
       sourceRefs: definition.sourceRefs,
@@ -983,20 +1044,52 @@ function buildResourceCapabilities(
         command,
         rollPlan: [],
         resolve: ({ character: liveCharacter }) =>
-          spendResource(liveCharacter, { ...command.payload, capacity: capacity.capacity.value, sourceRef: definition.sourceRefs[0], ownerInstanceId: resourceState.ownerInstanceId }),
+          resolveSpend(liveCharacter),
       },
     ]);
   }
 
   const pendingLabels = character.pendingResolutions.map(pendingResolutionLabel);
   for (const feature of grantedFeatures) {
-    if (feature.activation.kind === "passive") continue;
+    if (feature.activation.kind === "passive" || feature === tirelessFeature) continue;
     if (feature.automationStatus === "automated") continue; // sem Command de ativação genérica; nada a bloquear ou expor aqui
+    // A mesa resolve o efeito narrativo. A ficha confirma apenas a ação e o custo publicado.
+    const cost = feature.resourceCosts.length === 1 ? feature.resourceCosts[0] : undefined;
+    const narrative = feature.effects.find((effect) => effect.kind === "narrative");
+    if ((feature.tags.includes("xanathar") || feature.tags.includes("ranger-option")) && feature.automationStatus === "assisted"
+      && feature.effects.some((effect) => effect.kind === "grants-spell")
+      && character.castingSources.some((source) => source.grantingRef.entityId === feature.id)) continue;
+    const assistedCost = feature.tags.includes("xanathar") || feature.tags.includes("ranger-option");
+    if (assistedCost && cost && narrative?.kind === "narrative"
+      && feature.automationStatus === "assisted" && !feature.pendingDecisionIds.length) {
+      const pool = character.resources.find((entry) => sameRef(entry.definitionRef, cost.resourceRef) && entry.ownerInstanceId === character.id);
+      const capacity = derived.resourceCapacities.find((entry) => sameRef(entry.definitionRef, cost.resourceRef))?.capacity.value;
+      if (pool && capacity !== undefined) {
+        const id = `feature:${feature.id}`;
+        const command: Command = {
+          commandId: idGenerator.commandId(), characterId: character.id, expectedRevision: character.revision,
+          kind: "spend-resource", payload: { resourceStateId: pool.id, amount: cost.amount },
+        };
+        const spend = (live: Character) => spendResource(live, { ...command.payload, capacity, sourceRef: feature.sourceRefs[0] });
+        const preview = spend(character);
+        capabilities.push({
+          id, commandId: command.commandId, kind: "resource", label: feature.name, sourceRefs: feature.sourceRefs,
+          actionCost: feature.activation.kind, description: "Confirme o gasto e resolva o efeito na mesa.",
+          effectSummary: [narrative.description], preview,
+          costs: [{ label: pack.resources.get(cost.resourceRef.entityId)?.name ?? "Recurso", value: cost.amount, remaining: Math.max(0, capacity - pool.spent) }],
+          status: preview.status === "success" ? "available" : "blocked",
+          ...(preview.status === "success" ? {} : { blockedReason: "Recurso indisponível para esta característica." }),
+        });
+        if (preview.status === "success") executions.push([id, { command, rollPlan: [], resolve: ({ character: live }) => spend(live) }]);
+        continue;
+      }
+    }
     capabilities.push({
       id: `feature:${String(feature.id)}`,
       commandId: idGenerator.commandId(),
       kind: "resource",
       label: feature.name,
+      ...(narrative?.kind === "narrative" ? { effectSummary: [narrative.description] } : {}),
       sourceRefs: feature.sourceRefs,
       status: feature.automationStatus === "blocked" ? "blocked" : "pending",
       blockedReason: feature.automationStatus === "blocked"

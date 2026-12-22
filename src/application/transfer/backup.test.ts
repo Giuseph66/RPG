@@ -190,6 +190,43 @@ describe("DATA-006 backup transfer", () => {
     expect(remappedIds).toHaveLength(0);
   });
 
+  it("leva as sessões no backup da campanha e remapeia os vínculos ao copiar", async () => {
+    const session = {
+      id: asUuid("dddddddd-dddd-4ddd-8ddd-dddddddddddd"), campaignId, schemaVersion: 1 as const, revision: 2, number: 3, title: "A ponte", notes: "segredo do mestre", summary: "resumo", status: "active" as const,
+      attendance: [{ characterId: activeCharacter.id, playerId: accountId, present: true }],
+      encounter: { startedAt: "2024-01-01T00:00:00.000Z", number: 1, name: "Emboscada", visible: true, round: 1, activeCombatantKey: `character:${activeCharacter.id}`, combatants: [{ entityType: "character", entityId: activeCharacter.id, initiative: 5 }] },
+      combats: [], createdAt: "2024-01-01T00:00:00.000Z", updatedAt: "2024-01-01T00:00:00.000Z",
+    };
+    let copied: BackupEnvelope | undefined;
+    const commit = vi.fn(async ({ envelope }: { readonly envelope: BackupEnvelope }) => { copied = envelope; return ok({ rootId: envelope.rootId }); });
+    const { service } = makeService(activeCharacter, commit);
+    const options = (service as unknown as { options: BackupServiceOptions }).options;
+    let counter = 0;
+    Object.assign(options, { sessions: { list: vi.fn(async () => ok([session])) }, idGenerator: { uuid: () => asUuid(`aaaaaaaa-aaaa-4aaa-8aaa-${String(++counter).padStart(12, "0")}`) } });
+    vi.mocked(options.campaigns.get).mockResolvedValue(ok(campaign));
+    vi.mocked(options.campaigns.listJournalEntries).mockResolvedValue(ok([]));
+    vi.mocked(options.campaigns.listMaps).mockResolvedValue(ok([]));
+
+    const exported = await service.exportCampaign(campaignId);
+    expect(exported.ok).toBe(true);
+    if (!exported.ok) return;
+    expect(exported.value.records.sessions).toHaveLength(1);
+    expect(exported.value.manifest.counts.sessions).toBe(1);
+    // Sobrevive ao arquivo: serializa, lê de volta e valida.
+    const reread = parseBackupJson(JSON.stringify(exported.value));
+    expect(reread.ok && reread.value.records.sessions?.[0]).toMatchObject({ title: "A ponte", notes: "segredo do mestre" });
+
+    expect(await service.commitImport(exported.value, "copy")).toMatchObject({ ok: true });
+    const [copy] = copied?.records.sessions ?? [];
+    const [copiedCampaign] = copied?.records.campaigns ?? [];
+    const [copiedCharacter] = copied?.records.characters ?? [];
+    expect(copy.id).not.toBe(session.id);
+    expect(copy).toMatchObject({ title: "A ponte", notes: "segredo do mestre", campaignId: copiedCampaign.id });
+    expect(copy.attendance[0]).toMatchObject({ characterId: copiedCharacter.id, playerId: accountId });
+    // O turno ativo é uma chave composta ("character:<id>"): também aponta para o personagem copiado, não para o antigo.
+    expect(copy.encounter).toMatchObject({ activeCombatantKey: `character:${copiedCharacter.id}`, combatants: [{ entityType: "character", entityId: copiedCharacter.id }] });
+  });
+
   it("exporta e restaura campanha com forma ativa, avistamento, criatura, proposta, projeção e palpite", async () => {
     const commit = vi.fn(async ({ envelope }: { readonly envelope: BackupEnvelope }) => ok({ rootId: envelope.rootId }));
     const { service } = makeService(activeCharacter, commit, { creature: [creature], sighting: [sighting], guess: [guess], proposal: [proposal] });

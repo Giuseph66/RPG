@@ -1,0 +1,79 @@
+/* Abaixo das modais de propósito: o aviso espera a pessoa terminar o que está fazendo. */
+.stack { position: fixed; z-index: var(--z-floating-action); top: calc(var(--app-bar-height, 4.75rem) * (1 - var(--chrome-collapse, 0)) + var(--spacing-sm)); right: clamp(var(--spacing-lg), 2.4vw, 2.75rem); display: grid; width: min(22rem, calc(100vw - 2 * var(--spacing-md))); pointer-events: none; }
+.toast { position: relative; grid-area: 1 / 1; display: flex; align-items: flex-start; box-sizing: border-box; min-width: 0; color: var(--color-text); pointer-events: auto; touch-action: pan-y; user-select: none; transition: transform var(--motion-transition) var(--motion-easing), opacity var(--motion-transition) var(--motion-easing); animation: notice-in 420ms cubic-bezier(.3, 1.35, .5, 1); }
+.toast[data-dragging] { transition: none; }
+/* O vidro deixa ver o que está atrás: o texto dos avisos de baixo só surge quando o da frente sai. */
+.stack:not(:has([data-dragging], [data-leaving])) .toast:not([data-depth="0"]) > * { opacity: 0; }
+.toast[data-leaving] { opacity: 0; }
+/* Um único brilho dourado na chegada. */
+.toast::after { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(105deg, transparent 38%, color-mix(in srgb, var(--color-secondary) 38%, transparent) 50%, transparent 62%) 130% 0 / 260% 100% no-repeat; content: ""; pointer-events: none; animation: gold-sweep 1.1s .25s ease-out both; }
+.open { display: flex; flex: 1; align-items: flex-start; gap: var(--spacing-sm); min-width: 0; min-height: var(--size-touch-target); padding: var(--spacing-md) 0 var(--spacing-md) var(--spacing-md); color: inherit; background: none; border: 0; border-radius: inherit; font: inherit; text-align: left; cursor: pointer; }
+.open:focus-visible, .clear:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.open:hover strong { color: var(--color-secondary); }
+.icon { display: grid; flex: 0 0 auto; place-items: center; width: 2rem; height: 2rem; color: var(--color-secondary); background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--color-secondary) 30%, transparent), transparent 70%); border: 1px solid color-mix(in srgb, var(--color-secondary) 60%, transparent); border-radius: 50%; }
+.text { display: grid; gap: .1rem; min-width: 0; line-height: 1.3; }
+.text strong { overflow: hidden; font-size: .95rem; text-overflow: ellipsis; white-space: nowrap; }
+.summary { display: -webkit-box; overflow: hidden; color: var(--color-text); font-size: .84rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.text time { color: color-mix(in srgb, var(--color-text) 78%, var(--color-text-muted)); font-size: .78rem; font-variant-numeric: tabular-nums; }
+.dismiss { flex: 0 0 auto; color: var(--color-text); }
+.clear { min-height: var(--size-touch-target); padding: 0 var(--spacing-sm); color: var(--color-secondary); background: none; border: 0; border-radius: var(--radius-control); font: 600 .82rem var(--typography-body-font-family); cursor: pointer; pointer-events: auto; }
+.clear:hover { color: var(--color-text); }
+/* Na linha do horário, no canto do próprio aviso: não cobre nada a mais da página. */
+.toast > .clear { position: absolute; right: 0; bottom: 0; min-height: 2.25rem; padding: 0 var(--spacing-md); }
+
+.bell { position: relative; display: inline-flex; }
+.bellButton { flex-shrink: 0; color: color-mix(in srgb, var(--color-border) 88%, transparent); }
+.bellButton:hover, .bellButton[aria-expanded="true"] { color: var(--color-secondary); }
+.count { position: absolute; top: .2rem; right: .1rem; display: grid; place-items: center; min-width: 1.1rem; height: 1.1rem; padding: 0 .25rem; box-sizing: border-box; color: var(--color-on-xp); background: var(--color-xp); border-radius: var(--radius-pill); font-size: .7rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; pointer-events: none; }
+.panel { position: fixed; display: flex; flex-direction: column; top: calc(var(--app-bar-height, 4.75rem) + var(--spacing-xs)); right: clamp(var(--spacing-md), 2.4vw, 2.75rem); box-sizing: border-box; width: min(24rem, calc(100vw - 2 * var(--spacing-md))); max-height: min(32rem, calc(100dvh - 11rem)); overflow: hidden; }
+.panelHeading { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; min-height: var(--size-touch-target); padding: 0 var(--spacing-sm) 0 var(--spacing-md); border-bottom: 1px solid color-mix(in srgb, var(--color-secondary) 30%, transparent); }
+.panel ul { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; }
+.panel li { display: flex; align-items: flex-start; }
+.panel li + li { border-top: 1px solid color-mix(in srgb, var(--color-secondary) 20%, transparent); }
+.screenLink { display: flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: .4rem; min-height: 3rem; color: var(--color-secondary); background: color-mix(in srgb, var(--color-secondary) 8%, transparent); border: 0; border-top: 1px solid color-mix(in srgb, var(--color-secondary) 30%, transparent); font: 700 .92rem var(--typography-body-font-family); cursor: pointer; }
+.screenLink:hover { color: var(--color-text); }
+.screenLink:focus-visible, .entry:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+
+.screen { display: grid; gap: var(--spacing-xl); max-width: 48rem; }
+.screen header { display: grid; justify-items: start; gap: var(--spacing-sm); }
+.screen h1 { margin: 0; font-size: clamp(1.8rem, 6vw, 2.75rem); line-height: 1.1; }
+.screen header p { max-width: 52ch; margin: 0; color: var(--color-text-muted); }
+.screen h2 { margin: 0 0 var(--spacing-sm); color: var(--color-secondary); font-size: 1rem; }
+.screen ul { display: grid; gap: var(--spacing-sm); margin: 0; padding: 0; list-style: none; }
+.entry { display: flex; align-items: flex-start; gap: var(--spacing-md); box-sizing: border-box; width: 100%; padding: var(--spacing-md); color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: var(--radius-surface); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--motion-feedback) var(--motion-easing); }
+.entry:hover { border-color: var(--color-secondary); }
+.entry .text { flex: 1; }
+.entry[data-unread] { background: radial-gradient(120% 120% at 0 0, color-mix(in srgb, var(--color-secondary) 18%, transparent), transparent 60%), var(--color-surface-warm); border-color: var(--color-secondary); }
+.unread { flex: 0 0 auto; padding: .05rem .5rem; color: var(--color-on-xp); background: var(--color-xp); border-radius: var(--radius-pill); font-size: .72rem; font-weight: 700; }
+.empty { margin: 0; padding: var(--spacing-lg) var(--spacing-md); color: var(--color-text-muted); font-size: .9rem; }
+
+@keyframes notice-in { from { opacity: 0; transform: translateY(-1rem) scale(.94); } }
+@keyframes gold-sweep { to { background-position: -60% 0; } }
+@media (prefers-reduced-motion: reduce) { .toast::after { display: none; } .toast { animation: none; transition: none; } }
+
+/* Ajustes de alerta: lista curta ancorada ao ícone, sem fundo escurecido nem cobrir a tela. */
+.screenTitle { display: flex; align-items: center; gap: var(--spacing-sm); width: 100%; }
+.screenTitle h1 { flex: 1; min-width: 0; }
+/* Só a seta, alinhada ao título: o alvo de toque fica grande e a seta, rente à margem. */
+.backButton { flex: 0 0 auto; margin-left: calc(var(--spacing-md) * -1); color: var(--color-secondary); }
+.backButton:hover { color: var(--color-text); }
+.alertSettings { position: relative; flex: 0 0 auto; }
+.alertPanel { position: absolute; top: calc(100% + var(--spacing-xs)); right: 0; z-index: var(--z-overlay-popover); display: grid; gap: var(--spacing-md); box-sizing: border-box; width: min(20rem, calc(100vw - 2 * var(--spacing-lg))); padding: var(--spacing-md); background: var(--color-surface-warm); border: 1px solid color-mix(in srgb, var(--color-secondary) 45%, var(--color-border-soft)); border-radius: var(--radius-surface); box-shadow: var(--shadow-overlay); }
+.alertPanel > * { min-width: 0; }
+.switchRow { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-md); }
+.switchRow > span { display: grid; gap: .15rem; min-width: 0; }
+.switchRow strong { font-size: .95rem; }
+.switchRow small { color: var(--color-text-muted); font-size: .8rem; line-height: 1.35; }
+.switch { position: relative; flex: 0 0 auto; width: 3.1rem; height: 1.9rem; padding: 0; background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: var(--radius-pill); cursor: pointer; transition: background-color var(--motion-feedback) var(--motion-easing); }
+.switch span { position: absolute; top: .2rem; left: .2rem; width: 1.3rem; height: 1.3rem; background: var(--color-text-muted); border-radius: 50%; transition: transform var(--motion-feedback) var(--motion-easing), background-color var(--motion-feedback) var(--motion-easing); }
+.switch[aria-checked="true"] { background: color-mix(in srgb, var(--color-xp) 35%, var(--color-surface)); border-color: var(--color-xp); }
+.switch[aria-checked="true"] span { background: var(--color-xp); transform: translateX(1.2rem); }
+.switch:disabled { cursor: not-allowed; opacity: .5; }
+.switch:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.testAlert { display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: var(--size-touch-target); color: var(--color-secondary); background: color-mix(in srgb, var(--color-secondary) 8%, transparent); border: 1px solid color-mix(in srgb, var(--color-secondary) 40%, transparent); border-radius: var(--radius-control); font: 700 .9rem var(--typography-body-font-family); cursor: pointer; }
+.testAlert:hover { color: var(--color-text); }
+.testAlert:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.alertNote { margin: 0; color: var(--color-text-muted); font-size: .76rem; line-height: 1.4; }
+.testLater { min-height: 2.5rem; padding: 0; color: var(--color-text-muted); background: none; border: 0; font: 600 .82rem var(--typography-body-font-family); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.testLater:hover { color: var(--color-text); }
+.testLater:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }

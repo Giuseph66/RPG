@@ -25,6 +25,7 @@ export type FeatureEffectDescriptor =
   | { readonly kind: "grants-condition-immunity"; readonly conditionRef: DefinitionRef }
   | { readonly kind: "grants-spell"; readonly spellRef: DefinitionRef; readonly alwaysPrepared: boolean; readonly resourceRef?: DefinitionRef; readonly ignoreMaterialComponents?: boolean; readonly concentrationAlternativeMinutes?: number }
   | { readonly kind: "grants-choice"; readonly choice: ChoiceDefinition }
+  | { readonly kind: "initiative-bonus"; readonly modifierAbility: Ability }
   | { readonly kind: "ability-check-bonus"; readonly ability: Ability; readonly modifierAbility: Ability; readonly minimum?: number }
   /** CA alternativa sem armadura: base (padrão 10) + DES + modificadores listados; vale a maior CA disponível. */
   | { readonly kind: "unarmored-defense"; readonly abilities: readonly Ability[]; readonly allowsShield: boolean; readonly base?: number }

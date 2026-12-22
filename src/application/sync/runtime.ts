@@ -83,12 +83,20 @@ export function createSyncRuntime(options: SyncRuntimeOptions): SyncRuntime {
     if (!session) {
       publish({ state: "signed-out" });
     } else if (!online()) {
-      publish({ state: "offline", uid: session.uid });
+      publish({ state: "offline", uid: session.uid, ...(current.uid === session.uid && current.lastHydration ? { lastHydration: current.lastHydration } : {}) });
     }
   }
 
   // Atualizações em tempo real são hidratadas em fila, sem reler o Firestore inteiro.
   let remoteChain: Promise<void> = Promise.resolve();
+  // Último estado remoto que não pôde ser gravado porque havia gravação local a caminho. O listener não o
+  // repete, então ele é reaplicado depois do envio; sem isso a mudança do mestre sumiria até a próxima.
+  let deferredRemote: { readonly uid: string; readonly update: RemoteSyncPullResult } | undefined;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  function cancelRetry(): void {
+    if (retryTimer !== undefined) clearTimeout(retryTimer);
+    retryTimer = undefined;
+  }
   function applyRemote(update: RemoteSyncPullResult, uid: string): void {
     const hydration = options.hydration;
     if (!hydration) return;
@@ -105,6 +113,7 @@ export function createSyncRuntime(options: SyncRuntimeOptions): SyncRuntime {
         if (active && session?.uid === uid) publish({ state: "error", uid, lastReport: current.lastReport, lastHydration: current.lastHydration, lastError: hydrated.error });
         return;
       }
+      deferredRemote = hydrated.value.conflicts.length > 0 ? { uid, update } : undefined;
       if (hydrated.value.applied > 0 && active && session?.uid === uid) publish({ ...current, lastHydration: hydrated.value });
     }).catch((cause) => {
       console.error("[sync] Atualização em tempo real falhou", { message: cause instanceof Error ? cause.message : String(cause) });
@@ -133,7 +142,7 @@ export function createSyncRuntime(options: SyncRuntimeOptions): SyncRuntime {
   async function run(request: { readonly retryFailed?: boolean; readonly retryConflicts?: boolean; readonly pull?: boolean } = {}): Promise<Result<SyncWorkerReport, AppError> | undefined> {
     if (!active || !session || !worker) return undefined;
     if (!online()) {
-      publish({ state: "offline", uid: session.uid, lastReport: current.lastReport });
+      publish({ state: "offline", uid: session.uid, lastReport: current.lastReport, lastHydration: current.lastHydration });
       return undefined;
     }
     if (running) {
@@ -154,7 +163,8 @@ export function createSyncRuntime(options: SyncRuntimeOptions): SyncRuntime {
     running = (async () => {
       const pulled = request.pull === false ? undefined : await activePullWorker?.run();
       if (pulled?.ok) {
-        current = { ...current, lastHydration: pulled.value };
+        // Leitura sem novidade não vira atualização: cada `lastHydration` novo faz as telas relerem tudo.
+        if (pulled.value.applied > 0 || !current.lastHydration) current = { ...current, lastHydration: pulled.value };
         try {
           await options.afterHydration?.();
         } catch (cause) {
@@ -170,8 +180,13 @@ export function createSyncRuntime(options: SyncRuntimeOptions): SyncRuntime {
     })().then((result) => {
       if (!active || !session) return result;
       if (!online()) {
-        publish({ state: "offline", uid: session.uid, lastReport: current.lastReport });
+        publish({ state: "offline", uid: session.uid, lastReport: current.lastReport, lastHydration: current.lastHydration });
         return result;
+      }
+      cancelRetry();
+      if (result.ok && result.value.nextRetryAt !== undefined) {
+        const delay = Math.max(500, Date.parse(result.value.nextRetryAt) - Date.parse(options.clock.now()));
+        retryTimer = setTimeout(() => { retryTimer = undefined; schedule(false); }, delay);
       }
       if (result.ok) {
         const hasFailures = result.value.failed > 0 || result.value.conflicts > 0;
@@ -192,11 +207,17 @@ export function createSyncRuntime(options: SyncRuntimeOptions): SyncRuntime {
           code: result.error.code,
           message: result.error.message,
         });
-        publish({ state: "error", uid: session.uid, lastReport: current.lastReport, lastError: result.error });
+        publish({ state: "error", uid: session.uid, lastReport: current.lastReport, lastHydration: current.lastHydration, lastError: result.error });
       }
       return result;
     }).finally(() => {
       running = undefined;
+      const waiting = deferredRemote;
+      if (waiting && active && session?.uid === waiting.uid) {
+        deferredRemote = undefined;
+        // Só gravações: a lista do que sumiu pode ter envelhecido enquanto esperava.
+        applyRemote({ records: waiting.update.records }, waiting.uid);
+      }
       if (rerun) {
         rerun = false;
         schedule(false);
@@ -208,6 +229,8 @@ export function createSyncRuntime(options: SyncRuntimeOptions): SyncRuntime {
   function onSession(next: AuthSession | null): void {
     if (!active) return;
     session = next;
+    cancelRetry();
+    if (deferredRemote?.uid !== next?.uid) deferredRemote = undefined;
     worker = undefined;
     pullWorker = undefined;
     unsubscribeRemote?.();
@@ -216,8 +239,15 @@ export function createSyncRuntime(options: SyncRuntimeOptions): SyncRuntime {
       publish({ state: "signed-out" });
       return;
     }
+    // Reconectar a mesma conta mantém a última hidratação: sem ela a interface voltaria a "Carregando".
+    const kept = current.uid === next.uid && current.lastHydration ? { lastHydration: current.lastHydration } : {};
+    // Conta salva no aparelho e ainda não confirmada: o servidor recusaria tudo. Fica para quando ela voltar.
+    if (next.access) {
+      publish({ state: next.access === "checking" ? "syncing" : "offline", uid: next.uid, ...kept });
+      return;
+    }
     if (!online()) {
-      publish({ state: "offline", uid: next.uid });
+      publish({ state: "offline", uid: next.uid, ...kept });
       return;
     }
     try {
@@ -247,7 +277,7 @@ export function createSyncRuntime(options: SyncRuntimeOptions): SyncRuntime {
         });
         unsubscribeRemote = adapter.subscribe?.((update) => { if (update) applyRemote(update, workerUid); else schedule(); });
       }
-      publish({ state: "ready", uid: next.uid });
+      publish({ state: "ready", uid: next.uid, ...kept });
       schedule();
     } catch (cause) {
       publish({ state: "error", uid: next.uid, lastError: {
@@ -284,6 +314,7 @@ export function createSyncRuntime(options: SyncRuntimeOptions): SyncRuntime {
     dispose() {
       if (!active) return;
       active = false;
+      cancelRetry();
       if (scheduled !== undefined) clearTimeout(scheduled);
       unsubscribeAuth?.();
       unsubscribeAuth = undefined;

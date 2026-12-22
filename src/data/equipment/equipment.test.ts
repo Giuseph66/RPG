@@ -10,7 +10,7 @@ describe("equipment catalog", () => {
       expect(item.name.trim()).not.toBe("");
       expect(item.id).toMatch(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\.[a-z0-9-]+)*$/);
       expect(item.sourceRefs.length).toBeGreaterThan(0);
-      expect(item.sourceRefs.every((source) => source.sourceId === "phb-ptbr-local-2017")).toBe(true);
+      expect(item.sourceRefs.every((source) => source.sourceId === "phb-ptbr-local-2017" || source.sourceId === "xanathar-guide-to-everything")).toBe(true);
       expect(Number.isInteger(item.weightGrams)).toBe(true);
       expect(Number.isInteger(item.valueCp)).toBe(true);
       expect(item.valueCp).toBeGreaterThanOrEqual(0);
@@ -32,6 +32,7 @@ describe("equipment catalog", () => {
 
   it("mantém armadura e escudo como definitions separadas", () => {
     expect(armors).toHaveLength(13);
+    expect(equipmentById.get("leather-armor")?.name).toBe("Armadura de couro");
     expect(equipmentById.get("chain-mail")?.armor).toMatchObject({ armorCategory: "heavy", baseArmorClass: 16, strengthRequirement: 13, dexModifierCap: 0 });
     expect(equipmentById.get("shield")?.armor).toMatchObject({ armorCategory: "shield", baseArmorClass: 2 });
     expect(equipmentById.get("shield")?.category).toBe("armor");

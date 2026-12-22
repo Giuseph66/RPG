@@ -131,6 +131,32 @@ describe("CollaborationPanel", () => {
     await mounted.unmount();
   });
 
+  it("mostra a classe e o nível da ficha do jogador antes de vincular", async () => {
+    const membership = {
+      listReceivedInvitations: vi.fn(async () => ok([])),
+      listMemberships: vi.fn(async () => ok([
+        { campaignId: campaign.id, accountId: asAccountId(session.uid), role: "master" as const, status: "active" as const },
+        { campaignId: campaign.id, accountId: asAccountId(playerSession.uid), role: "player" as const, status: "active" as const },
+      ])),
+    } as unknown as MembershipService;
+    const local = { id: asUuid("00000000-0000-4000-8000-000000000041"), name: "Lys", ownerUid: playerSession.uid, className: "Clérigo", classDetail: "Clérigo 3", revision: asRevision(1) };
+    const mounted = await mount(<CollaborationPanel membership={membership} session={playerSession} campaigns={[campaign]} characters={[local]} view="participants" onLinkCharacter={vi.fn()} />);
+    const row = [...mounted.container.querySelectorAll("li")].find((item) => item.textContent?.includes("Lys"));
+    expect(row?.textContent).toContain("Clérigo 3");
+    await mounted.unmount();
+  });
+
+  it("trocar a campanha na central de colaboração troca a campanha ativa do app", async () => {
+    const other = { id: asUuid("00000000-0000-4000-8000-000000000002"), name: "Costa Gélida" };
+    const onSelectCampaign = vi.fn();
+    const mounted = await mount(<CollaborationPanel membership={fakeMembership()} session={session} campaigns={[campaign, other]} activeCampaignId={campaign.id} onSelectCampaign={onSelectCampaign} />);
+    const select = mounted.container.querySelector<HTMLSelectElement>("#collaboration-campaign")!;
+    select.value = String(other.id);
+    await fireEvent(select, new Event("change", { bubbles: true }));
+    expect(onSelectCampaign).toHaveBeenCalledWith(other.id);
+    await mounted.unmount();
+  });
+
   it("permite ao mestre vincular e desvincular ficha local", async () => {
     const membership = fakeMembership();
     const character = { id: asUuid("00000000-0000-4000-8000-000000000011"), name: "Artemis", revision: asRevision(2) };
@@ -200,10 +226,11 @@ describe("CollaborationPanel", () => {
     const hp = mounted.container.querySelector('[role="dialog"] input[type="number"]') as HTMLInputElement;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(hp, "6");
     await fireEvent(hp, new Event("input", { bubbles: true }));
-    const save = [...mounted.container.querySelectorAll("button")].find((item) => item.textContent?.includes("Salvar estado"))!;
-    await fireEvent(save, new MouseEvent("click", { bubbles: true }));
-    expect(onUpdateCharacter).toHaveBeenCalledWith(character.id, character.revision, { hp: 6, tempHp: 0, conditionIds: [], adjustments: [] });
-    expect(mounted.container.textContent).toContain("6 / 12");
+    await fireEvent(hp, new Event("focusout", { bubbles: true }));
+    const done = [...mounted.container.querySelectorAll("button")].find((item) => item.textContent?.includes("Concluir"))!;
+    await fireEvent(done, new MouseEvent("click", { bubbles: true }));
+    await vi.waitFor(() => expect(onUpdateCharacter).toHaveBeenCalledWith(character.id, character.revision, expect.objectContaining({ hp: 6, tempHp: 0, conditionIds: [], adjustments: [], opened: { hp: 8, tempHp: 0, conditionIds: [], adjustments: [] } })));
+    await vi.waitFor(() => expect(mounted.container.textContent).toContain("6 / 12"));
     await mounted.unmount();
   });
 
@@ -220,9 +247,9 @@ describe("CollaborationPanel", () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(reason, "Maldição");
     await fireEvent(reason, new Event("input", { bubbles: true }));
     await fireEvent([...mounted.container.querySelectorAll("button")].find((item) => item.textContent?.includes("Adicionar ajuste"))!, new MouseEvent("click", { bubbles: true }));
-    await fireEvent([...mounted.container.querySelectorAll("button")].find((item) => item.textContent?.includes("Salvar estado"))!, new MouseEvent("click", { bubbles: true }));
-    expect(onUpdateCharacter).toHaveBeenCalledWith(character.id, character.revision, expect.objectContaining({ adjustments: [expect.objectContaining({ target: "armor-class", amount: -2, reason: "Maldição" })] }));
-    expect(mounted.container.textContent).toContain("CA 13");
+    await fireEvent([...mounted.container.querySelectorAll("button")].find((item) => item.textContent?.includes("Concluir"))!, new MouseEvent("click", { bubbles: true }));
+    await vi.waitFor(() => expect(onUpdateCharacter).toHaveBeenCalledWith(character.id, character.revision, expect.objectContaining({ adjustments: [expect.objectContaining({ target: "armor-class", amount: -2, reason: "Maldição" })] })));
+    await vi.waitFor(() => expect(mounted.container.textContent).toContain("CA 13"));
     await mounted.unmount();
   });
 
@@ -246,16 +273,175 @@ describe("CollaborationPanel", () => {
     const transformedCard = [...mounted.container.querySelectorAll("li")].find((item) => item.textContent?.includes("Druida"))!;
     const edit = [...transformedCard.querySelectorAll("button")].find((item) => item.textContent?.includes("Ajustar estado"))!;
     await fireEvent(edit, new MouseEvent("click", { bubbles: true }));
-    const checkbox = [...document.body.querySelectorAll('[role="dialog"] input[type="checkbox"]')].find((item) => item.parentElement?.textContent?.includes("Inconsciente")) as HTMLInputElement;
-    await fireEvent(checkbox, new MouseEvent("click", { bubbles: true }));
-    const save = [...document.body.querySelectorAll('[role="dialog"] button')].find((item) => item.textContent?.includes("Salvar estado"))!;
-    await fireEvent(save, new MouseEvent("click", { bubbles: true }));
+    const apply = document.body.querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Aplicar Inconsciente"]')!;
+    await fireEvent(apply, new MouseEvent("click", { bubbles: true }));
+    const done = [...document.body.querySelectorAll('[role="dialog"] button')].find((item) => item.textContent?.includes("Concluir"))!;
+    await fireEvent(done, new MouseEvent("click", { bubbles: true }));
 
-    expect(onUpdateCharacter).toHaveBeenCalledWith(transformed.id, transformed.revision, { hp: 8, tempHp: 0, conditionIds: [unconsciousId], adjustments: [] });
-    expect(transformedCard.textContent).toContain("17 / 17");
+    await vi.waitFor(() => expect(onUpdateCharacter).toHaveBeenCalledWith(transformed.id, transformed.revision, expect.objectContaining({ hp: 8, tempHp: 0, conditionIds: [unconsciousId], adjustments: [] })));
+    await vi.waitFor(() => expect(transformedCard.textContent).toContain("17 / 17"));
     expect(transformedCard.textContent).toContain("Inconsciente");
     expect([...mounted.container.querySelectorAll("li")].find((item) => item.textContent?.includes("Aliado"))?.textContent).toContain("9 / 10");
     await mounted.unmount();
+  });
+
+  it("salva sozinho ao ajustar o estado: o diálogo continua aberto e a próxima mudança parte da última salva", async () => {
+    const membership = fakeMembership();
+    const character = { id: asUuid("00000000-0000-4000-8000-000000000061"), name: "Lia", campaignId: campaign.id, revision: asRevision(4), hitPoints: { current: 10, temporary: 0, maximum: 12 } };
+    const onUpdateCharacter = vi.fn(async (_id: UpdateCharacterParameters[0], _revision: UpdateCharacterParameters[1], values: UpdateCharacterParameters[2]) => ok({ revision: asRevision(5), hitPoints: { current: values.hp, temporary: values.tempHp, maximum: 12 }, armorClass: undefined, initiative: undefined, conditionIds: values.conditionIds, conditions: [], adjustments: values.adjustments }));
+    const mounted = await mount(<CollaborationPanel view="characters" membership={membership} session={session} campaigns={[campaign]} activeCampaignId={campaign.id} characters={[character]} onUpdateCharacter={onUpdateCharacter} />);
+    await fireEvent([...mounted.container.querySelectorAll("button")].find((item) => item.textContent?.includes("Ajustar estado"))!, new MouseEvent("click", { bubbles: true }));
+    const minus = [...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((item) => item.textContent === "−5")!;
+    await fireEvent(minus, new MouseEvent("click", { bubbles: true }));
+    await vi.waitFor(() => expect(onUpdateCharacter).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    expect(onUpdateCharacter).toHaveBeenLastCalledWith(character.id, character.revision, expect.objectContaining({ hp: 5 }));
+    // Diálogo continua aberto e o estado mostrado é o salvo.
+    await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("Salvo automaticamente"));
+    await fireEvent([...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((item) => item.textContent === "+1")!, new MouseEvent("click", { bubbles: true }));
+    // Segunda mudança usa a revisão nova devolvida pelo servidor e o PV anterior como base.
+    await vi.waitFor(() => expect(onUpdateCharacter).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    expect(onUpdateCharacter).toHaveBeenLastCalledWith(character.id, asRevision(5), expect.objectContaining({ hp: 6, opened: expect.objectContaining({ hp: 5 }) }));
+    await mounted.unmount();
+  });
+
+  it("não salva PV 0 enquanto o mestre apaga o campo para digitar outro número", async () => {
+    const membership = fakeMembership();
+    const character = { id: asUuid("00000000-0000-4000-8000-000000000071"), name: "Nora", campaignId: campaign.id, revision: asRevision(3), hitPoints: { current: 8, temporary: 0, maximum: 12 } };
+    const onUpdateCharacter = vi.fn(async () => ok({ revision: asRevision(4), hitPoints: { current: 8, temporary: 0, maximum: 12 }, armorClass: undefined, initiative: undefined, conditionIds: [], conditions: [], adjustments: [] }));
+    const mounted = await mount(<CollaborationPanel view="characters" membership={membership} session={session} campaigns={[campaign]} activeCampaignId={campaign.id} characters={[character]} onUpdateCharacter={onUpdateCharacter} />);
+    await fireEvent([...mounted.container.querySelectorAll("button")].find((item) => item.textContent?.includes("Ajustar estado"))!, new MouseEvent("click", { bubbles: true }));
+    const hp = document.body.querySelector('[role="dialog"] input[type="number"]') as HTMLInputElement;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(hp, "");
+    await fireEvent(hp, new Event("input", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    expect(onUpdateCharacter).not.toHaveBeenCalled();
+    await fireEvent(hp, new Event("focusout", { bubbles: true }));
+    expect(onUpdateCharacter).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("Pontos de vida: use um número inteiro de 0 a 12."));
+    await vi.waitFor(() => expect(hp.value).toBe("8"));
+    await mounted.unmount();
+  });
+
+  it("aceita PV até o teto da forma selvagem (vem do resumo, já com o máximo da forma)", async () => {
+    const membership = fakeMembership();
+    const character = { id: asUuid("00000000-0000-4000-8000-000000000081"), name: "Íria", campaignId: campaign.id, revision: asRevision(6), hitPoints: { current: 30, temporary: 0, maximum: 40 } };
+    const onUpdateCharacter = vi.fn(async (_id: UpdateCharacterParameters[0], _revision: UpdateCharacterParameters[1], values: UpdateCharacterParameters[2]) => ok({ revision: asRevision(7), hitPoints: { current: values.hp, temporary: 0, maximum: 40 }, armorClass: undefined, initiative: undefined, conditionIds: [], conditions: [], adjustments: [] }));
+    const mounted = await mount(<CollaborationPanel view="characters" membership={membership} session={session} campaigns={[campaign]} activeCampaignId={campaign.id} characters={[character]} onUpdateCharacter={onUpdateCharacter} />);
+    await fireEvent([...mounted.container.querySelectorAll("button")].find((item) => item.textContent?.includes("Ajustar estado"))!, new MouseEvent("click", { bubbles: true }));
+    const hp = document.body.querySelector('[role="dialog"] input[type="number"]') as HTMLInputElement;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(hp, "35");
+    await fireEvent(hp, new Event("input", { bubbles: true }));
+    await fireEvent(hp, new Event("focusout", { bubbles: true }));
+    await vi.waitFor(() => expect(onUpdateCharacter).toHaveBeenCalledWith(character.id, character.revision, expect.objectContaining({ hp: 35 })), { timeout: 3000 });
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).not.toContain("use um número inteiro");
+    await mounted.unmount();
+  });
+
+  it("mostra o PV limitado pelo servidor quando o máximo cai (exaustão), sem erro", async () => {
+    const membership = fakeMembership();
+    const character = { id: asUuid("00000000-0000-4000-8000-000000000091"), name: "Bia", campaignId: campaign.id, revision: asRevision(2), hitPoints: { current: 8, temporary: 0, maximum: 12 } };
+    // Exaustão 4 reduz o máximo pela metade: o servidor devolve o PV já limitado a 5.
+    const onUpdateCharacter = vi.fn(async () => ok({ revision: asRevision(3), hitPoints: { current: 5, temporary: 0, maximum: 5 }, armorClass: undefined, initiative: undefined, conditionIds: [], conditions: [], adjustments: [] }));
+    const mounted = await mount(<CollaborationPanel view="characters" membership={membership} session={session} campaigns={[campaign]} activeCampaignId={campaign.id} characters={[character]} onUpdateCharacter={onUpdateCharacter} />);
+    await fireEvent([...mounted.container.querySelectorAll("button")].find((item) => item.textContent?.includes("Ajustar estado"))!, new MouseEvent("click", { bubbles: true }));
+    await fireEvent([...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((item) => item.textContent === "Cheio")!, new MouseEvent("click", { bubbles: true }));
+    await vi.waitFor(() => expect(onUpdateCharacter).toHaveBeenCalledWith(character.id, character.revision, expect.objectContaining({ hp: 12 })), { timeout: 3000 });
+    await vi.waitFor(() => expect((document.body.querySelector('[role="dialog"] input[type="number"]') as HTMLInputElement).value).toBe("5"));
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).not.toContain("use um número inteiro");
+    await vi.waitFor(() => expect(mounted.container.textContent).toContain("5 / 5"));
+    await mounted.unmount();
+  });
+
+  describe("explicações de regra fixadas no diálogo do mestre", () => {
+    const pinOptions = [
+      { name: "Amedrontado", ref: { rulesetId: asRulesetId("phb-ptbr-local-2017"), entityId: asEntityId("frightened") } },
+      { name: "Cego", ref: { rulesetId: asRulesetId("phb-ptbr-local-2017"), entityId: asEntityId("blinded") } },
+      { name: "Enfeitiçado", ref: { rulesetId: asRulesetId("phb-ptbr-local-2017"), entityId: asEntityId("charmed") } },
+    ];
+    const pinnedCharacter = (conditionIds: string[]) => ({ id: asUuid("00000000-0000-4000-8000-0000000000a1"), name: "Dara", campaignId: campaign.id, revision: asRevision(2), hitPoints: { current: 8, temporary: 0, maximum: 12 }, conditionIds, conditions: conditionIds });
+    const wideScreen = () => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({ matches: query.includes("min-width"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+      return () => { window.matchMedia = original; };
+    };
+    const openFor = async (conditionIds: string[]) => {
+      const mounted = await mount(<CollaborationPanel view="characters" membership={fakeMembership()} session={session} campaigns={[campaign]} activeCampaignId={campaign.id} characters={[pinnedCharacter(conditionIds)]} conditionOptions={pinOptions} onUpdateCharacter={vi.fn(async () => ok(undefined as never))} />);
+      await fireEvent([...mounted.container.querySelectorAll("button")].find((item) => item.textContent?.includes("Ajustar estado"))!, new MouseEvent("click", { bubbles: true }));
+      return mounted;
+    };
+    const addChip = (name: string) => document.body.querySelector<HTMLButtonElement>(`[role="dialog"] button[aria-label="Aplicar ${name}"]`)!;
+    const activeName = (name: string) => [...document.body.querySelectorAll<HTMLElement>('[role="dialog"] span')].find((item) => item.textContent === name)!;
+    const asides = () => [...document.body.querySelectorAll("aside")];
+
+    it("botão direito fixa à direita, o segundo à esquerda, e o terceiro tira o da direita para flutuante", async () => {
+      const restore = wideScreen();
+      try {
+        const mounted = await openFor([]);
+        const first = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+        await fireEvent(addChip("Amedrontado"), first);
+        expect(first.defaultPrevented).toBe(true);
+        await vi.waitFor(() => expect(asides()[0]?.textContent).toContain("Amedrontado"));
+        await fireEvent(addChip("Cego"), new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+        await vi.waitFor(() => expect(asides()).toHaveLength(2));
+        expect(asides()[0]?.textContent).toContain("Amedrontado");
+        expect(asides()[1]?.textContent).toContain("Cego");
+        await fireEvent(addChip("Enfeitiçado"), new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+        await vi.waitFor(() => expect(document.body.querySelector('section[aria-label="Regra · Amedrontado"]')).not.toBeNull());
+        expect(asides()[0]?.textContent).toContain("Enfeitiçado");
+        expect(asides()[1]?.textContent).toContain("Cego");
+        await mounted.unmount();
+      } finally { restore(); }
+    });
+
+    it("botão do meio fixa a explicação e não aplica a condição", async () => {
+      const restore = wideScreen();
+      try {
+        const mounted = await openFor([]);
+        await fireEvent(addChip("Cego"), new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }));
+        await vi.waitFor(() => expect(asides()[0]?.textContent).toContain("Cego"));
+        expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("Nenhuma condição ativa.");
+        await mounted.unmount();
+      } finally { restore(); }
+    });
+
+    it("remover uma condition ativa tira a explicação dela", async () => {
+      const restore = wideScreen();
+      try {
+        const mounted = await openFor(["blinded"]);
+        await fireEvent(activeName("Cego"), new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+        await vi.waitFor(() => expect(asides()[0]?.textContent).toContain("Cego"));
+        await fireEvent(document.body.querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Remover Cego"]')!, new MouseEvent("click", { bubbles: true }));
+        await vi.waitFor(() => expect(asides()).toHaveLength(0));
+        await mounted.unmount();
+      } finally { restore(); }
+    });
+
+    it("pede o texto da regra ao provider do compêndio (título da condição, como na aba Regras)", async () => {
+      const restore = wideScreen();
+      const { RuleLookupProvider } = await import("@features/compendium");
+      const lookup = vi.fn(() => undefined);
+      try {
+        const mounted = await mount(
+          <RuleLookupProvider lookup={lookup}>
+            <CollaborationPanel view="characters" membership={fakeMembership()} session={session} campaigns={[campaign]} activeCampaignId={campaign.id} characters={[pinnedCharacter([])]} conditionOptions={pinOptions} onUpdateCharacter={vi.fn(async () => ok(undefined as never))} />
+          </RuleLookupProvider>,
+        );
+        await fireEvent([...mounted.container.querySelectorAll("button")].find((item) => item.textContent?.includes("Ajustar estado"))!, new MouseEvent("click", { bubbles: true }));
+        await fireEvent(addChip("Amedrontado"), new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+        await vi.waitFor(() => expect(lookup).toHaveBeenCalledWith(expect.objectContaining({ category: "condition", title: "Amedrontado" })));
+        await vi.waitFor(() => expect(asides()[0]?.textContent).toContain("Este catálogo ainda não tem o texto desta regra."));
+        await mounted.unmount();
+      } finally { restore(); }
+    });
+
+    it("sem tela larga, o botão direito continua com o menu do navegador e nada fica fixado", async () => {
+      const mounted = await openFor([]);
+      const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+      await fireEvent(addChip("Cego"), event);
+      expect(event.defaultPrevented).toBe(false);
+      expect(asides()).toHaveLength(0);
+      await mounted.unmount();
+    });
   });
 
   it("mantém os cards e o formulário se o salvamento do estado falhar", async () => {
@@ -266,11 +452,12 @@ describe("CollaborationPanel", () => {
     const mounted = await mount(<CollaborationPanel view="characters" membership={membership} session={session} campaigns={[campaign]} activeCampaignId={campaign.id} characters={[character, other]} onUpdateCharacter={onUpdateCharacter} />);
     const characterCard = [...mounted.container.querySelectorAll("li")].find((item) => item.textContent?.includes("Artemis"))!;
     await fireEvent([...characterCard.querySelectorAll("button")].find((item) => item.textContent?.includes("Ajustar estado"))!, new MouseEvent("click", { bubbles: true }));
-    await fireEvent([...document.body.querySelectorAll('[role="dialog"] button')].find((item) => item.textContent?.includes("Salvar estado"))!, new MouseEvent("click", { bubbles: true }));
+    await fireEvent([...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((item) => item.textContent === "−1")!, new MouseEvent("click", { bubbles: true }));
+    await fireEvent([...document.body.querySelectorAll('[role="dialog"] button')].find((item) => item.textContent?.includes("Concluir"))!, new MouseEvent("click", { bubbles: true }));
 
+    await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("Falha ao salvar estado."));
     expect(mounted.container.textContent).toContain("8 / 12");
     expect(mounted.container.textContent).toContain("9 / 10");
-    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("Falha ao salvar estado.");
     await mounted.unmount();
   });
 });

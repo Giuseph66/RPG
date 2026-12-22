@@ -4,7 +4,9 @@ import { type SyncOperation } from "@domain/contracts/cloud-sync";
 import { appError, err, ok, type AppError, type Result } from "@domain/contracts/errors";
 import { runTransaction, requestToPromise } from "./transaction";
 import { STORE_NAMES } from "./schema";
+import { isCreatureMarker } from "@domain/campaign/creatures/markers";
 import { isCreatureGuess, isCreatureProposal, isCreatureRecord, isCreatureSighting } from "@domain/campaign/creatures";
+import { isCampaignItem, isItemProposal } from "@domain/campaign/items";
 
 type RecordMap = Record<string, unknown>;
 
@@ -28,7 +30,10 @@ function validPayload(type: RemoteSyncPullRecord["aggregateType"], payload: unkn
   if (type === "creature") return isCreatureRecord(item);
   if (type === "sighting") return isCreatureSighting(item);
   if (type === "guess") return isCreatureGuess(item);
+  if (type === "marker") return isCreatureMarker(item);
   if (type === "proposal") return isCreatureProposal(item);
+  if (type === "item-proposal") return isItemProposal(item);
+  if (type === "campaign-item") return isCampaignItem(item);
   if (type === "session") return typeof item.campaignId === "string" && Number.isInteger(item.schemaVersion) && typeof item.revision === "number" && Number.isInteger(item.revision) && item.revision >= 0 && typeof item.title === "string" && typeof item.notes === "string" && typeof item.summary === "string" && Array.isArray(item.attendance);
   return false;
 }
@@ -55,7 +60,10 @@ function storeName(type: RemoteSyncPullRecord["aggregateType"]): string | undefi
     case "creature": return STORE_NAMES.creatures;
     case "sighting": return STORE_NAMES.sightings;
     case "guess": return STORE_NAMES.guesses;
+    case "marker": return STORE_NAMES.markers;
     case "proposal": return STORE_NAMES.proposals;
+    case "item-proposal": return STORE_NAMES.itemProposals;
+    case "campaign-item": return STORE_NAMES.campaignItems;
     // Asset metadata alone cannot hydrate an Asset: bytes belong to Storage.
     default: return undefined;
   }
@@ -88,6 +96,16 @@ export class IndexedDbRemoteHydrationRepository implements RemoteHydrationPort {
       (left.aggregateType === "membership" ? 0 : 1) - (right.aggregateType === "membership" ? 0 : 1) ||
       left.aggregateType.localeCompare(right.aggregateType) || left.aggregateId.localeCompare(right.aggregateId),
     );
+    // Uma ficha numa mesa tem duas cópias remotas: a da mesa e a pessoal do dono (sem `campaignId`). Enquanto a
+    // da mesa existir e não estiver atrás, é ela que vale; a pessoal só entra quando a da mesa some.
+    const campaignRevisions = new Map<string, number>();
+    for (const entry of input.pull.records) {
+      if (entry.aggregateType === "character" && entry.scope?.campaignId !== undefined) {
+        campaignRevisions.set(String(entry.aggregateId), Math.max(entry.revision, campaignRevisions.get(String(entry.aggregateId)) ?? 0));
+      }
+    }
+    const shadowed = (entry: RemoteSyncPullRecord) => entry.aggregateType === "character" && entry.scope?.campaignId === undefined &&
+      (campaignRevisions.get(String(entry.aggregateId)) ?? -1) >= entry.revision;
     const conflicts: RemoteHydrationConflict[] = [];
     let applied = 0;
     let skipped = 0;
@@ -100,7 +118,7 @@ export class IndexedDbRemoteHydrationRepository implements RemoteHydrationPort {
       const recent = await requestToPromise(tx.objectStore(STORE_NAMES.outbox).index("createdAt").getAll(IDBKeyRange.lowerBound(cutoff))) as SyncOperation[];
       const tombstones = new Set(recent.filter((operation) => operation.mutation === "delete" && operation.status !== "failed").map(pendingKey));
       for (const entry of ordered) {
-        if (tombstones.has(pullKey(entry))) { skipped += 1; continue; }
+        if (tombstones.has(pullKey(entry)) || shadowed(entry)) { skipped += 1; continue; }
         const store = storeName(entry.aggregateType);
         if (!store) { skipped += 1; continue; }
         const payload = record(entry.payload);
@@ -146,9 +164,23 @@ export class IndexedDbRemoteHydrationRepository implements RemoteHydrationPort {
       // Em campanhas de jogador o pull é a lista autoritativa do que continua visível:
       // mapas ocultados, criaturas escondidas e diários de outras contas saem deste aparelho.
       const pulledIds = new Set(input.pull.records.map((entry) => `${entry.aggregateType}|${entry.aggregateId}`));
+      // Vínculo de jogador que a nuvem já não tem (o mestre apagou a campanha) deixa de valer neste aparelho.
+      // Vira "revogado" com revisão 0: se o vínculo reaparecer, a versão remota vence.
+      if (input.pull.ownMembershipsComplete === true) {
+        const stored = await requestToPromise(tx.objectStore(STORE_NAMES.memberships).getAll()) as unknown[];
+        for (const raw of stored) {
+          const item = record(raw);
+          if (!item || item.accountId !== input.ownerUid || item.role !== "player" || item.status !== "active" || typeof item.campaignId !== "string") continue;
+          if (memberships.has(item.campaignId)) continue;
+          if (input.pending.some((operation) => operation.aggregateType === "membership" && operation.scope?.campaignId === item.campaignId)) continue;
+          await requestToPromise(tx.objectStore(STORE_NAMES.memberships).put({ ...item, status: "revoked", revision: 0 }));
+          applied += 1;
+          touched.push(`membership:${item.campaignId}:${input.ownerUid}`);
+        }
+      }
       for (const visible of input.pull.visibleCampaigns ?? []) {
         if (visible.role !== "player" || !allowedCampaigns.has(visible.campaignId)) continue;
-        for (const [type, store] of [["map", STORE_NAMES.maps], ["journal", STORE_NAMES.journalEntries], ["sighting", STORE_NAMES.sightings], ["guess", STORE_NAMES.guesses], ["proposal", STORE_NAMES.proposals], ["creature", STORE_NAMES.creatures]] as const) {
+        for (const [type, store] of [["map", STORE_NAMES.maps], ["journal", STORE_NAMES.journalEntries], ["sighting", STORE_NAMES.sightings], ["guess", STORE_NAMES.guesses], ["marker", STORE_NAMES.markers], ["proposal", STORE_NAMES.proposals], ["item-proposal", STORE_NAMES.itemProposals], ["campaign-item", STORE_NAMES.campaignItems], ["creature", STORE_NAMES.creatures]] as const) {
           if (visible.types && !visible.types.includes(type)) continue;
           const local = await requestToPromise(tx.objectStore(store).index("campaignId").getAll(visible.campaignId)) as unknown[];
           for (const raw of local) {
@@ -156,12 +188,26 @@ export class IndexedDbRemoteHydrationRepository implements RemoteHydrationPort {
             const id = item?.id;
             if (typeof id !== "string" || pulledIds.has(`${type}|${id}`)) continue;
             // O que a própria conta escreveu e ainda não subiu nunca é descartado aqui.
-            if ((type === "journal" && item?.authorId === input.ownerUid) || (type === "guess" && item?.accountId === input.ownerUid)) continue;
+            if ((type === "journal" && item?.authorId === input.ownerUid) || ((type === "guess" || type === "marker") && item?.accountId === input.ownerUid)) continue;
             if (pending.has(`${type}|${id}|${visible.campaignId}`) || pending.has(`${type}|${id}|`)) continue;
             await requestToPromise(tx.objectStore(store).delete(id));
             applied += 1;
             touched.push(`${type}:${id}`);
           }
+        }
+      }
+      // Mestre: marcador de jogador que sumiu da nuvem (apagado ou deixou de ser mostrado) sai do aparelho.
+      // Só marcadores alheios: os do próprio mestre seguem a regra de pendências de sempre.
+      for (const visible of input.pull.visibleCampaigns ?? []) {
+        if (visible.role !== "master" || (visible.types && !visible.types.includes("marker"))) continue;
+        const local = await requestToPromise(tx.objectStore(STORE_NAMES.markers).index("campaignId").getAll(visible.campaignId)) as unknown[];
+        for (const raw of local) {
+          const item = record(raw);
+          const id = item?.id;
+          if (typeof id !== "string" || item?.accountId === input.ownerUid || pulledIds.has(`marker|${id}`)) continue;
+          await requestToPromise(tx.objectStore(STORE_NAMES.markers).delete(id));
+          applied += 1;
+          touched.push(`marker:${id}`);
         }
       }
       // Ficha que sumiu da campanha remota foi desvinculada (pelo dono ou pelo mestre).

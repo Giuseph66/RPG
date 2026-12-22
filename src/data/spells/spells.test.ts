@@ -17,10 +17,23 @@ describe("SPELL-001 — catálogo estruturado", () => {
     expect(findSpell("fireball")?.id).toBe("fireball");
   });
 
+  it("estrutura Artes das Sombras sem cobrar Chi pelo truque nem remover materiais de outras fontes", () => {
+    for (const id of ["ilusao-menor", "escuridao", "visao-no-escuro", "passos-sem-pegadas", "silencio"]) {
+      const spell = findSpell(id);
+      expect(spell).toMatchObject({ automationStatus: "assisted", pendingDecisionIds: [] });
+      expect(validateSpellDefinition(spell)).toEqual([]);
+    }
+    expect(findSpell("ilusao-menor")).toMatchObject({
+      level: 0, components: { somatic: true, material: { consumed: false } },
+      range: { distanceCm: 900 }, duration: { amount: 1, unit: "minute" }, targetType: { type: "point" },
+    });
+    expect(findSpell("visao-no-escuro")?.duration).toMatchObject({ amount: 8, unit: "hour" });
+  });
+
   it("publica opções reais suficientes para a criação inicial de Bardo", () => {
     const bardCantrips = SPELL_DEFINITIONS.filter((spell) => spell.classes.some((classId) => String(classId) === "bard") && spell.level === 0);
     const bardLevelOne = SPELL_DEFINITIONS.filter((spell) => spell.classes.some((classId) => String(classId) === "bard") && spell.level === 1);
-    expect(SPELL_DEFINITIONS).toHaveLength(361);
+    expect(SPELL_DEFINITIONS).toHaveLength(361 + 95);
     expect(bardCantrips.map((spell) => spell.id)).toEqual(expect.arrayContaining(["prestidigitacao", "zombaria-viciosa"]));
     expect(bardCantrips.length).toBeGreaterThanOrEqual(2);
     expect(bardLevelOne.map((spell) => spell.id)).toEqual(expect.arrayContaining(["cure-wounds", "disfarcar-se", "enfeiticar-pessoa", "fogo-das-fadas"]));

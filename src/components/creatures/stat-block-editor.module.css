@@ -101,3 +101,24 @@ details.section[open] > summary { border-bottom-right-radius: 0; border-bottom-l
   .challengeResult { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .chevron, .track, .track::after { transition: none; } }
+
+/* Testes de resistência e perícias: nome + estado, valor (vazio = automático) e atalho "Prof.". */
+.rollGroup { display: grid; gap: .4rem; min-width: 0; }
+.rollGroup + .rollGroup { margin-top: var(--spacing-sm); }
+.rollGroupTitle { color: var(--color-text-muted); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; }
+.rollGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr)); gap: .35rem var(--spacing-md); }
+.rollRow { display: grid; grid-template-columns: minmax(0, 1fr) 4.2rem auto; align-items: center; gap: .4rem; min-width: 0; padding: .25rem .25rem .25rem .55rem; background: var(--color-background); border: 1px solid var(--color-border-soft); border-left-width: 3px; border-radius: var(--radius-control); }
+.rollRow[data-state="proficient"], .rollRow[data-state="bonus"] { border-left-color: var(--color-secondary); }
+.rollRow[data-state="penalty"] { border-left-color: var(--color-hp, #c0392b); }
+.rollName { display: flex; flex-wrap: wrap; column-gap: .35rem; align-items: baseline; min-width: 0; color: var(--color-text); font-size: .84rem; font-weight: 600; }
+.rollName small { color: var(--color-text-muted); font-size: .64rem; letter-spacing: .06em; }
+.rollStatus { flex-basis: 100%; color: var(--color-text-muted); font-size: .68rem; font-weight: 500; }
+.rollRow[data-state="proficient"] .rollStatus, .rollRow[data-state="bonus"] .rollStatus { color: var(--color-secondary); }
+.rollRow[data-state="penalty"] .rollStatus { color: #ff9f8f; }
+.rollRow input { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--size-touch-target); padding: .3rem .25rem; color: var(--color-text); text-align: center; background: color-mix(in srgb, var(--color-surface) 70%, var(--color-background)); border: 1px solid var(--color-border-soft); border-radius: var(--radius-control); font: inherit; font-variant-numeric: tabular-nums; }
+.rollRow input::placeholder { color: color-mix(in srgb, var(--color-text-muted) 75%, transparent); }
+.rollRow input:focus-visible, .profToggle:focus-visible { border-color: var(--color-focus); outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.profToggle { min-width: var(--size-touch-target); min-height: var(--size-touch-target); padding: 0 .55rem; color: var(--color-text-muted); background: transparent; border: 1px solid var(--color-border-soft); border-radius: var(--radius-control); font-family: inherit; font-size: .74rem; font-weight: 700; cursor: pointer; }
+.profToggle:hover:not(:disabled) { color: var(--color-text); border-color: var(--color-secondary); }
+.profToggle[aria-pressed="true"] { color: #1a1410; background: var(--color-secondary); border-color: var(--color-secondary); }
+.profToggle:disabled, .rollRow input:disabled { opacity: .5; cursor: not-allowed; }

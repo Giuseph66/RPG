@@ -44,6 +44,7 @@ export function matchRoute(pathname: string): RouteMatch {
   const [first, second, third] = segments;
 
   if (!first) return { kind: "onboarding", path, params: {} };
+  if (first === "inicio" && segments.length === 1) return { kind: "onboarding", path, params: {} };
   if (first === "settings" && segments.length === 1) return { kind: "settings", path, params: {} };
   if (first === "account" && segments.length === 1) return { kind: "account", path, params: {} };
   if (first === "chat" && segments.length === 1) return { kind: "chat", path, params: {} };

@@ -38,12 +38,14 @@ const isReference = (entry: CreatureIndexEntry) => (entry.status ?? "ready") !==
  * Criaturas importadas de outras fontes, na mesma grade dos resultados do livro. Só as entradas
  * "expanded" entram aqui: as do livro já aparecem no grupo acima e não se repetem.
  */
-export function ExpandedCreatureGroup({ catalog, query, creatureTypes, challenges, includeReferences = false, onOpen, collapsed = false, onToggle = () => {} }: {
+export function ExpandedCreatureGroup({ catalog, query, creatureTypes, challenges, armorClass, hitPoints, includeReferences = false, onOpen, collapsed = false, onToggle = () => {} }: {
   readonly catalog: ExpandedCreatureCatalog;
   readonly query: string;
   readonly creatureTypes?: readonly CreatureType[];
   /** NDs exatos (1/4 = 0.25). */
   readonly challenges?: readonly number[];
+  readonly armorClass?: { readonly minimum?: number; readonly maximum?: number };
+  readonly hitPoints?: { readonly minimum?: number; readonly maximum?: number };
   /** Referências (só nome e descrição, sem ficha de combate) ficam de fora, a menos que peçam. */
   readonly includeReferences?: boolean;
   readonly onOpen: (entry: CreatureIndexEntry) => void;
@@ -59,7 +61,7 @@ export function ExpandedCreatureGroup({ catalog, query, creatureTypes, challenge
   const load = (offset: number) => {
     const id = ++request.current;
     setState((current) => ({ ...current, status: "loading", ...(offset === 0 ? { entries: [], total: 0, hasMore: false } : {}) }));
-    void Promise.resolve().then(() => catalog.search({ query, ...(creatureTypes?.length ? { creatureTypes } : {}), ...(challenges?.length ? { challenges } : {}), source: "expanded", order: "name", includeReferences, offset, limit: PAGE_SIZE })).then((result) => {
+    void Promise.resolve().then(() => catalog.search({ query, ...(creatureTypes?.length ? { creatureTypes } : {}), ...(challenges?.length ? { challenges } : {}), minArmorClass: armorClass?.minimum, maxArmorClass: armorClass?.maximum, minHitPoints: hitPoints?.minimum, maxHitPoints: hitPoints?.maximum, source: "expanded", order: "name", includeReferences, offset, limit: PAGE_SIZE })).then((result) => {
       if (id !== request.current) return;
       if (!result.ok) { setState((current) => ({ ...current, status: "error", error: result.error.message })); return; }
       setState((current) => ({ status: "ready", entries: offset === 0 ? result.value.entries : [...current.entries, ...result.value.entries], total: result.value.total, hasMore: result.value.hasMore }));
@@ -69,7 +71,7 @@ export function ExpandedCreatureGroup({ catalog, query, creatureTypes, challenge
   };
 
   // Chave em texto: o pai recria os arrays a cada render, e a busca só deve repetir quando o conteúdo muda.
-  const filterKey = `${(creatureTypes ?? []).join(",")}|${(challenges ?? []).join(",")}`;
+  const filterKey = `${(creatureTypes ?? []).join(",")}|${(challenges ?? []).join(",")}|${armorClass?.minimum ?? ""}|${armorClass?.maximum ?? ""}|${hitPoints?.minimum ?? ""}|${hitPoints?.maximum ?? ""}`;
   useEffect(() => { load(0); }, [catalog, query, filterKey, includeReferences]);
 
   const firstLoad = state.status === "loading" && state.entries.length === 0;

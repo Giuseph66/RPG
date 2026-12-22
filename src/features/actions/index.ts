@@ -21,6 +21,7 @@ export type {
   ActionRestHitDice,
   ActionCarrying,
   ActionsRollRequest,
+  ActionsRationRequest,
   ActionsProps,
   ActionsStatus,
 } from "./types";

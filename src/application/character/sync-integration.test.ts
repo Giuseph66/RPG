@@ -182,7 +182,7 @@ describe("integração local + outbox", () => {
     ]);
   });
 
-  it("ao vincular, apaga a cópia privada do dono", async () => {
+  it("ao vincular, mantém a cópia pessoal do dono (sem mesa) além da cópia da campanha", async () => {
     const owner = asAccountId("owner-1");
     const harness = makeHarness({ ...minimalCharacter, ownerUid: owner });
     const service = createCharacterApplicationService({ repository: harness.repository, debounceMs: 0, ownerUid: owner, commandDependencies: { clock, idGenerator, unitOfWork: harness.unitOfWork, syncOutbox: harness.outbox } });
@@ -190,10 +190,34 @@ describe("integração local + outbox", () => {
 
     await service.linkToCampaign(minimalCharacter.id, campaignId, minimalCharacter.revision);
 
+    expect(harness.operations.map((operation) => operation.mutation)).toEqual(["upsert", "upsert"]);
+    expect(harness.operations[0]).toMatchObject({ payload: { campaignId } });
+    expect(harness.operations[1]).toMatchObject({ scope: { ownerUid: owner }, payload: { ownerUid: owner } });
+    expect(harness.operations[1]!.payload).not.toHaveProperty("campaignId");
+  });
+
+  it("quando o dono apaga a própria ficha vinculada, a cópia da mesa e a pessoal saem", async () => {
+    const owner = asAccountId("owner-1");
+    const campaignId = asUuid("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+    const harness = makeHarness({ ...minimalCharacter, campaignId, ownerUid: owner });
+    const service = createCharacterApplicationService({ repository: harness.repository, debounceMs: 0, ownerUid: owner, commandDependencies: { clock, idGenerator, unitOfWork: harness.unitOfWork, syncOutbox: harness.outbox } });
+
+    expect((await service.deleteCharacter(minimalCharacter.id, minimalCharacter.revision)).ok).toBe(true);
+
     expect(harness.operations).toEqual([
-      expect.objectContaining({ mutation: "delete", baseRevision: minimalCharacter.revision, scope: { ownerUid: owner } }),
-      expect.objectContaining({ mutation: "upsert", payload: expect.objectContaining({ campaignId }) }),
+      expect.objectContaining({ mutation: "delete", scope: { campaignId } }),
+      expect.objectContaining({ mutation: "delete", scope: { ownerUid: owner } }),
     ]);
+  });
+
+  it("o mestre excluindo a ficha de outro jogador nunca toca na cópia pessoal dele", async () => {
+    const campaignId = asUuid("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+    const harness = makeHarness({ ...minimalCharacter, campaignId, ownerUid: asAccountId("player-1") });
+    const service = createCharacterApplicationService({ repository: harness.repository, debounceMs: 0, ownerUid: asAccountId("master-1"), commandDependencies: { clock, idGenerator, unitOfWork: harness.unitOfWork, syncOutbox: harness.outbox } });
+
+    await service.deleteCharacter(minimalCharacter.id, minimalCharacter.revision);
+
+    expect(harness.operations).toEqual([expect.objectContaining({ mutation: "delete", scope: { campaignId } })]);
   });
 
   it("mestre desvincula ficha de outro jogador sem criar cópia privada", async () => {
@@ -253,6 +277,26 @@ describe("integração local + outbox", () => {
     expect(harness.operations).toHaveLength(1);
     expect(harness.operations[0]).toMatchObject({ aggregateType: "character", mutation: "upsert", baseRevision: 0, status: "pending" });
     expect(harness.contexts[0]).toBe(harness.contexts[1]);
+  });
+
+  it("junta a edição do jogador com a do mestre que o sync gravou no meio do caminho", async () => {
+    const harness = makeHarness();
+    const service = createCharacterApplicationService({
+      repository: harness.repository,
+      debounceMs: 10_000,
+      commandDependencies: { clock, idGenerator, unitOfWork: harness.unitOfWork, syncOutbox: harness.outbox },
+    });
+    await service.select(minimalCharacter.id);
+    service.update((character) => ({ ...character, name: "Nome novo do jogador" }));
+    // O mestre tira PV: o sync grava por baixo, direto no repositório.
+    const before = harness.getStored();
+    await harness.repository.save({ ...before, hp: { current: 1, temp: 0 } }, before.revision);
+    const saved = await service.save();
+
+    expect(saved.ok).toBe(true);
+    expect(harness.getStored()).toMatchObject({ name: "Nome novo do jogador", hp: { current: 1, temp: 0 } });
+    expect(service.store.getSnapshot()).toMatchObject({ status: "clean", value: { name: "Nome novo do jogador", hp: { current: 1, temp: 0 } } });
+    expect(harness.operations.at(-1)).toMatchObject({ changedFields: ["name"], baseRevision: 1 });
   });
 
   it("aborta o commit local quando o outbox falha", async () => {

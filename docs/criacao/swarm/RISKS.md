@@ -27,3 +27,28 @@ Riscos não são defeitos já comprovados da aplicação: nenhuma aplicação fo
 - Concorrência: contratos primeiro, ownership disjunto e preservação dos dois diffs preexistentes do wizard.
 
 SUP — risco de fidelidade ao complemento: revisão de Tasha p.51–56 detectou progressão de Consciência Primordial, efeitos do Andarilho Feérico, duração de Véu da Natureza, recursos por proficiência e lista expandida incompletos/incorretos no pacote intermediário. Correção com SUP-01 e suporte contratual SUP-02, seguida de provas do fluxo real, é condição de aceite. Catálogo de campanha deve servir jogador comum/offline sem expor propostas pendentes de terceiros; aprovação não concede avistamento.
+
+# Riscos — itens avulsos da campanha (17/12/2026)
+
+- Bônus de item desbalanceado: o jogador propõe valores livres dentro de limites fixos (CA −5..+10, atributo −10..+10…). Mitigação: só o mestre aprova e pode ajustar antes; item nunca entra na ficha sem aprovação.
+- Regras do Firestore não publicadas: a leitura de `items` e `itemProposals` falha com `permission-denied`; o pull ignora a coleção sem derrubar a mesa, mas os itens não sincronizam até publicar `firestore.rules`.
+- Item removido do catálogo com cópia em ficha: a ficha segue calculando sem ele. Não há exclusão de item da campanha na interface nesta versão (só edição).
+- Cache do catálogo: `refreshCampaignEquipment` relê todas as campanhas do aparelho ao abrir o app, ao aprovar/editar e quando o sync traz `campaign-item`. Custo proporcional ao número de itens.
+
+# Riscos — cópia pessoal das fichas (17/12/2026)
+
+- Jogador com app antigo não tem cópia pessoal: a regra impede o mestre de apagar a ficha dele. Na tela do mestre ela some e volta na próxima sincronização, até o jogador abrir o app atualizado.
+- Ajustes do mestre (PV, condições) ficam na cópia da mesa; a pessoal é atualizada quando o dono grava ou abre o app.
+
+
+# Riscos — mescla de ficha em tempo real (20/12/2026)
+
+- A mescla é por campo inteiro: se mestre e jogador mudam o PV (ou o inventário) no mesmo instante, vale a última gravação, não a soma das duas.
+- Forma Selvagem iniciada ou encerrada de um lado enquanto o outro altera a transformação continua como conflito visível.
+- Conflitos gravados por versões antigas não têm `changedFields`; recebem baixa quando uma gravação posterior da mesma ficha já foi confirmada.
+
+# Riscos — sessões (20/12/2026)
+
+- Privacidade das anotações do mestre: a tela dos jogadores só mostra o resumo, mas `sessions/{id}` é legível por todos os membros da campanha (as regras do Firestore não restringem por campo). Um jogador que consulte o banco por fora lê `notes` e os combates (só ids). Segredo de verdade exige mover as anotações para uma coleção só do mestre, como já é o Diário.
+- Combates antigos guardam só ids de participantes (sem nomes); criatura apagada do Elenco aparece como "Criatura removida" para o mestre.
+

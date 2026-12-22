@@ -459,30 +459,18 @@ describe("CharacterCreationWizard", () => {
     await mounted.unmount();
   });
 
-  it("salva o draft apenas uma vez por intenção", async () => {
-    const saveDraft = vi.fn(async () => ({ ok: true as const, value: draft() }));
-    const service = { saveDraft, deleteDraft: vi.fn(), saveCharacter: vi.fn() } as never;
-    const mounted = await mount(<CharacterCreationWizard draft={draft()} catalog={catalog()} service={service} />);
-    const save = [...mounted.container.querySelectorAll("button")].find((button) => button.textContent === "Salvar rascunho") as HTMLElement;
-    await click(save);
-    await click(save);
-    expect(saveDraft).toHaveBeenCalledOnce();
-    await mounted.unmount();
-  });
-
-  it("permite salvar novamente após editar o rascunho", async () => {
+  it("salva sozinho: sem botão de salvar rascunho, o rodapé mostra o estado", async () => {
     const saveDraft = vi.fn(async (value) => ({ ok: true as const, value }));
     const service = { saveDraft, deleteDraft: vi.fn(), saveCharacter: vi.fn() } as never;
     const mounted = await mount(<CharacterCreationWizard draft={draft()} catalog={catalog()} service={service} />);
     try {
-      const save = [...mounted.container.querySelectorAll("button")].find((button) => button.textContent === "Salvar rascunho") as HTMLElement;
-      await click(save);
+      expect([...mounted.container.querySelectorAll("button")].some((button) => button.textContent?.includes("Salvar rascunho"))).toBe(false);
       const name = mounted.container.querySelector("input") as HTMLInputElement;
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
       setter?.call(name, "Artemis");
       await fireEvent(name, new Event("input", { bubbles: true }));
-      await click([...mounted.container.querySelectorAll("button")].find((button) => button.textContent === "Salvar rascunho") as HTMLElement);
-      expect(saveDraft).toHaveBeenCalledTimes(3);
+      await vi.waitFor(() => expect(mounted.container.textContent).toContain("Rascunho salvo"));
+      expect(saveDraft).toHaveBeenCalledTimes(1);
     } finally {
       await mounted.unmount();
     }

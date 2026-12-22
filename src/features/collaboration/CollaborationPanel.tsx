@@ -1,10 +1,19 @@
+import { ALIGNMENT_LABELS, type Alignment } from "@domain/contracts/character";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
-import { asAccountId, asUuid } from "@domain/contracts/ids";
+import { asAccountId, asUuid, type Uuid } from "@domain/contracts/ids";
+import type { Revision } from "@domain/contracts/versioning";
+import { MasterConditionsField } from "./MasterConditionsField";
+import { CommitNumberInput } from "./CommitNumberInput";
+import { togglePin, unpinRemoved, type ConditionPin } from "./condition-pins";
+import { ConditionInfoBody, FloatingInfoCard } from "./ConditionInfoCard";
+import { useWideScreen } from "./useWideScreen";
+import { draftProblem, normalizeDraft, reconcileSaved, sameDraft, type SheetDraft } from "./master-sheet-draft";
 import type { Membership } from "@domain/contracts/cloud-sync";
 import { parsePlayerInviteHash, playerInviteUrl } from "./player-invite-link";
 import { ArrowsClockwise, GiCrossedSwords, GiPerson, WifiSlash } from "@assets/icons";
 import { AppModal, Button, CampaignSigil, ConfirmModal, InlineStatus, Input, SectionCard } from "@components/ui";
+import { useRuleLookup } from "@features/compendium";
 import { Plus } from "@phosphor-icons/react";
 import { artworkForClass } from "@assets/art/fantasy";
 import { GiBrain, GiBrokenHeart, GiDeathSkull, GiHazardSign, GiHearts, GiLinkedRings, GiPoisonBottle, GiQuillInk, GiRun, GiShield, GiSkullCrossedBones, GiSparkles, GiThreeFriends } from "react-icons/gi";
@@ -197,7 +206,7 @@ function CharacterCard({ character, onEdit, onOpen, onUnlink, onDelete, busy = f
   </li>;
 }
 
-export function CollaborationPanel({ membership, session, campaigns = [], characters = [], activeCampaignId, activeCharacterId, syncState = "local", syncMessage, syncHydration, onRefreshSync, onOpenSession, onOpenJourney, onOpenParticipants, onOpenAccount, onCreateCharacter, onLinkCharacter, onUnlinkCharacter, onOpenCharacter, onDeleteCharacter, conditionOptions = [], onUpdateCharacter, view, historyPanel }: CollaborationPanelProps) {
+export function CollaborationPanel({ membership, session, campaigns = [], characters = [], activeCampaignId, onSelectCampaign, activeCharacterId, syncState = "local", syncMessage, syncHydration, onRefreshSync, onOpenSession, onOpenJourney, onOpenParticipants, onOpenAccount, onCreateCharacter, onLinkCharacter, onUnlinkCharacter, onOpenCharacter, onDeleteCharacter, conditionOptions = [], onUpdateCharacter, view, historyPanel }: CollaborationPanelProps) {
   const localActor = membership?.localActor?.();
   const actorId = session ? asAccountId(session.uid) : localActor?.accountId;
   const localActorId = localActor?.accountId;
@@ -219,6 +228,8 @@ export function CollaborationPanel({ membership, session, campaigns = [], charac
   const [hpValue, setHpValue] = useState(0);
   const [tempHpValue, setTempHpValue] = useState(0);
   const [conditionIds, setConditionIds] = useState<readonly string[]>([]);
+  const [exhaustionLevel, setExhaustionLevel] = useState(1);
+  const [alignmentValue, setAlignmentValue] = useState<Alignment | undefined>(undefined);
   const [adjustments, setAdjustments] = useState<readonly CampaignCharacterAdjustment[]>([]);
   const [adjustmentTarget, setAdjustmentTarget] = useState<CampaignAdjustmentTarget>("armor-class");
   const [adjustmentAmount, setAdjustmentAmount] = useState(1);
@@ -263,7 +274,7 @@ export function CollaborationPanel({ membership, session, campaigns = [], charac
     else if (!selectedResult.ok) setMessage(selectedResult.error.message);
   }
 
-  useEffect(() => { void loadMembers(); }, [membership, actorId, localActorId, selectedCampaign?.id, session, syncHydration]);
+  useEffect(() => { void loadMembers(); }, [membership, actorId, localActorId, selectedCampaign?.id, session?.uid, syncHydration]);
 
   const ownMembership = useMemo(() => members.find((item) => item.accountId === actorId), [actorId, members]);
   const isMaster = ownMembership?.role === "master" && ownMembership.status === "active";
@@ -405,8 +416,19 @@ export function CollaborationPanel({ membership, session, campaigns = [], charac
     setHpValue(character.hitPoints?.current ?? 0);
     setTempHpValue(character.hitPoints?.temporary ?? 0);
     setConditionIds(character.conditionIds ?? []);
+    setExhaustionLevel(character.exhaustionLevel ?? 1);
+    setAlignmentValue(character.alignment);
     setAdjustments(character.adjustments ?? []);
     setAdjustmentTarget("armor-class"); setAdjustmentAmount(1); setAdjustmentReason("");
+    autosaveSession.current = {
+      id: character.id,
+      revision: character.revision,
+      maxHp: character.hitPoints?.maximum,
+      baseline: normalizeDraft({ hp: character.hitPoints?.current ?? 0, tempHp: character.hitPoints?.temporary ?? 0, conditionIds: character.conditionIds ?? [], exhaustionLevel: character.exhaustionLevel, adjustments: character.adjustments ?? [], alignment: character.alignment }),
+    };
+    setHpMaximum(character.hitPoints?.maximum);
+    setPins([]);
+    setSaveStatus("idle");
   }
 
   function addAdjustment() {
@@ -415,21 +437,114 @@ export function CollaborationPanel({ membership, session, campaigns = [], charac
     setAdjustmentAmount(1); setAdjustmentReason("");
   }
 
-  async function saveCharacterState() {
-    if (!editingCharacter || !onUpdateCharacter || !Number.isInteger(hpValue) || !Number.isInteger(tempHpValue) || hpValue < 0 || tempHpValue < 0 || (editingCharacter.hitPoints?.maximum !== undefined && hpValue > editingCharacter.hitPoints.maximum)) return;
-    setBusy(true); setMessage(undefined);
-    const result = await onUpdateCharacter(editingCharacter.id, editingCharacter.revision, { hp: hpValue, tempHp: tempHpValue, conditionIds, adjustments });
-    setBusy(false);
-    if (!result.ok) { setEditingError(result.error.message); return; }
-    setCharacterLinks((current) => current.map((character) => character.id === editingCharacter.id ? { ...character, ...result.value } : character));
-    setEditingCharacter(undefined); setMessage("Estado do personagem atualizado.");
+  // Autosave do diálogo "Ajustar estado": cada mudança vai ao servidor sozinha, em fila, sem botão de salvar.
+  const draft = useMemo<SheetDraft>(() => normalizeDraft({ hp: hpValue, tempHp: tempHpValue, conditionIds, exhaustionLevel, adjustments, alignment: alignmentValue }), [hpValue, tempHpValue, conditionIds, exhaustionLevel, adjustments, alignmentValue]);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "pending" | "saving" | "saved">("idle");
+  const autosaveSession = useRef<{ readonly id: Uuid; readonly revision: Revision; readonly baseline: SheetDraft; readonly maxHp?: number } | undefined>(undefined);
+  // Máximo atual de PV: muda quando a exaustão ou a forma mudam; vem de cada salvamento.
+  const [hpMaximum, setHpMaximum] = useState<number | undefined>(undefined);
+  // Explicações de regras fixadas no diálogo do mestre (só no desktop).
+  const lookupRule = useRuleLookup();
+  const wideScreen = useWideScreen();
+  const [pins, setPins] = useState<readonly ConditionPin[]>([]);
+  const draftRef = useRef<SheetDraft>(draft);
+  const saveChain = useRef<Promise<"saved" | "failed">>(Promise.resolve("saved"));
+
+  useEffect(() => { draftRef.current = draft; }, [draft]);
+
+  function applyDraft(next: SheetDraft) {
+    setHpValue(next.hp); setTempHpValue(next.tempHp); setConditionIds(next.conditionIds);
+    if (next.exhaustionLevel !== undefined) setExhaustionLevel(next.exhaustionLevel);
+    setAdjustments(next.adjustments); setAlignmentValue(next.alignment);
+  }
+
+  async function saveOnce(): Promise<"saved" | "failed"> {
+    const session = autosaveSession.current;
+    const latest = draftRef.current;
+    if (!session || !latest || !onUpdateCharacter) return "saved";
+    if (sameDraft(latest, session.baseline)) { setSaveStatus("saved"); return "saved"; }
+    const problem = draftProblem(latest, session.maxHp);
+    if (problem) { setEditingError(problem); setSaveStatus("pending"); return "failed"; }
+    setEditingError(undefined); setSaveStatus("saving");
+    const sent = normalizeDraft(latest);
+    const base = session.baseline;
+    const result = await onUpdateCharacter(session.id, session.revision, {
+      hp: sent.hp, tempHp: sent.tempHp, conditionIds: sent.conditionIds, adjustments: sent.adjustments, alignment: sent.alignment,
+      ...(sent.exhaustionLevel !== undefined ? { exhaustionLevel: sent.exhaustionLevel } : {}),
+      opened: { hp: base.hp, tempHp: base.tempHp, conditionIds: base.conditionIds, adjustments: base.adjustments, alignment: base.alignment, ...(base.exhaustionLevel !== undefined ? { exhaustionLevel: base.exhaustionLevel } : {}) },
+    });
+    if (autosaveSession.current !== session) return "saved"; // o diálogo foi fechado ou trocado durante o envio
+    if (!result.ok) { setEditingError(result.error.message); setSaveStatus("pending"); return "failed"; }
+    const server = normalizeDraft({ hp: result.value.hitPoints.current, tempHp: result.value.hitPoints.temporary, conditionIds: result.value.conditionIds, exhaustionLevel: result.value.exhaustionLevel, adjustments: result.value.adjustments, alignment: result.value.alignment });
+    const reconciled = reconcileSaved(base, sent, server, draftRef.current);
+    autosaveSession.current = { ...session, revision: result.value.revision, baseline: reconciled.baseline, maxHp: result.value.hitPoints.maximum };
+    setHpMaximum(result.value.hitPoints.maximum);
+    applyDraft(reconciled.draft);
+    setCharacterLinks((current) => current.map((character) => character.id === session.id ? { ...character, ...result.value } : character));
+    setSaveStatus("saved");
+    return "saved";
+  }
+
+  function persistDraft(): Promise<"saved" | "failed"> {
+    saveChain.current = saveChain.current.then(saveOnce).catch(() => { setEditingError("Não foi possível salvar. Tente de novo."); setSaveStatus("pending"); return "failed" as const; });
+    return saveChain.current;
+  }
+  const persistRef = useRef(persistDraft);
+  persistRef.current = persistDraft;
+
+  useEffect(() => {
+    const session = autosaveSession.current;
+    if (!session || !editingCharacter) return;
+    if (sameDraft(draft, session.baseline)) {
+      // Voltou ao que já está salvo (ou nunca mudou): nada a enviar.
+      setSaveStatus((current) => (current === "pending" ? "saved" : current));
+      return;
+    }
+    setSaveStatus("pending");
+    const timer = window.setTimeout(() => { void persistRef.current(); }, 700);
+    return () => window.clearTimeout(timer);
+    // Dispara a cada mudança do rascunho ou ao trocar de ficha; o restante é lido pelas refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, editingCharacter?.id]);
+
+  async function closeCharacterEdit() {
+    if (!autosaveSession.current) { setEditingCharacter(undefined); return; }
+    const outcome = await persistDraft();
+    if (outcome === "failed") return; // fica aberto com a mensagem de erro e o que falta salvar
+    autosaveSession.current = undefined;
+    setEditingCharacter(undefined);
+    setMessage("Estado do personagem atualizado.");
   }
 
   if (!membership || !actorId) return <section className={styles.panel} aria-labelledby="collaboration-title"><header className={styles.hero}><div><p className={styles.eyebrow}>MESA COMPARTILHADA</p><h1 id="collaboration-title" className={styles.title} tabIndex={-1}>Colaboração</h1><p className={styles.intro}>Convites, participantes e fichas ligadas à campanha.</p></div><CampaignSigil aria-hidden="true" /></header><InlineStatus tone="info">A identidade local ainda não está disponível. Entre em uma conta se quiser sincronizar; seus dados continuam neste dispositivo.</InlineStatus></section>;
 
   if (view === "characters") {
     const unlinkedCharacters = characterLinks.filter((character) => !character.campaignId);
-    const maxHp = editingCharacter?.hitPoints?.maximum;
+    const maxHp = hpMaximum;
+    // Cards de regra: lateral direita/esquerda (AppModal) e flutuantes; fechar um tira só a sua explicação.
+    const cardFor = (pin: ConditionPin) => {
+      const option = conditionOptions.find((entry) => String(entry.ref.entityId) === pin.id);
+      const detail = option ? lookupRule?.({ category: "condition", title: option.name, entityId: pin.id }) : undefined;
+      const close = () => setPins((current) => current.filter((entry) => entry.id !== pin.id));
+      return { name: option?.name ?? pin.id, detail, close };
+    };
+    const sideCard = (pin: ConditionPin) => {
+      const card = cardFor(pin);
+      return { title: `Regra · ${card.name}`, onClose: card.close, children: <ConditionInfoBody detail={card.detail} /> };
+    };
+    const rightPin = pins.find((pin) => pin.dock === "right");
+    const leftPin = pins.find((pin) => pin.dock === "left");
+    const floatingPins = pins.filter((pin) => pin.dock === "float");
+    const pinnedProps = {
+      ...(wideScreen && rightPin ? { aside: sideCard(rightPin) } : {}),
+      ...(wideScreen && leftPin ? { asideStart: sideCard(leftPin) } : {}),
+      ...(wideScreen && floatingPins.length > 0 ? {
+        floating: floatingPins.map((pin, index) => {
+          const card = cardFor(pin);
+          return <FloatingInfoCard key={pin.id} title={`Regra · ${card.name}`} detail={card.detail} start={{ x: Math.max(16, window.innerWidth - 400 - index * 24), y: 152 + index * 40 }} onClose={card.close} />;
+        }),
+      } : {}),
+    };
     const stepHp = (delta: number) => setHpValue((value) => Math.max(0, Math.min(maxHp ?? Number.MAX_SAFE_INTEGER, (Number.isFinite(value) ? value : 0) + delta)));
     const metrics = [
       { label: "Personagens", value: partyCharacters.length, icon: <GiThreeFriends aria-hidden="true" /> },
@@ -491,7 +606,12 @@ export function CollaborationPanel({ membership, session, campaigns = [], charac
       </>}
 
       <ConfirmModal open={Boolean(deletingCharacter)} title="Excluir ficha" targetName={deletingCharacter?.name || "Personagem sem nome"} description={`${deleteError ? `${deleteError} ` : ""}Esta ação apaga a ficha (atributos, PV, equipamento) deste aparelho e não pode ser desfeita.`} confirmLabel="Excluir ficha" destructive busy={busy} onClose={() => { if (!busy) setDeletingCharacter(undefined); }} onConfirm={() => { const target = deletingCharacter; if (!target || !onDeleteCharacter) return; setBusy(true); void onDeleteCharacter(target).then((result) => { setBusy(false); if (result.ok) setDeletingCharacter(undefined); else setDeleteError(result.error.message); }); }} />
-      <AppModal open={Boolean(editingCharacter)} title={`Estado de ${editingCharacter?.name ?? "personagem"}`} onClose={() => setEditingCharacter(undefined)}>
+      <AppModal
+        open={Boolean(editingCharacter)}
+        title={`Estado de ${editingCharacter?.name ?? "personagem"}`}
+        onClose={() => void closeCharacterEdit()}
+        {...pinnedProps}
+      >
         <div className={styles.vitalsForm}>
           {editingError ? <InlineStatus tone="error" assertive>{editingError}</InlineStatus> : null}
           <section className={styles.vitalsBlock} aria-label="Pontos de vida">
@@ -504,18 +624,32 @@ export function CollaborationPanel({ membership, session, campaigns = [], charac
               {tempHpValue > 0 ? <span className={styles.cardHpTemp} style={{ width: `${(tempHpValue / (maxHp + tempHpValue)) * 100}%` }} /> : null}
             </div> : null}
             <div className={styles.vitalsFields}>
-              <Input label="Pontos de vida" type="number" min={0} max={maxHp} value={hpValue} onChange={(event) => setHpValue(Number(event.target.value))} />
-              <Input label="PV temporários" type="number" min={0} value={tempHpValue} onChange={(event) => setTempHpValue(Number(event.target.value))} />
+              <CommitNumberInput label="Pontos de vida" value={hpValue} min={0} {...(maxHp === undefined ? {} : { max: maxHp })} onCommit={setHpValue} onReject={setEditingError} />
+              <CommitNumberInput label="PV temporários" value={tempHpValue} min={0} onCommit={setTempHpValue} onReject={setEditingError} />
             </div>
             <div className={styles.hpSteps} role="group" aria-label="Ajuste rápido de PV">
               {[-5, -1, 1, 5].map((delta) => <button type="button" key={delta} data-tone={delta < 0 ? "damage" : "heal"} onClick={() => stepHp(delta)}>{delta > 0 ? `+${delta}` : `−${Math.abs(delta)}`}</button>)}
               {maxHp !== undefined ? <button type="button" data-tone="heal" onClick={() => setHpValue(maxHp)}>Cheio</button> : null}
             </div>
           </section>
-          <fieldset className={styles.conditionsField}>
-            <legend>Condições e efeitos</legend>
-            {conditionOptions.length ? <div>{conditionOptions.map((option) => { const id = String(option.ref.entityId); return <label key={id}><input type="checkbox" checked={conditionIds.includes(id)} onChange={(event) => setConditionIds((current) => event.target.checked ? [...current, id] : current.filter((entry) => entry !== id))} /><span>{option.name}</span></label>; })}</div> : <p>As condições ficam disponíveis quando o catálogo de regras estiver carregado.</p>}
-          </fieldset>
+          <label className={styles.alignmentField}>
+            <span>Tendência</span>
+            <select value={alignmentValue ?? ""} onChange={(event) => setAlignmentValue((event.currentTarget.value || undefined) as Alignment | undefined)}>
+              <option value="">Não definida</option>
+              {(Object.keys(ALIGNMENT_LABELS) as Alignment[]).map((value) => <option key={value} value={value}>{ALIGNMENT_LABELS[value]}</option>)}
+            </select>
+            <small>Mude quando algo na campanha alterar a tendência (ex.: a influência de um plano).</small>
+          </label>
+          <MasterConditionsField
+            options={conditionOptions}
+            selectedIds={conditionIds}
+            exhaustionLevel={exhaustionLevel}
+            onChangeIds={(next) => { setPins((current) => unpinRemoved(current, conditionIds, next)); setConditionIds(next); }}
+            onChangeLevel={setExhaustionLevel}
+            pins={pins}
+            onTogglePin={(id) => setPins((current) => togglePin(current, id))}
+            pinsEnabled={wideScreen}
+          />
           <section className={styles.adjustmentsField} aria-label="Bônus e penalidades">
             <h3>Bônus e penalidades</h3>
             <p>Valores positivos dão bônus; valores negativos aplicam penalidades às rolagens e defesas.</p>
@@ -528,8 +662,8 @@ export function CollaborationPanel({ membership, session, campaigns = [], charac
             </div>
           </section>
           <div className={styles.vitalsActions}>
-            <Button variant="ghost" onClick={() => setEditingCharacter(undefined)}>Cancelar</Button>
-            <Button busy={busy} disabled={busy || hpValue < 0 || tempHpValue < 0 || (maxHp !== undefined && hpValue > maxHp) || !Number.isInteger(hpValue) || !Number.isInteger(tempHpValue)} onClick={() => void saveCharacterState()}>Salvar estado</Button>
+            <p className={styles.saveStatus} role="status" aria-live="polite" data-status={saveStatus}>{({ idle: "", pending: "Alterações ainda não salvas", saving: "Salvando…", saved: "Salvo automaticamente" } as const)[saveStatus]}</p>
+            <Button busy={saveStatus === "saving"} onClick={() => void closeCharacterEdit()}>Concluir</Button>
           </div>
         </div>
       </AppModal>
@@ -544,8 +678,8 @@ export function CollaborationPanel({ membership, session, campaigns = [], charac
     {linkedInvite ? <SectionCard heading="Convite recebido" headingLevel={2}><p>Você recebeu um link para entrar em uma campanha.</p>{session ? <Button busy={busy} disabled={busy} onClick={() => void acceptLinkedInvite()}>Aceitar convite</Button> : <div><p>Entre em uma conta para aceitar; depois volte a esta aba.</p>{onOpenAccount ? <Button variant="secondary" onClick={onOpenAccount}>Entrar na conta</Button> : null}</div>}</SectionCard> : null}
     {invitations.length ? <SectionCard heading="Convites recebidos" headingLevel={2}><ul className={styles.memberList}>{invitations.map((item) => <li key={`${item.campaignId}:${item.accountId}`} className={styles.member}><span>Convite para {campaigns.find((entry) => entry.id === item.campaignId)?.name ?? `campanha ${String(item.campaignId).slice(0, 8)}`}</span><Button size="sm" disabled={busy} onClick={() => void accept(String(item.campaignId))}>Aceitar convite</Button></li>)}</ul></SectionCard> : null}
     {selectedCampaign ? <div className={styles.participantPanel}><div className={styles.statusLine}><InlineStatus tone={sync.tone}>{sync.label}</InlineStatus><span>{sync.description}</span></div>{members.length ? <ul className={styles.memberList}>{members.map((item) => <li key={`${item.campaignId}:${item.accountId}`} className={styles.member}><div><strong>{participantName(item)}</strong><span>{item.role === "master" ? "Mestre" : "Jogador"} · {statusLabel(item.status)}</span>{item.role === "player" ? partyCharacters.filter((character) => character.ownerUid === item.accountId).length ? partyCharacters.filter((character) => character.ownerUid === item.accountId).map((character) => <span key={String(character.id)}>Ficha: {character.name || "Personagem sem nome"}</span>) : <span>Ficha ainda não vinculada</span> : null}</div>{isMaster && item.role === "player" && item.status !== "revoked" ? <Button size="sm" variant="danger" disabled={busy} onClick={() => void revoke(item.accountId)}>Revogar</Button> : null}</li>)}</ul> : <p className={styles.empty}>Nenhum participante registrado nesta campanha.</p>}</div> : <p className={styles.emptyRoster}>Crie ou selecione uma campanha na Visão geral.</p>}
-    {selectedCampaign && ownMembership?.role === "player" && ownMembership.status === "active" && onLinkCharacter ? <section className={styles.linkSection} aria-labelledby="player-character-link-title"><div><h2 id="player-character-link-title">Minha ficha na campanha</h2><p>Escolha sua ficha neste dispositivo. O convite não vincula automaticamente um personagem à sua conta.</p></div>{partyCharacters.filter((character) => character.ownerUid === actorId || (!character.ownerUid && character.id === activeCharacterId)).map((character) => <p key={String(character.id)} className={styles.helper}>{character.name || "Personagem sem nome"} · Vinculado à campanha</p>)}{linkablePlayerCharacters.length ? <ul className={styles.characterList}>{linkablePlayerCharacters.map((character) => <li key={String(character.id)} className={styles.character}><span>{character.name || "Personagem sem nome"}</span><Button size="sm" disabled={busy} onClick={() => void linkCharacter(character)}>Vincular minha ficha</Button></li>)}</ul> : null}{!linkablePlayerCharacters.length && !partyCharacters.some((character) => character.ownerUid === actorId || (!character.ownerUid && character.id === activeCharacterId)) ? <p className={styles.empty}>Selecione sua ficha em Configurações para vinculá-la à campanha.</p> : null}</section> : null}
-    <AppModal open={inviteOpen} title="Convidar jogador" onClose={() => setInviteOpen(false)}><div className={styles.inviteModal}><p>Crie um link de uso único. Ele expira em 7 dias e o jogador precisa entrar em uma conta para aceitar.</p><Button busy={busy} disabled={busy || !session} onClick={() => void createInviteLink()}>{inviteUrl ? "Gerar outro link" : "Gerar link de convite"}</Button>{inviteLinkResult}<div><Button type="button" variant="ghost" onClick={() => setInviteOpen(false)}>Fechar</Button></div></div></AppModal>
+    {selectedCampaign && ownMembership?.role === "player" && ownMembership.status === "active" && onLinkCharacter ? <section className={styles.linkSection} aria-labelledby="player-character-link-title"><div><h2 id="player-character-link-title">Minha ficha na campanha</h2><p>Escolha sua ficha neste dispositivo. O convite não vincula automaticamente um personagem à sua conta.</p></div>{partyCharacters.filter((character) => character.ownerUid === actorId || (!character.ownerUid && character.id === activeCharacterId)).map((character) => <p key={String(character.id)} className={styles.helper}>{character.name || "Personagem sem nome"} · Vinculado à campanha</p>)}{linkablePlayerCharacters.length ? <ul className={styles.characterList}>{linkablePlayerCharacters.map((character) => <li key={String(character.id)} className={styles.character}><div><strong>{character.name || "Personagem sem nome"}</strong>{(character.classDetail ?? character.className) ? <span>{character.classDetail ?? character.className}</span> : null}</div><Button size="sm" disabled={busy} onClick={() => void linkCharacter(character)}>Vincular minha ficha</Button></li>)}</ul> : null}{!linkablePlayerCharacters.length && !partyCharacters.some((character) => character.ownerUid === actorId || (!character.ownerUid && character.id === activeCharacterId)) ? <p className={styles.empty}>Selecione sua ficha em Configurações para vinculá-la à campanha.</p> : null}</section> : null}
+    <AppModal open={inviteOpen} title="Convidar jogador" onClose={() => setInviteOpen(false)}><div className={styles.inviteModal}><p>Crie um link de convite. Ele serve para quantos jogadores você quiser, vale por 7 dias e cada jogador precisa entrar em uma conta para aceitar.</p><Button busy={busy} disabled={busy || !session} onClick={() => void createInviteLink()}>{inviteUrl ? "Gerar outro link" : "Gerar link de convite"}</Button>{inviteLinkResult}<div><Button type="button" variant="ghost" onClick={() => setInviteOpen(false)}>Fechar</Button></div></div></AppModal>
   </section>;
 
   return <section className={styles.panel} aria-labelledby="collaboration-title">
@@ -580,10 +714,10 @@ export function CollaborationPanel({ membership, session, campaigns = [], charac
       </div>
     </section> : null}
     {campaigns.length === 0 ? <SectionCard heading="Campanhas" headingLevel={2}><p className={styles.empty}>Crie uma campanha para convidar jogadores.</p>{onOpenJourney ? <Button className={styles.sessionButton} onClick={onOpenJourney}>Criar campanha</Button> : null}</SectionCard> : <>
-      <SectionCard heading="Campanha" headingLevel={2}><label className={styles.label} htmlFor="collaboration-campaign">Escolha a campanha</label><select id="collaboration-campaign" className={styles.select} value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>{campaigns.map((campaign) => <option key={String(campaign.id)} value={String(campaign.id)}>{campaign.name}</option>)}</select>{onOpenSession && selectedCampaign ? <Button className={styles.sessionButton} variant="secondary" onClick={() => onOpenSession(selectedCampaign.id)}><GiCrossedSwords aria-hidden="true" /> Abrir sessões</Button> : null}</SectionCard>
+      <SectionCard heading="Campanha" headingLevel={2}><label className={styles.label} htmlFor="collaboration-campaign">Escolha a campanha</label><select id="collaboration-campaign" className={styles.select} value={selectedId} onChange={(event) => { const id = event.target.value; setSelectedId(id); if (id) onSelectCampaign?.(asUuid(id)); }}>{campaigns.map((campaign) => <option key={String(campaign.id)} value={String(campaign.id)}>{campaign.name}</option>)}</select>{onOpenSession && selectedCampaign ? <Button className={styles.sessionButton} variant="secondary" onClick={() => onOpenSession(selectedCampaign.id)}><GiCrossedSwords aria-hidden="true" /> Abrir sessões</Button> : null}</SectionCard>
       {message ? <InlineStatus tone={messageTone(message)}>{message}</InlineStatus> : null}
       {isMaster && masterTab === "participants" ? <div id="master-panel-participants" role="tabpanel" aria-labelledby="master-tab-participants" tabIndex={0}>
-        <SectionCard heading="Convidar jogador" headingLevel={2}><div className={styles.inviteForm}><p>Crie um link de uso único; o jogador precisa entrar em uma conta para aceitar.</p><Button busy={busy} disabled={busy || !session} onClick={() => void createInviteLink()}>{inviteUrl ? "Gerar outro link" : "Gerar link de convite"}</Button></div>{inviteLinkResult}</SectionCard>
+        <SectionCard heading="Convidar jogador" headingLevel={2}><div className={styles.inviteForm}><p>Crie um link de convite; ele serve para quantos jogadores você quiser, e cada um precisa entrar em uma conta para aceitar.</p><Button busy={busy} disabled={busy || !session} onClick={() => void createInviteLink()}>{inviteUrl ? "Gerar outro link" : "Gerar link de convite"}</Button></div>{inviteLinkResult}</SectionCard>
         <SectionCard heading="Jogadores e mestre" headingLevel={2}>
           {members.length === 0 ? <p className={styles.empty}>Nenhum vínculo encontrado neste dispositivo.</p> : <ul className={styles.memberList}>{members.map((item) => <li key={`${item.campaignId}:${item.accountId}`} className={styles.member}><div><strong>{participantName(item)}</strong><span>{item.role === "master" ? "Mestre" : "Jogador"} · {statusLabel(item.status)}</span></div>{item.role === "player" && item.status !== "revoked" ? <Button size="sm" variant="danger" disabled={busy} onClick={() => void revoke(item.accountId)}>Revogar</Button> : null}</li>)}</ul>}
         </SectionCard>

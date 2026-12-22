@@ -89,6 +89,7 @@ export function EditCharacterModal({ open, onClose, value, character, onPatch, p
           <h3 id="edit-display-title">Exibição</h3>
           <label className={styles.checkRow}><input type="checkbox" checked={Boolean(display.hideRace)} onChange={(event) => onPatch({ sheetDisplay: { ...display, hideRace: event.target.checked } })} /> <span>Ocultar raça no cabeçalho</span></label>
           <label className={styles.checkRow}><input type="checkbox" checked={Boolean(display.hideClass)} onChange={(event) => onPatch({ sheetDisplay: { ...display, hideClass: event.target.checked } })} /> <span>Ocultar classe no cabeçalho</span></label>
+          <label className={styles.checkRow}><input type="checkbox" checked={Boolean(display.hideBackground)} onChange={(event) => onPatch({ sheetDisplay: { ...display, hideBackground: event.target.checked } })} /> <span>Ocultar antecedente no cabeçalho</span></label>
         </section>
 
         <section className={styles.editSection} aria-labelledby="edit-identity-title">
@@ -139,6 +140,7 @@ export interface SpellManagerModalProps {
   readonly leveledSelectableLimit?: number;
   /** IDs concedidos como sempre preparados, que não podem ser removidos. */
   readonly alwaysPreparedIds?: ReadonlySet<string>;
+  readonly bonusKnownIds?: ReadonlySet<string>;
   /** Dono da lista quando a opção só cabe em uma classe. */
   readonly exclusiveOwners?: ReadonlyMap<string, string>;
   /** Classes que compartilham a lista da opção. */
@@ -178,7 +180,7 @@ function spellPartitions(
 }
 
 /** Seleção de truques e magias da lista da classe; os limites do livro são guia, não trava. */
-export function SpellManagerModal({ open, onClose, options, spellInfo, selected, onChange, statusMessage, cantripLimit, leveledLimit, leveledSelectableLimit, alwaysPreparedIds = new Set(), exclusiveOwners = new Map(), sharedParticipants = new Map(), showExclusiveOwnerHeaders = true, slotLevels = new Set(), accessibleLevels = new Set(), leveledLabel }: SpellManagerModalProps) {
+export function SpellManagerModal({ open, onClose, options, spellInfo, selected, onChange, statusMessage, cantripLimit, leveledLimit, leveledSelectableLimit, alwaysPreparedIds = new Set(), bonusKnownIds = new Set(), exclusiveOwners = new Map(), sharedParticipants = new Map(), showExclusiveOwnerHeaders = true, slotLevels = new Set(), accessibleLevels = new Set(), leveledLabel }: SpellManagerModalProps) {
   const [query, setQuery] = useState("");
   // Detalhe abre na própria lista: um segundo modal sobre este perderia o contexto da escolha.
   const [expanded, setExpanded] = useState<string>();
@@ -198,8 +200,9 @@ export function SpellManagerModal({ open, onClose, options, spellInfo, selected,
   const togglePartition = (key: string, open: boolean) => { if (searchActive) return; setPartitionOverrides((current) => new Map(current).set(key, open)); };
   const cantripCount = uniqueOptions.filter((option) => option.level === 0 && selected.has(String(option.ref.entityId))).length;
   const leveledCount = uniqueOptions.filter((option) => option.level > 0 && selected.has(String(option.ref.entityId))).length;
+  const fixedIds = new Set([...alwaysPreparedIds, ...bonusKnownIds]);
   const toggle = (id: string) => {
-    if (alwaysPreparedIds.has(id)) return;
+    if (fixedIds.has(id)) return;
     const next = new Set(selected);
     if (next.has(id)) next.delete(id); else next.add(id);
     onChange(next);
@@ -212,7 +215,7 @@ export function SpellManagerModal({ open, onClose, options, spellInfo, selected,
           <span className={styles.spellCounterIcon} role="img" title="Truques" aria-label="Truques"><Sparkle size={17} weight="duotone" aria-hidden="true" /></span>
           <strong>{cantripCount}{cantripLimit !== undefined ? `/${cantripLimit}` : ""}</strong>
         </span>
-        <span className={[styles.spellCounter, leveledSelectableLimit !== undefined && leveledCount - [...alwaysPreparedIds].filter((id) => selected.has(id)).length > leveledSelectableLimit ? styles.counterOver : ""].join(" ")}>
+        <span className={[styles.spellCounter, leveledSelectableLimit !== undefined && leveledCount - uniqueOptions.filter((option) => option.level > 0 && fixedIds.has(String(option.ref.entityId)) && selected.has(String(option.ref.entityId))).length > leveledSelectableLimit ? styles.counterOver : ""].join(" ")}>
           <span className={styles.spellCounterIcon} role="img" title={leveledLabel} aria-label={leveledLabel}><BookOpen size={17} weight="duotone" aria-hidden="true" /></span>
           <strong>{leveledCount}{leveledLimit !== undefined ? `/${leveledLimit}` : ""}</strong>
         </span>
@@ -230,7 +233,7 @@ export function SpellManagerModal({ open, onClose, options, spellInfo, selected,
             const detailId = `spell-detail-${id}`;
             const spellMeta = [
               sharedParticipants.has(id) ? `Compartilhada (${sharedParticipants.get(id)!.join(" / ")})` : undefined,
-              alwaysPreparedIds.has(id) ? "Sempre preparada" : undefined,
+              alwaysPreparedIds.has(id) ? "Sempre preparada" : bonusKnownIds.has(id) ? "Magia extra concedida" : undefined,
               SPELL_SCHOOL_LABELS[option.school] ?? option.school,
               info ? `${info.castingTime} · ${info.range}` : undefined,
               option.concentration ? "concentração" : undefined,
@@ -239,7 +242,7 @@ export function SpellManagerModal({ open, onClose, options, spellInfo, selected,
             return (
               <div key={id} className={[styles.spellOption, selected.has(id) ? styles.spellOptionOn : ""].join(" ")}>
                 <label className={styles.spellOptionMain}>
-                  <input type="checkbox" checked={selected.has(id)} disabled={alwaysPreparedIds.has(id)} onChange={() => toggle(id)} />
+                  <input type="checkbox" checked={selected.has(id)} disabled={fixedIds.has(id)} onChange={() => toggle(id)} />
                   <span className={styles.spellOptionName}>{option.name}</span>
                   <span className={styles.spellOptionMeta}>{spellMeta}</span>
                   {info && !open ? <span className={styles.spellOptionBrief}>{spellBrief(info.description.join(" "))}</span> : null}

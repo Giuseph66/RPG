@@ -6,7 +6,7 @@ import { type Clock } from "@application/ports/clock";
 import { type CharacterRepository } from "@application/ports/character-repository";
 import { type DiceHistoryRepository } from "@application/ports/dice-history-repository";
 import { type UnitOfWork } from "@application/ports/unit-of-work";
-import { toJsonSnapshot, type SyncOutboxService } from "@application/sync";
+import { changedFieldsOf, toJsonSnapshot, type SyncOutboxService } from "@application/sync";
 import { type IdGenerator } from "@application/ports/id-generator";
 
 export interface CharacterCommandServiceDependencies {
@@ -48,6 +48,9 @@ export class CharacterCommandService {
       recordedAt: this.dependencies.clock.now(),
       diceRollIds: rolls.map((roll) => roll.id),
     };
+    // Lida antes da transação: uma leitura dentro do UnitOfWork encerraria a transação.
+    const previous = this.dependencies.onCommitted || this.dependencies.syncOutbox ? await this.dependencies.characterRepository.get(command.characterId) : undefined;
+    const changed = previous?.ok && previous.value.revision === command.expectedRevision ? changedFieldsOf(previous.value, result.nextState) : undefined;
     const save = async (context?: import("@application/ports/unit-of-work").TransactionContext) => {
       const saved = await this.dependencies.characterRepository.save(
         result.nextState,
@@ -74,14 +77,13 @@ export class CharacterCommandService {
           mutation: "upsert",
           baseRevision: command.expectedRevision,
           payload: toJsonSnapshot({ ...result.nextState, revision: saved.value, updatedAt: createdAt }),
+          ...(changed && !changed.includes("campaignId") ? { changedFields: changed } : {}),
           createdAt,
         }, context);
         if (!queued.ok) return err(queued.error);
       }
       return saved;
     };
-    // Lida antes da transação: uma leitura dentro do UnitOfWork encerraria a transação.
-    const previous = this.dependencies.onCommitted ? await this.dependencies.characterRepository.get(command.characterId) : undefined;
     const saved = this.dependencies.unitOfWork
       ? await this.dependencies.unitOfWork.run((context) => save(context))
       : await save();

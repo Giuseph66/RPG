@@ -1,9 +1,12 @@
 import { useEffect, useId, useState } from "react";
+import type { CharacterPdfData } from "./export-character-pdf";
+import type { ExportGroup } from "./export-groups";
+import { ExportSheetModal } from "./ExportSheetModal";
 import type { ElementType, ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { Badge, Button, InlineStatus, VisuallyHidden } from "@components/ui";
-import { CaretRight, PencilSimple, X } from "@phosphor-icons/react";
+import { CaretRight, DownloadSimple, PencilSimple } from "@phosphor-icons/react";
 import {
   GiAngryEyes,
   GiBackpack,
@@ -77,6 +80,7 @@ import type { CharacterRollIntent, CharacterSheetPatch, CharacterSheetProps, Cha
 import { WildShapePanel } from "./WildShapePanel";
 import styles from "./character-sheet.module.css";
 import { Panel } from "./SheetPanel";
+import { ConditionList } from "./ConditionList";
 
 const ABILITIES: readonly Ability[] = ["str", "dex", "con", "int", "wis", "cha"];
 const CLASS_ALIASES: Readonly<Record<string, string>> = {
@@ -94,6 +98,11 @@ const CLASS_ALIASES: Readonly<Record<string, string>> = {
   bardo: "bard",
   bruxo: "warlock",
   monge: "monk",
+};
+const ALIGNMENT_LABELS: Readonly<Record<string, string>> = {
+  "lawful-good": "Leal e bom", "neutral-good": "Neutro e bom", "chaotic-good": "Caótico e bom",
+  "lawful-neutral": "Leal e neutro", "true-neutral": "Neutro", "chaotic-neutral": "Caótico e neutro",
+  "lawful-evil": "Leal e mau", "neutral-evil": "Neutro e mau", "chaotic-evil": "Caótico e mau", unaligned: "Sem alinhamento",
 };
 const SKILL_ICONS: Readonly<Record<Skill, ReactNode>> = {
   athletics: <GiCrossedSwords />,
@@ -221,7 +230,7 @@ const WIZARD_OPERATION_DONE: Readonly<Record<WizardBookOperationKind, string>> =
   unprepare: "Preparação removida; a magia segue no grimório.",
 };
 
-export function CharacterSheet({ character: storedCharacter, effectiveCharacter, wildShape, derived, service, status = "clean", error, initialView = "quick", onViewChange, onRoll, onDraftChange, pdfExportTarget, pdfProficiencies, pdfCastingLabel, resolveName, equipmentInfo, spellOptions, spellInfo, onLevelUp, conditionOptions, traitRows, portrait }: CharacterSheetProps) {
+export function CharacterSheet({ exportJson, character: storedCharacter, effectiveCharacter, wildShape, derived, service, status = "clean", error, initialView = "quick", onViewChange, onRoll, onDraftChange, pdfExportTarget, pdfProficiencies, pdfCastingLabel, resolveName, equipmentInfo, spellOptions, spellInfo, onLevelUp, conditionOptions, traitRows, portrait }: CharacterSheetProps) {
   const character = effectiveCharacter ?? storedCharacter;
   const rule = useRuleHint();
   const [view, setView] = useState<CharacterSheetView>(initialView);
@@ -235,7 +244,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
   const [hpAmount, setHpAmount] = useState("");
   const [conditionToAdd, setConditionToAdd] = useState("");
   const [exportingPdf, setExportingPdf] = useState(false);
-  const [exportError, setExportError] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [portraitUrl, setPortraitUrl] = useState<string>();
   const draftPortraitId = "portraitAssetId" in draft ? draft.portraitAssetId : character?.portraitAssetId;
   const portraitCampaignId = character?.campaignId ? String(character.campaignId) : undefined;
@@ -323,8 +332,8 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
     setMessage(result.ok ? "Ficha salva." : "Não foi possível salvar; o rascunho foi preservado.");
   };
 
-  // Autosave passa por "saving" a cada edição; manter a ficha montada evita fechar editores.
-  if (status === "hydrating" || (status === "saving" && !character)) return <LoadingState />;
+  // Autosave passa por "saving" e o sync por "hydrating"; com a ficha em mãos, mantê-la montada evita fechar editores.
+  if ((status === "hydrating" || status === "saving") && !character) return <LoadingState />;
   if (status === "error" || error) return <ErrorState error={error} />;
   if (!character) return <EmptyState />;
 
@@ -332,6 +341,11 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
   const deathSaves = valueOr(draft, "deathSaves", character.deathSaves);
   const conditions = valueOr(draft, "conditions", character.conditions);
   const unconscious = conditions.some((condition) => String(condition.definitionRef.entityId) === "unconscious");
+  /** Texto e tom do estado de morte: a cor sempre vem junto do texto. */
+  const deathStatus = deathSaves.failures >= 3 ? { text: "Morto.", tone: "neutral" as const }
+    : deathSaves.stable || deathSaves.successes >= 3 ? (unconscious ? { text: "Estável e inconsciente.", tone: "magic" as const } : { text: "Estável.", tone: "magic" as const })
+    : hp.current === 0 ? { text: "Morrendo — role um salvamento a cada turno.", tone: "danger" as const }
+    : unconscious ? { text: "Inconsciente.", tone: "warning" as const } : { text: "Consciente.", tone: "xp" as const };
   const castingSources = valueOr(draft, "castingSources", character.castingSources);
   const preparedSelections = valueOr(draft, "preparedSelections", character.preparedSelections);
   const sheetDisplay = valueOr(draft, "sheetDisplay", character.sheetDisplay ?? {});
@@ -358,6 +372,9 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
     ...(sheetDisplay.hideRace ? [] : [{ label: name("race", character.raceRef), query: { category: "race" as const, title: name("race", character.raceRef) } }]),
     ...(sheetDisplay.hideClass || character.classes.length === 0 ? [] : character.classes.map((entry) => ({ label: name("class", entry.classId), query: { category: "class" as const, title: name("class", entry.classId) } }))),
   ];
+
+  const alignment = valueOr(draft, "alignment", character.alignment);
+  const alignmentLabel = alignment ? ALIGNMENT_LABELS[alignment] ?? alignment : undefined;
 
   const intentFor = (kind: CharacterRollIntent["kind"], id: Ability | Skill, modifier: number): CharacterRollIntent => {
     if (kind === "ability") return { kind, characterId: character.id, ability: id as Ability, modifier };
@@ -460,8 +477,15 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
   const cantripEntries = spellEntries.filter((entry) => (entry.option?.level ?? 1) === 0);
   const leveledEntries = spellEntries.filter((entry) => (entry.option?.level ?? 1) > 0);
   const managedEntries = spellEntries.filter((entry) => entry.castingSourceIds.some((id) => classSources.some((sourceEntry) => sourceEntry.id === id)));
-  const selectedSpellIds = new Set(managedEntries.map((entry) => String(entry.ref.entityId)));
+  const selectedSpellIds = new Set(spellEntries.map((entry) => String(entry.ref.entityId)));
   const alwaysPreparedIds = new Set(managedEntries.filter((entry) => entry.alwaysPrepared).map((entry) => String(entry.ref.entityId)));
+  const bonusKnownForSource = (entry: (typeof castingSources)[number], id: string): boolean =>
+    spellById.get(id)?.bonusKnownClassIds?.includes(String(entry.grantingRef.entityId)) === true;
+  const bonusKnownIds = new Set(spellEntries.filter((entry) =>
+    !entry.castingSourceIds.some((id) => classSources.some((sourceEntry) => sourceEntry.id === id)) ||
+    classSources.some((sourceEntry) => entry.castingSourceIds.includes(sourceEntry.id) && bonusKnownForSource(sourceEntry, String(entry.ref.entityId)))
+  ).map((entry) => String(entry.ref.entityId)));
+  const fixedSpellIds = new Set([...alwaysPreparedIds, ...bonusKnownIds]);
   const optionEligibleForSource = (entry: (typeof castingSources)[number], option: SheetSpellOption): boolean => {
     const id = String(option.ref.entityId);
     const list = sourceListId(entry);
@@ -471,7 +495,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
     if (String(entry.grantingRef.entityId) === "wizard" && option.level > 0 && !entry.spellbookRefs.some((ref) => String(ref.entityId) === id) && !entry.preparedSpellRefs.some((ref) => String(ref.entityId) === id)) return false;
     return true;
   };
-  const manageableSpellOptions = (spellOptions ?? []).filter((option) => classSources.some((entry) => optionEligibleForSource(entry, option) || refsForSource(entry).some((ref) => String(ref.entityId) === String(option.ref.entityId))));
+  const manageableSpellOptions = (spellOptions ?? []).filter((option) => (fixedSpellIds.has(String(option.ref.entityId)) || classSources.some((entry) => optionEligibleForSource(entry, option) || refsForSource(entry).some((ref) => String(ref.entityId) === String(option.ref.entityId)))));
   const exclusiveSpellOwners = new Map<string, string>();
   const sharedSpellParticipants = new Map<string, readonly string[]>();
   for (const option of manageableSpellOptions) {
@@ -484,7 +508,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
     else if (owners.length > 1) sharedSpellParticipants.set(id, owners.map(([, label]) => label));
   }
   const showExclusiveOwnerHeaders = new Set(classSources.map(sourceParentClassId)).size > 1;
-  const nonClassLeveledIds = new Set(spellEntries.filter((entry) => (entry.option?.level ?? 1) > 0 && !entry.castingSourceIds.some((id) => classSources.some((sourceEntry) => sourceEntry.id === id))).map((entry) => String(entry.ref.entityId)));
+  const bonusLeveledIds = new Set(leveledEntries.filter((entry) => fixedSpellIds.has(String(entry.ref.entityId))).map((entry) => String(entry.ref.entityId)));
   // Truques que a subclasse concede além da tabela da classe (Domínio da Natureza, Círculo da Terra).
   // Truques raciais (ex.: Alto Elfo) não contam no limite de truques da classe.
   const bonusCantrips = bonusCantripCount(character.classes);
@@ -493,7 +517,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
     return cantripsKnown(key, sourceLevelOf(entry)) ?? cantripsKnownAt(key, sourceLevelOf(entry));
   }).filter((limit): limit is number => limit > 0);
   const cantripSelectableLimit = classSources.length > 0 ? cantripLimits.reduce((sum, limit) => sum + limit, 0) + bonusCantrips : undefined;
-  const nonManagedCantripIds = new Set(spellEntries.filter((entry) => entry.option?.level === 0 && !entry.castingSourceIds.some((id) => classSources.some((sourceEntry) => sourceEntry.id === id))).map((entry) => String(entry.ref.entityId)));
+  const nonManagedCantripIds = new Set(cantripEntries.filter((entry) => bonusKnownIds.has(String(entry.ref.entityId))).map((entry) => String(entry.ref.entityId)));
   const cantripTotalLimit = cantripSelectableLimit === undefined ? undefined : cantripSelectableLimit + nonManagedCantripIds.size;
   const leveledLimits = classSources.map((entry) => {
     const key = String(entry.grantingRef.entityId);
@@ -502,8 +526,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
     return preparedSpellCount(key, level, modifier) ?? (sourceIsKnown(entry) ? spellsKnownAt(key, level) : undefined);
   }).filter((limit): limit is number => limit !== undefined);
   const leveledDailyLimit = classSources.length > 0 ? leveledLimits.reduce((sum, limit) => sum + limit, 0) : undefined;
-  const leveledTotalLimit = leveledDailyLimit === undefined ? undefined : leveledDailyLimit + new Set([...alwaysPreparedIds, ...nonClassLeveledIds]).size;
-  const leveledModalLimit = leveledDailyLimit === undefined ? undefined : leveledDailyLimit + alwaysPreparedIds.size;
+  const leveledTotalLimit = leveledDailyLimit === undefined ? undefined : leveledDailyLimit + bonusLeveledIds.size;
   const knownCaster = classSources.length > 0 && classSources.every(sourceIsKnown);
   const spellSelectionLabel = knownCaster ? "Magias conhecidas" : classSources.every((entry) => !sourceIsKnown(entry)) ? "Magias preparadas" : "Magias conhecidas/preparadas";
   const slotGroups = [...character.spellSlots.reduce((groups, slot) => {
@@ -520,10 +543,11 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
 
   const updateSpells = (ids: ReadonlySet<string>) => {
     if (classSources.length === 0) return;
-    const fixedIds = new Set(preparedSelections.filter((selection) => selection.alwaysPrepared && classSources.some((entry) => entry.id === selection.castingSourceId)).map((selection) => String(selection.spellRef.entityId)));
+    const fixedIds = fixedSpellIds;
     const sourcePlans = classSources.map((entry) => {
       const fixed = new Set(preparedSelections.filter((selection) => selection.castingSourceId === entry.id && selection.alwaysPrepared).map((selection) => String(selection.spellRef.entityId)));
       const existing = new Set(refsForSource(entry).map((ref) => String(ref.entityId)));
+      for (const id of existing) if (fixedIds.has(id)) fixed.add(id);
       const assigned = new Set<string>(fixed);
       return { entry, fixed, existing, assigned };
     });
@@ -580,8 +604,8 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
       const level = cantripAdded > 0 && cantripSelectableLimit !== undefined && cantripCount > cantripSelectableLimit ? 0 : 1;
       setMessage(level === 0
         ? `Você chegou ao limite de ${cantripSelectableLimit} truques. Desmarque um truque escolhido para trocar.`
-        : alwaysPreparedIds.size > 0
-          ? `Você chegou ao limite de ${leveledDailyLimit! + alwaysPreparedIds.size} magias (${leveledDailyLimit} escolhas e ${alwaysPreparedIds.size} sempre preparadas). Desmarque uma magia escolhida para trocar.`
+        : bonusLeveledIds.size > 0
+          ? `Você chegou ao limite de ${leveledDailyLimit! + bonusLeveledIds.size} magias (${leveledDailyLimit} escolhas e ${bonusLeveledIds.size} extras). Desmarque uma magia escolhida para trocar.`
           : `Você chegou ao limite de ${leveledDailyLimit} magias. Desmarque uma magia escolhida para trocar.`);
       return;
     }
@@ -609,7 +633,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
       if (sourceIsKnown(plan.entry)) continue;
       for (const id of plan.assigned) {
         if ((spellById.get(id)?.level ?? 1) === 0) continue;
-        nextPrepared.push({ castingSourceId: plan.entry.id, spellRef: spellById.get(id)?.ref ?? refsForSource(plan.entry).find((ref) => String(ref.entityId) === id)!, alwaysPrepared: plan.fixed.has(id) });
+        nextPrepared.push({ castingSourceId: plan.entry.id, spellRef: spellById.get(id)?.ref ?? refsForSource(plan.entry).find((ref) => String(ref.entityId) === id)!, alwaysPrepared: preparedSelections.some((selection) => selection.castingSourceId === plan.entry.id && selection.alwaysPrepared && String(selection.spellRef.entityId) === id) });
       }
     }
     updatePatch({
@@ -639,18 +663,15 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
     setConditionToAdd("");
   };
 
-  const exportPdf = async () => {
-    setExportingPdf(true);
-    setExportError(false);
-    try {
-      const { downloadCharacterPdf } = await import("./export-character-pdf");
+  /** Os dados do PDF (mesmos da prévia do modal de exportação). */
+  const buildPdfData = (): CharacterPdfData => {
       const original = storedCharacter ?? character;
       const fields: Record<string, string | number | boolean | undefined> = {
-        "Classe e Nível": original.classes.map((entry) => `${name("class", entry.classId)} ${entry.level}`).join(" / "),
-        Antecedente: original.backgroundRef ? name("background", original.backgroundRef) : undefined,
+        "Classe e Nível": sheetDisplay.hideClass ? undefined : original.classes.map((entry) => `${name("class", entry.classId)} ${entry.level}`).join(" / "),
+        Antecedente: sheetDisplay.hideBackground ? undefined : original.backgroundRef ? name("background", original.backgroundRef) : undefined,
         "Nome do Jogador": original.playerName,
-        Raça: name("race", original.raceRef),
-        Tendência: original.alignment ? formatRef(original.alignment) : undefined,
+        Raça: sheetDisplay.hideRace ? undefined : name("race", original.raceRef),
+        Tendência: original.alignment ? ALIGNMENT_LABELS[original.alignment] ?? original.alignment : undefined,
         "Pontos de Experiência": valueOr(draft, "xp", original.xp),
         Inspiration: valueOr(draft, "inspiration", original.inspiration) ? "Sim" : undefined,
         ProfBonus: derived ? formatModifier(derived.proficiencyBonus.value) : undefined,
@@ -765,7 +786,7 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
         ...conditions.map((condition) => `Condição: ${name("condition", condition.definitionRef)}`),
       ].filter(Boolean).join("\n");
 
-      await downloadCharacterPdf({
+      return {
         name: displayName,
         fields,
         spells: [...spells.values()],
@@ -777,9 +798,16 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
             [label, ability, dc === undefined ? "" : `CD ${dc}`, bonus ? `Ataque ${bonus}` : ""].filter(Boolean).join(" · "),
           ),
         }] : [],
-      });
+      };
+  };
+  const exportPdf = async (groups: ReadonlySet<ExportGroup>): Promise<boolean> => {
+    setExportingPdf(true);
+    try {
+      const [{ downloadCharacterPdf }, { filterPdfData }] = await Promise.all([import("./export-character-pdf"), import("./export-groups")]);
+      await downloadCharacterPdf(filterPdfData(buildPdfData(), groups));
+      return true;
     } catch {
-      setExportError(true);
+      return false;
     } finally {
       setExportingPdf(false);
     }
@@ -805,6 +833,8 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
             </div>
             {identityParts.length > 0 ? <p className={styles.heroLine}>{identityParts.map((part, index) => <span key={part.label}>{index > 0 ? <span aria-hidden="true"> • </span> : null}<span {...rule(part.query)} className={styles.ruleText}>{part.label}</span></span>)}</p> : null}
             <p className={styles.heroLine}>Nível {totalLevel}</p>
+            {alignmentLabel ? <p className={styles.heroLine}>{alignmentLabel}</p>
+              : canEdit ? <button type="button" className={styles.heroAlignmentEmpty} onClick={() => setSheetView("expanded")}>Definir tendência</button> : null}
             {onLevelUp && canEdit ? <button type="button" className={styles.levelUp} onClick={onLevelUp}>Subir de nível</button> : null}
             <div className={styles.heroDivider} aria-hidden="true"><span className={styles.heroDividerRule} /><span className={styles.heroDividerMark}><GiSparkles /></span><span className={styles.heroDividerRule} /></div>
           </div>
@@ -972,32 +1002,21 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
 
       <Panel heading="Condições e morte" headingLevel={2} anchorId="condicoes">
         <div className={styles.conditionLayout}>
-          <div>
-            <h3>Condições ativas</h3>
-            {conditions.length === 0 ? <p className={styles.muted}>Nenhuma condição ativa.</p> : (
-              <ul className={styles.conditionChips}>{conditions.map((condition) => (
-                <li key={condition.id} className={styles.conditionChip}>
-                  <span {...rule({ category: "condition", title: name("condition", condition.definitionRef) })}><Badge tone="warning">{name("condition", condition.definitionRef)}</Badge></span>
-                  <span className={styles.conditionOrigin}>{formatConditionOrigin(condition.origin, name)}</span>
-                  {canEdit ? <button type="button" className={styles.chipRemove} aria-label={`Remover ${name("condition", condition.definitionRef)}`} onClick={() => updatePatch({ conditions: conditions.filter((entry) => entry.id !== condition.id) })}><X aria-hidden="true" /></button> : null}
-                </li>
-              ))}</ul>
-            )}
-            {canEdit && conditionOptions && conditionOptions.length > 0 ? (
-              <div className={styles.conditionAdd}>
-                <select aria-label="Condição para adicionar" value={conditionToAdd} onChange={(event) => setConditionToAdd(event.target.value)}>
-                  <option value="">Adicionar condição…</option>
-                  {conditionOptions.filter((option) => !conditions.some((entry) => entry.definitionRef.entityId === option.ref.entityId)).map((option) => <option key={String(option.ref.entityId)} value={String(option.ref.entityId)}>{option.name}</option>)}
-                </select>
-                <Button size="sm" variant="secondary" disabled={!conditionToAdd} onClick={addCondition}>Adicionar</Button>
-              </div>
-            ) : null}
-          </div>
+          <ConditionList
+            conditions={conditions}
+            {...(conditionOptions ? { options: conditionOptions } : {})}
+            canEdit={canEdit}
+            nameOf={(ref) => name("condition", ref)}
+            originOf={(condition) => formatConditionOrigin(condition.origin, name)}
+            hintFor={(title) => rule({ category: "condition", title })}
+            onChange={(next) => updatePatch({ conditions: next })}
+            createCondition={(ref) => ({ id: newConditionId(), definitionRef: ref, origin: TABLE_ORIGIN })}
+          />
           <div className={styles.deathSaves}>
             <h3 {...rule({ category: "combat", title: "Teste contra a morte" })}>Salvamentos contra morte</h3>
             <SaveMarks label="Sucessos" tone="success" count={deathSaves.successes} onChange={canEdit ? (next) => updatePatch({ deathSaves: { ...deathSaves, successes: next, stable: next >= 3 ? true : deathSaves.stable && next >= 3 } }) : undefined} />
             <SaveMarks label="Falhas" tone="failure" count={deathSaves.failures} onChange={canEdit ? (next) => updatePatch({ deathSaves: { ...deathSaves, failures: next, stable: false } }) : undefined} />
-            <p className={styles.deathStatus}>{deathSaves.failures >= 3 ? "Morto." : deathSaves.stable || deathSaves.successes >= 3 ? unconscious ? "Estável e inconsciente." : "Estável." : hp.current === 0 ? "Morrendo — role um salvamento a cada turno." : unconscious ? "Inconsciente." : "Consciente."}</p>
+            <p className={styles.deathStatus}><Badge tone={deathStatus.tone}>{deathStatus.text}</Badge></p>
             {canEdit && (deathSaves.successes > 0 || deathSaves.failures > 0) ? <button type="button" className={styles.moreLink} onClick={() => updatePatch({ deathSaves: { successes: 0, failures: 0, stable: false } })}>Zerar marcas</button> : null}
           </div>
         </div>
@@ -1017,10 +1036,10 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
 
       {pdfExportTarget ? createPortal(
         <div className={styles.exportAction}>
-          <Button type="button" variant="secondary" disabled={exportingPdf} onClick={() => void exportPdf()}>
-            {exportingPdf ? "Gerando PDF…" : "Exportar ficha como PDF"}
+          <Button type="button" variant="secondary" disabled={exportingPdf} onClick={() => setExportOpen(true)}>
+            <DownloadSimple size={16} aria-hidden="true" /> {exportingPdf ? "Gerando PDF…" : "Exportar ficha"}
           </Button>
-          {exportError ? <InlineStatus tone="error">Não foi possível exportar a ficha. Tente novamente.</InlineStatus> : null}
+          <ExportSheetModal open={exportOpen} onClose={() => setExportOpen(false)} buildData={buildPdfData} onExportPdf={exportPdf} {...(exportJson ? { onExportJson: exportJson } : {})} />
         </div>,
         pdfExportTarget,
       ) : null}
@@ -1066,10 +1085,11 @@ export function CharacterSheet({ character: storedCharacter, effectiveCharacter,
           selected={selectedSpellIds}
           onChange={updateSpells}
           statusMessage={message}
-          cantripLimit={cantripSelectableLimit}
-          leveledLimit={leveledModalLimit}
+          cantripLimit={cantripTotalLimit}
+          leveledLimit={leveledTotalLimit}
           leveledSelectableLimit={leveledDailyLimit}
           alwaysPreparedIds={alwaysPreparedIds}
+          bonusKnownIds={bonusKnownIds}
           exclusiveOwners={exclusiveSpellOwners}
           sharedParticipants={sharedSpellParticipants}
           showExclusiveOwnerHeaders={showExclusiveOwnerHeaders}

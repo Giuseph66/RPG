@@ -1,0 +1,36 @@
+.file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Fechar discreto e redondo (o padrão é um quadrado dourado que briga com o título). */
+.close.close { width: 2.5rem; height: 2.5rem; color: var(--color-text-muted); background: transparent; border: 1px solid var(--color-border-soft); border-radius: 50%; box-shadow: none; }
+.close.close:hover { color: var(--color-text); border-color: var(--color-border); }
+
+.body { --inset: color-mix(in srgb, var(--color-background) 60%, var(--color-surface-warm)); display: grid; gap: var(--spacing-md); min-width: 0; }
+
+/* Quem é: arte da classe ao fundo, nome por cima. */
+.hero { position: relative; display: grid; align-content: end; min-height: 9rem; overflow: hidden; background: var(--inset); border: 1px solid var(--color-border-soft); border-radius: var(--radius-surface); }
+.hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 18%; opacity: .75; }
+.hero::after { position: absolute; inset: 0; content: ""; background: linear-gradient(180deg, transparent 30%, color-mix(in srgb, var(--color-background) 94%, transparent)); }
+.heroCopy { position: relative; z-index: 1; display: grid; gap: .1rem; padding: var(--spacing-md) var(--spacing-lg); }
+.heroCopy h3 { margin: 0; overflow-wrap: anywhere; color: var(--color-secondary); font: 700 1.5rem/1.1 var(--typography-display-font-family); }
+.heroCopy p { margin: 0; color: var(--color-text); font-size: .92rem; }
+
+.group { display: grid; gap: .4rem; }
+.group h4 { margin: 0; color: var(--color-text-muted); font-size: .68rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+.chips { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+.chips li { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .65rem; color: var(--color-text); font-size: .8rem; background: color-mix(in srgb, var(--color-xp) 12%, var(--inset)); border: 1px solid color-mix(in srgb, var(--color-xp) 45%, transparent); border-radius: var(--radius-pill); }
+.chips li svg { color: var(--color-xp); }
+.chipsOut li { color: var(--color-text-muted); background: transparent; border-color: var(--color-border-soft); border-style: dashed; }
+.chipsOut li svg { color: var(--color-text-muted); }
+
+.note { margin: 0; padding: var(--spacing-sm) var(--spacing-md); color: var(--color-text); font-size: .84rem; line-height: 1.45; background: color-mix(in srgb, var(--color-warning) 10%, transparent); border: 1px solid color-mix(in srgb, var(--color-warning) 45%, transparent); border-radius: var(--radius-control); }
+.hint { margin: 0; color: var(--color-text-muted); font-size: .82rem; line-height: 1.45; text-align: center; }
+.problem { display: flex; align-items: flex-start; gap: var(--spacing-sm); margin: 0; padding: var(--spacing-md); color: var(--color-text); line-height: 1.45; background: color-mix(in srgb, var(--color-danger) 10%, transparent); border: 1px solid color-mix(in srgb, var(--color-danger) 50%, transparent); border-radius: var(--radius-control); }
+.problem svg { flex: 0 0 auto; margin-top: .1rem; color: var(--color-danger); }
+
+.fileRow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--spacing-sm); width: 100%; min-height: var(--size-touch-target); padding: 0 var(--spacing-md); color: var(--color-text-muted); background: var(--inset); border: 1px dashed var(--color-border-soft); border-radius: var(--radius-control); font: inherit; font-size: .84rem; text-align: left; cursor: pointer; }
+.fileRow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fileRow strong { color: var(--color-secondary); font-size: .82rem; }
+.fileRow:hover:not(:disabled) { border-color: var(--color-border); }
+
+.actions { display: grid; gap: var(--spacing-xs); }
+.actions :global(button) { justify-content: center; width: 100%; border-radius: var(--radius-pill); }
+.actions :global(button) > span { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; }

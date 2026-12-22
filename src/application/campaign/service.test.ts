@@ -52,6 +52,15 @@ describe("CampaignApplicationService", () => {
     expect(input).toEqual([tieHigh, older, tieLow, newer]);
   });
 
+  it("prefere a campanha salva mesmo quando outra foi atualizada depois", () => {
+    const saved = campaign(asUuid("00000000-0000-4000-8000-000000000106"), "2026-09-01T09:00:00.000Z");
+    const touchedLater = campaign(asUuid("00000000-0000-4000-8000-000000000107"), "2026-09-12T11:00:00.000Z");
+
+    expect(chooseCampaignForRestore([touchedLater, saved], saved.id)?.id).toBe(saved.id);
+    // Preferência que não existe mais na lista cai no fallback de atualização recente.
+    expect(chooseCampaignForRestore([touchedLater, saved], asUuid("00000000-0000-4000-8000-000000000199"))?.id).toBe(touchedLater.id);
+  });
+
   it("cria locais com ID de domínio e coordenadas normalizadas", async () => {
     const fake = createFakeCampaignRepository();
     const campaignId = asUuid("00000000-0000-4000-8000-000000000201");

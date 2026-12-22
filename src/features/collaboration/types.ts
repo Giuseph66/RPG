@@ -1,3 +1,4 @@
+import type { Alignment } from "@domain/contracts/character";
 import type { ReactNode } from "react";
 import type { MembershipService } from "@application/membership";
 import type { AuthSession } from "@application/ports/auth-port";
@@ -16,6 +17,7 @@ export interface CollaborationCharacter {
   readonly ownerUid?: string;
   readonly playerName?: string;
   readonly className?: string;
+  readonly classDetail?: string;
   readonly classId?: string;
   readonly portraitUrl?: string;
   readonly totalLevel?: number;
@@ -24,7 +26,11 @@ export interface CollaborationCharacter {
   readonly initiative?: number;
   readonly conditions?: readonly string[];
   readonly conditionIds?: readonly string[];
+  /** Nível de Exaustão (1–6), quando a ficha tem a condição. */
+  readonly exhaustionLevel?: number;
   readonly adjustments?: readonly CampaignCharacterAdjustment[];
+  /** Tendência atual; o mestre pode alterá-la (ex.: influência de um plano). */
+  readonly alignment?: Alignment;
   readonly concentration?: boolean;
   readonly inspiration?: boolean;
   readonly deathSaves?: { readonly successes: number; readonly failures: number };
@@ -42,7 +48,9 @@ export interface CollaborationCharacterState {
   readonly initiative: number | undefined;
   readonly conditions: readonly string[];
   readonly conditionIds: readonly string[];
+  readonly exhaustionLevel?: number;
   readonly adjustments: readonly CampaignCharacterAdjustment[];
+  readonly alignment?: Alignment;
 }
 
 export type CampaignAdjustmentTarget = "armor-class" | "initiative" | "attack-roll" | "ability-check";
@@ -65,6 +73,8 @@ export interface CollaborationPanelProps {
   readonly campaigns?: readonly CollaborationCampaign[];
   readonly characters?: readonly CollaborationCharacter[];
   readonly activeCampaignId?: Uuid;
+  /** Troca a campanha ativa do app (a mesma da Jornada), que fica salva entre recarregamentos. */
+  readonly onSelectCampaign?: (campaignId: Uuid) => void;
   readonly activeCharacterId?: Uuid;
   readonly syncState?: CollaborationSyncState;
   readonly syncMessage?: string;
@@ -83,7 +93,7 @@ export interface CollaborationPanelProps {
   readonly onDeleteCharacter?: (character: CollaborationCharacter) => Promise<Result<void, AppError>>;
   readonly onUnlinkCharacter?: (characterId: Uuid, campaignId: Uuid, expectedRevision: Revision) => Promise<Result<Revision, AppError>>;
   readonly conditionOptions?: readonly { readonly ref: DefinitionRef; readonly name: string }[];
-  readonly onUpdateCharacter?: (characterId: Uuid, expectedRevision: Revision, values: { readonly hp: number; readonly tempHp: number; readonly conditionIds: readonly string[]; readonly adjustments: readonly CampaignCharacterAdjustment[] }) => Promise<Result<CollaborationCharacterState, AppError>>;
+  readonly onUpdateCharacter?: (characterId: Uuid, expectedRevision: Revision, values: { readonly hp: number; readonly tempHp: number; readonly conditionIds: readonly string[]; readonly exhaustionLevel?: number; readonly adjustments: readonly CampaignCharacterAdjustment[]; readonly alignment?: Alignment; /** Estado quando a janela abriu: se a ficha mudou desde então, só o que foi editado é aplicado. */ readonly opened?: { readonly hp: number; readonly tempHp: number; readonly conditionIds: readonly string[]; readonly adjustments: readonly CampaignCharacterAdjustment[] ; readonly alignment?: Alignment; readonly exhaustionLevel?: number } }) => Promise<Result<CollaborationCharacterState, AppError>>;
 }
 
 export interface CollaborationActor {

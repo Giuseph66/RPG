@@ -3,6 +3,7 @@ import { asEntityId } from "@domain/contracts/ids";
 import { choice, featureRef, ref, source } from "@data/classes/common";
 import { SUBCLASS_GRANTED_SPELLS } from "./granted-spells";
 import { CANTRIPS_KNOWN, SPELLS_KNOWN, SUBCLASS_CASTING } from "@domain/character/evolution/spell-tables";
+import { xanatharSubclasses } from "@data/classes/xanathar";
 
 type SubclassSpec = { id: string; name: string; classId: string; selectionLevel: number; levels: readonly number[]; page: number; pdfPage: number };
 
@@ -68,7 +69,7 @@ const specs: readonly SubclassSpec[] = ([
   ["deep-stalker-conclave", "Conclave do Rastreador Subterrâneo", "ranger", 3, [3, 5, 7, 11, 15], 118, 117],
 ] as const).map(([id, name, classId, selectionLevel, levels, page, pdfPage]) => ({ id, name, classId, selectionLevel, levels, page, pdfPage }));
 
-export const subclasses: readonly SubclassDefinition[] = specs.map((spec) => {
+const baseSubclasses: readonly SubclassDefinition[] = specs.map((spec) => {
   const src = source(spec.page, spec.pdfPage, "Subclasses");
   const resourceChanges: SubclassDefinition["resourceChanges"] = spec.id === "battle-master"
     ? [{ resourceRef: ref("battle-master.superiority-dice"), capacityRule: { kind: "by-class-level", classRef: ref("fighter"), amountsByLevel: [{ level: 3, count: 4 }, { level: 7, count: 5 }, { level: 15, count: 6 }] } }]
@@ -97,6 +98,8 @@ export const subclasses: readonly SubclassDefinition[] = specs.map((spec) => {
     } } : {}),
   };
 });
+
+export const subclasses: readonly SubclassDefinition[] = [...baseSubclasses, ...xanatharSubclasses];
 
 export const SUBCLASS_DEFINITIONS = subclasses;
 export const subclassesById: ReadonlyMap<string, SubclassDefinition> = new Map(subclasses.map((entry) => [entry.id, entry]));

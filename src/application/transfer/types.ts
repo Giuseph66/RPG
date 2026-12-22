@@ -11,6 +11,8 @@ import type { DiceHistoryRepository } from "@application/ports/dice-history-repo
 import type { IdGenerator } from "@application/ports/id-generator";
 import type { CreatureGuess, CreatureProposal, CreatureRecord, CreatureSighting } from "@domain/campaign/creatures";
 import type { JourneyVisibilityRepository } from "@application/ports/journey-visibility-repository";
+import type { SessionRepository } from "@application/ports/session-repository";
+import type { CampaignSession } from "@domain/session";
 
 export interface BackupRepositories {
   readonly characters: CharacterRepository;
@@ -18,6 +20,8 @@ export interface BackupRepositories {
   readonly assets: AssetRepository;
   readonly diceHistory?: DiceHistoryRepository;
   readonly journey: JourneyVisibilityRepository;
+  /** Sessões entram no backup da campanha quando o compositor fornece o repositório. */
+  readonly sessions?: Pick<SessionRepository, "list">;
 }
 
 /** O compositor fornece esta operação para ligar todos os stores numa transação real. */
@@ -50,4 +54,4 @@ export interface RecoveryStore {
   readonly discard: (id: string) => Promise<Result<void, AppError>>;
 }
 
-export type BackupEntity = Character | Campaign | JournalEntry | MapRecord | Asset | CreatureRecord | CreatureSighting | CreatureGuess | CreatureProposal;
+export type BackupEntity = Character | Campaign | JournalEntry | MapRecord | Asset | CreatureRecord | CreatureSighting | CreatureGuess | CreatureProposal | CampaignSession;

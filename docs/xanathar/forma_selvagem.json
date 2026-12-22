@@ -1,0 +1,3113 @@
+[
+  {
+    "id": "forma-1",
+    "ambiente": "Ártico",
+    "nome": "Coruja",
+    "nd": "0",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-2",
+    "ambiente": "Ártico",
+    "nome": "Falcão de sangue",
+    "nd": "1/8",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-3",
+    "ambiente": "Ártico",
+    "nome": "Coruja gigante",
+    "nd": "1/4",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-4",
+    "ambiente": "Ártico",
+    "nome": "Urso marrom",
+    "nd": "1",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-5",
+    "ambiente": "Ártico",
+    "nome": "Urso polar",
+    "nd": "2",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-6",
+    "ambiente": "Ártico",
+    "nome": "Tigre dente de sabre",
+    "nd": "2",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-7",
+    "ambiente": "Ártico",
+    "nome": "Mamute",
+    "nd": "6",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-8",
+    "ambiente": "Costa",
+    "nome": "Caranguejo",
+    "nd": "0",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-9",
+    "ambiente": "Costa",
+    "nome": "Águia",
+    "nd": "0",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-10",
+    "ambiente": "Costa",
+    "nome": "Falcão de sangue",
+    "nd": "1/8",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-11",
+    "ambiente": "Costa",
+    "nome": "Caranguejo gigante",
+    "nd": "1/8",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-12",
+    "ambiente": "Costa",
+    "nome": "Serpente venenosa",
+    "nd": "1/8",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-13",
+    "ambiente": "Costa",
+    "nome": "Stirge",
+    "nd": "1/8",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-14",
+    "ambiente": "Costa",
+    "nome": "Lagarto gigante",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-15",
+    "ambiente": "Costa",
+    "nome": "Aranha-lobo gigante",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-16",
+    "ambiente": "Costa",
+    "nome": "Pteranodonte",
+    "nd": "1/4",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-17",
+    "ambiente": "Costa",
+    "nome": "Águia gigante",
+    "nd": "1",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-18",
+    "ambiente": "Costa",
+    "nome": "Sapo gigante",
+    "nd": "1",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-19",
+    "ambiente": "Costa",
+    "nome": "Plesiossauro",
+    "nd": "2",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-20",
+    "ambiente": "Deserto",
+    "nome": "Gato",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-21",
+    "ambiente": "Deserto",
+    "nome": "Hiena",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-22",
+    "ambiente": "Deserto",
+    "nome": "Chacal",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-23",
+    "ambiente": "Deserto",
+    "nome": "Escorpião",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-24",
+    "ambiente": "Deserto",
+    "nome": "Abutre",
+    "nd": "0",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-25",
+    "ambiente": "Deserto",
+    "nome": "Camelo",
+    "nd": "1/8",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-26",
+    "ambiente": "Deserto",
+    "nome": "Cobra voadora",
+    "nd": "1/8",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-27",
+    "ambiente": "Deserto",
+    "nome": "Mula",
+    "nd": "1/8",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-28",
+    "ambiente": "Deserto",
+    "nome": "Serpente venenosa",
+    "nd": "1/8",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-29",
+    "ambiente": "Deserto",
+    "nome": "Stirge",
+    "nd": "1/8",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-30",
+    "ambiente": "Deserto",
+    "nome": "Cobra constritora",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-31",
+    "ambiente": "Deserto",
+    "nome": "Lagarto gigante",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-32",
+    "ambiente": "Deserto",
+    "nome": "Serpente venenosa gigante",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-33",
+    "ambiente": "Deserto",
+    "nome": "Aranha-lobo gigante",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-34",
+    "ambiente": "Deserto",
+    "nome": "Hiena gigante",
+    "nd": "1",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-35",
+    "ambiente": "Deserto",
+    "nome": "Aranha gigante",
+    "nd": "1",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-36",
+    "ambiente": "Deserto",
+    "nome": "Sapo gigante",
+    "nd": "1",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-37",
+    "ambiente": "Deserto",
+    "nome": "Abutre gigante",
+    "nd": "1",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-38",
+    "ambiente": "Deserto",
+    "nome": "Leão",
+    "nd": "1",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-39",
+    "ambiente": "Deserto",
+    "nome": "Cobra constritora gigante",
+    "nd": "2",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-40",
+    "ambiente": "Deserto",
+    "nome": "Escorpião gigante",
+    "nd": "3",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        29
+      ],
+      "paginas_pdf": [
+        28
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-41",
+    "ambiente": "Floresta",
+    "nome": "Babuíno",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-42",
+    "ambiente": "Floresta",
+    "nome": "Texugo",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-43",
+    "ambiente": "Floresta",
+    "nome": "Gato",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-44",
+    "ambiente": "Floresta",
+    "nome": "Veado",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-45",
+    "ambiente": "Floresta",
+    "nome": "Hiena",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-46",
+    "ambiente": "Floresta",
+    "nome": "Coruja",
+    "nd": "0",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-47",
+    "ambiente": "Floresta",
+    "nome": "Falcão de sangue",
+    "nd": "1/8",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-48",
+    "ambiente": "Floresta",
+    "nome": "Cobra voadora",
+    "nd": "1/8",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-49",
+    "ambiente": "Floresta",
+    "nome": "Rato gigante",
+    "nd": "1/8",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-50",
+    "ambiente": "Floresta",
+    "nome": "Arminho gigante",
+    "nd": "1/8",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-51",
+    "ambiente": "Floresta",
+    "nome": "Serpente venenosa",
+    "nd": "1/8",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-52",
+    "ambiente": "Floresta",
+    "nome": "Mastim",
+    "nd": "1/8",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-53",
+    "ambiente": "Floresta",
+    "nome": "Stirge",
+    "nd": "1/8",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-54",
+    "ambiente": "Floresta",
+    "nome": "Javali",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-55",
+    "ambiente": "Floresta",
+    "nome": "Cobra constritora",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-56",
+    "ambiente": "Floresta",
+    "nome": "Alce",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-57",
+    "ambiente": "Floresta",
+    "nome": "Texugo gigante",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-58",
+    "ambiente": "Floresta",
+    "nome": "Morcego gigante",
+    "nd": "1/4",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-59",
+    "ambiente": "Floresta",
+    "nome": "Sapo gigante",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-60",
+    "ambiente": "Floresta",
+    "nome": "Lagarto gigante",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-61",
+    "ambiente": "Floresta",
+    "nome": "Coruja gigante",
+    "nd": "1/4",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-62",
+    "ambiente": "Floresta",
+    "nome": "Serpente venenosa gigante",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-63",
+    "ambiente": "Floresta",
+    "nome": "Aranha-lobo gigante",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-64",
+    "ambiente": "Floresta",
+    "nome": "Pantera",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-65",
+    "ambiente": "Floresta",
+    "nome": "Lobo",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-66",
+    "ambiente": "Floresta",
+    "nome": "Gorila",
+    "nd": "1/2",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-67",
+    "ambiente": "Floresta",
+    "nome": "Urso negro",
+    "nd": "1/2",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-68",
+    "ambiente": "Floresta",
+    "nome": "Vespa gigante",
+    "nd": "1/2",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-69",
+    "ambiente": "Floresta",
+    "nome": "Urso marrom",
+    "nd": "1",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-70",
+    "ambiente": "Floresta",
+    "nome": "Lobo atroz",
+    "nd": "1",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-71",
+    "ambiente": "Floresta",
+    "nome": "Hiena gigante",
+    "nd": "1",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-72",
+    "ambiente": "Floresta",
+    "nome": "Aranha gigante",
+    "nd": "1",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-73",
+    "ambiente": "Floresta",
+    "nome": "Sapo gigante",
+    "nd": "1",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-74",
+    "ambiente": "Floresta",
+    "nome": "Tigre",
+    "nd": "1",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-75",
+    "ambiente": "Floresta",
+    "nome": "Javali gigante",
+    "nd": "2",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-76",
+    "ambiente": "Floresta",
+    "nome": "Cobra constritora gigante",
+    "nd": "2",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-77",
+    "ambiente": "Floresta",
+    "nome": "Alce gigante",
+    "nd": "2",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-78",
+    "ambiente": "Planície",
+    "nome": "Gato",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-79",
+    "ambiente": "Planície",
+    "nome": "Veado",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-80",
+    "ambiente": "Planície",
+    "nome": "Águia",
+    "nd": "0",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-81",
+    "ambiente": "Planície",
+    "nome": "Bode",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-82",
+    "ambiente": "Planície",
+    "nome": "Hiena",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-83",
+    "ambiente": "Planície",
+    "nome": "Chacal",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-84",
+    "ambiente": "Planície",
+    "nome": "Abutre",
+    "nd": "0",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-85",
+    "ambiente": "Planície",
+    "nome": "Falcão de sangue",
+    "nd": "1/8",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-86",
+    "ambiente": "Planície",
+    "nome": "Cobra voadora",
+    "nd": "1/8",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-87",
+    "ambiente": "Planície",
+    "nome": "Arminho gigante",
+    "nd": "1/8",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-88",
+    "ambiente": "Planície",
+    "nome": "Serpente venenosa",
+    "nd": "1/8",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-89",
+    "ambiente": "Planície",
+    "nome": "Stirge",
+    "nd": "1/8",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-90",
+    "ambiente": "Planície",
+    "nome": "Bico de machado",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-91",
+    "ambiente": "Planície",
+    "nome": "Javali",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-92",
+    "ambiente": "Planície",
+    "nome": "Alce",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-93",
+    "ambiente": "Planície",
+    "nome": "Serpente venenosa gigante",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-94",
+    "ambiente": "Planície",
+    "nome": "Aranha-lobo gigante",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-95",
+    "ambiente": "Planície",
+    "nome": "Pantera (leopardo)",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-96",
+    "ambiente": "Planície",
+    "nome": "Pteranodonte",
+    "nd": "1/4",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-97",
+    "ambiente": "Planície",
+    "nome": "Cavalo de montaria",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-98",
+    "ambiente": "Planície",
+    "nome": "Lobo",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-99",
+    "ambiente": "Planície",
+    "nome": "Bode gigante",
+    "nd": "1/2",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-100",
+    "ambiente": "Planície",
+    "nome": "Vespa gigante",
+    "nd": "1/2",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-101",
+    "ambiente": "Planície",
+    "nome": "Águia gigante",
+    "nd": "1",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-102",
+    "ambiente": "Planície",
+    "nome": "Hiena gigante",
+    "nd": "1",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-103",
+    "ambiente": "Planície",
+    "nome": "Abutre gigante",
+    "nd": "1",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-104",
+    "ambiente": "Planície",
+    "nome": "Leão",
+    "nd": "1",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-105",
+    "ambiente": "Planície",
+    "nome": "Tigre",
+    "nd": "1",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-106",
+    "ambiente": "Planície",
+    "nome": "Alossauro",
+    "nd": "2",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-107",
+    "ambiente": "Planície",
+    "nome": "Javali gigante",
+    "nd": "2",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-108",
+    "ambiente": "Planície",
+    "nome": "Alce gigante",
+    "nd": "2",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-109",
+    "ambiente": "Planície",
+    "nome": "Rinoceronte",
+    "nd": "2",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-110",
+    "ambiente": "Planície",
+    "nome": "Anquilossauro",
+    "nd": "3",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-111",
+    "ambiente": "Planície",
+    "nome": "Elefante",
+    "nd": "4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-112",
+    "ambiente": "Planície",
+    "nome": "Tricerátops",
+    "nd": "5",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        30
+      ],
+      "paginas_pdf": [
+        29
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-113",
+    "ambiente": "Colina",
+    "nome": "Babuíno",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-114",
+    "ambiente": "Colina",
+    "nome": "Águia",
+    "nd": "0",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-115",
+    "ambiente": "Colina",
+    "nome": "Bode",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-116",
+    "ambiente": "Colina",
+    "nome": "Hiena",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-117",
+    "ambiente": "Colina",
+    "nome": "Corvo",
+    "nd": "0",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-118",
+    "ambiente": "Colina",
+    "nome": "Abutre",
+    "nd": "0",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-119",
+    "ambiente": "Colina",
+    "nome": "Falcão de sangue",
+    "nd": "1/8",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-120",
+    "ambiente": "Colina",
+    "nome": "Arminho gigante",
+    "nd": "1/8",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-121",
+    "ambiente": "Colina",
+    "nome": "Mastim",
+    "nd": "1/8",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-122",
+    "ambiente": "Colina",
+    "nome": "Mula",
+    "nd": "1/8",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-123",
+    "ambiente": "Colina",
+    "nome": "Serpente venenosa",
+    "nd": "1/8",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-124",
+    "ambiente": "Colina",
+    "nome": "Stirge",
+    "nd": "1/8",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-125",
+    "ambiente": "Colina",
+    "nome": "Bico de machado",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-126",
+    "ambiente": "Colina",
+    "nome": "Javali",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-127",
+    "ambiente": "Colina",
+    "nome": "Alce",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-128",
+    "ambiente": "Colina",
+    "nome": "Coruja gigante",
+    "nd": "1/4",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-129",
+    "ambiente": "Colina",
+    "nome": "Aranha-lobo gigante",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-130",
+    "ambiente": "Colina",
+    "nome": "Pantera (Puma)",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-131",
+    "ambiente": "Colina",
+    "nome": "Lobo",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-132",
+    "ambiente": "Colina",
+    "nome": "Bode gigante",
+    "nd": "1/2",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-133",
+    "ambiente": "Colina",
+    "nome": "Lobo atroz",
+    "nd": "1",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-134",
+    "ambiente": "Colina",
+    "nome": "Águia gigante",
+    "nd": "1",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-135",
+    "ambiente": "Colina",
+    "nome": "Hiena gigante",
+    "nd": "1",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-136",
+    "ambiente": "Colina",
+    "nome": "Leão",
+    "nd": "1",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-137",
+    "ambiente": "Colina",
+    "nome": "Javali gigante",
+    "nd": "2",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-138",
+    "ambiente": "Colina",
+    "nome": "Alce gigante",
+    "nd": "2",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-139",
+    "ambiente": "Montanha",
+    "nome": "Águia",
+    "nd": "0",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-140",
+    "ambiente": "Montanha",
+    "nome": "Bode",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-141",
+    "ambiente": "Montanha",
+    "nome": "Falcão de sangue",
+    "nd": "1/8",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-142",
+    "ambiente": "Montanha",
+    "nome": "Stirge",
+    "nd": "1/8",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-143",
+    "ambiente": "Montanha",
+    "nome": "pteranodonte",
+    "nd": "1/4",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-144",
+    "ambiente": "Montanha",
+    "nome": "Bode gigante",
+    "nd": "1/2",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-145",
+    "ambiente": "Montanha",
+    "nome": "Águia gigante",
+    "nd": "1",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-146",
+    "ambiente": "Montanha",
+    "nome": "Leão",
+    "nd": "1",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-147",
+    "ambiente": "Montanha",
+    "nome": "Alce gigante",
+    "nd": "2",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-148",
+    "ambiente": "Montanha",
+    "nome": "Tigre dentes de sabre",
+    "nd": "2",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-149",
+    "ambiente": "Pântano",
+    "nome": "Rato",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-150",
+    "ambiente": "Pântano",
+    "nome": "Corvo",
+    "nd": "0",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-151",
+    "ambiente": "Pântano",
+    "nome": "Rato gigante",
+    "nd": "1/8",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-152",
+    "ambiente": "Pântano",
+    "nome": "Serpente venenosa",
+    "nd": "1/8",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-153",
+    "ambiente": "Pântano",
+    "nome": "Stirge",
+    "nd": "1/8",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-154",
+    "ambiente": "Pântano",
+    "nome": "Cobra constritora",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-155",
+    "ambiente": "Pântano",
+    "nome": "Sapo gigante",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-156",
+    "ambiente": "Pântano",
+    "nome": "Lagarto gigante",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-157",
+    "ambiente": "Pântano",
+    "nome": "Serpente venenosa gigante",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-158",
+    "ambiente": "Pântano",
+    "nome": "Crocodilo",
+    "nd": "1/2",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-159",
+    "ambiente": "Pântano",
+    "nome": "Aranha gigante",
+    "nd": "1",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-160",
+    "ambiente": "Pântano",
+    "nome": "Sapo gigante",
+    "nd": "1",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-161",
+    "ambiente": "Pântano",
+    "nome": "Cobra constritora gigante",
+    "nd": "2",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-162",
+    "ambiente": "Pântano",
+    "nome": "Crocodilo gigante",
+    "nd": "5",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-163",
+    "ambiente": "Subterrâneo",
+    "nome": "Besouro de fogo gigante",
+    "nd": "0",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-164",
+    "ambiente": "Subterrâneo",
+    "nome": "Rato gigante",
+    "nd": "1/8",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-165",
+    "ambiente": "Subterrâneo",
+    "nome": "Stirge",
+    "nd": "1/8",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-166",
+    "ambiente": "Subterrâneo",
+    "nome": "Morcego gigante",
+    "nd": "1/4",
+    "voo": true,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-167",
+    "ambiente": "Subterrâneo",
+    "nome": "Centopeia gigante",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-168",
+    "ambiente": "Subterrâneo",
+    "nome": "Lagarto gigante",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-169",
+    "ambiente": "Subterrâneo",
+    "nome": "Serpente venenosa gigante",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-170",
+    "ambiente": "Subterrâneo",
+    "nome": "Aranha gigante",
+    "nd": "1",
+    "voo": false,
+    "natacao": false,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-171",
+    "ambiente": "Subterrâneo",
+    "nome": "Sapo gigante",
+    "nd": "1",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-172",
+    "ambiente": "Subterrâneo",
+    "nome": "Cobra constritora gigante",
+    "nd": "2",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-173",
+    "ambiente": "Subterrâneo",
+    "nome": "Urso polar (urso da caverna)",
+    "nd": "2",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-174",
+    "ambiente": "Subaquático",
+    "nome": "Piranha",
+    "nd": "0",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-175",
+    "ambiente": "Subaquático",
+    "nome": "Cobra constritora",
+    "nd": "1/4",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-176",
+    "ambiente": "Subaquático",
+    "nome": "Cavalo marinho gigante",
+    "nd": "1/2",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-177",
+    "ambiente": "Subaquático",
+    "nome": "Tubarão dos arrecifes",
+    "nd": "1/2",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-178",
+    "ambiente": "Subaquático",
+    "nome": "Polvo gigante",
+    "nd": "1",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-179",
+    "ambiente": "Subaquático",
+    "nome": "Cobra constritora gigante",
+    "nd": "2",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-180",
+    "ambiente": "Subaquático",
+    "nome": "Tubarão caçador",
+    "nd": "2",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-181",
+    "ambiente": "Subaquático",
+    "nome": "Plesiossauro",
+    "nd": "2",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-182",
+    "ambiente": "Subaquático",
+    "nome": "Baleia assassina",
+    "nd": "3",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  },
+  {
+    "id": "forma-183",
+    "ambiente": "Subaquático",
+    "nome": "Tubarão gigante",
+    "nd": "5",
+    "voo": false,
+    "natacao": true,
+    "fonte": {
+      "paginas_livro": [
+        31
+      ],
+      "paginas_pdf": [
+        30
+      ]
+    },
+    "status_revisao": "revisar_ocr"
+  }
+]

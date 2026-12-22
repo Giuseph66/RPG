@@ -163,6 +163,20 @@ self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING" && event.data.version === VERSION) self.skipWaiting();
 });
 
+// Toque numa notificação do sistema: traz o app para a frente e diz a ele o que abrir; sem janela, abre uma.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const data = event.notification.data || {};
+  const url = typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/journey/notices";
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const open = windows.find((client) => new URL(client.url).origin === self.location.origin);
+    if (!open) return self.clients.openWindow(url);
+    open.postMessage({ type: "rpg-notification-click", url, creatureId: data.creatureId, at: data.at, activityKey: data.activityKey });
+    return "focus" in open ? open.focus() : undefined;
+  })());
+});
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET" || !sameOrigin(request)) return;

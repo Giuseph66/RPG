@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { click, fireEvent, mount } from "@components/ui/testUtils";
 import { createApplicationRuntime } from "./bootstrap";
-import { adoptExpandedCreatureIntoCampaign, AppRouter, connectionFor, DataManagementRoute } from "./router";
+import { AppRouter, connectionFor, DataManagementRoute } from "./router";
 import { ok } from "@domain/contracts/errors";
 import type { CreatureRecord } from "@domain/campaign/creatures";
 import { fixtureRulesetRef, minimalCharacter } from "@domain/contracts/fixtures";
@@ -244,33 +244,23 @@ describe("AppRouter", () => {
     }
   });
 
-  it("guards the main creature catalog with the account role", async () => {
+  it("não há mais a aba Criaturas: links antigos levam ao Elenco, para mestre e jogador", async () => {
     const runtime = await createApplicationRuntime({ database: { name: `router-account-creatures-${Date.now()}` } });
     const membership = runtime.registry.membership!;
     const actorId = membership.localActor()!.accountId;
     const originalUrl = window.location.href;
     try {
-      await membership.ensureAccount({ actorId, preferredCampaignRole: "player" });
-      const player = await mountRoute(<AppRouter initialPath="/creatures" navigate={() => undefined} registry={runtime.registry} diceOverlayController={runtime.diceOverlayController} />);
-      try {
-        await vi.waitFor(() => expect(player.container.textContent).toContain("disponível apenas para contas do tipo mestre"));
-        expect([...player.container.querySelectorAll('[aria-label="Destinos principais"] button')].some((button) => button.textContent?.includes("Criaturas"))).toBe(false);
-        expect(player.container.querySelector('[aria-labelledby="creature-catalog-title"]')).toBeNull();
-        expect(player.container.querySelector('[aria-labelledby="expanded-creature-catalog-title"]')).toBeNull();
-      } finally {
-        await player.unmount();
-      }
-
-      await membership.ensureAccount({ actorId, preferredCampaignRole: "master" });
-      const master = await mountRoute(<AppRouter initialPath="/creatures" navigate={() => undefined} registry={runtime.registry} diceOverlayController={runtime.diceOverlayController} />);
-      try {
-        await vi.waitFor(() => expect(master.container.querySelector('[aria-labelledby="expanded-creature-catalog-title"]')).toBeTruthy());
-        expect([...master.container.querySelectorAll('[aria-label="Destinos principais"] button')].some((button) => button.textContent?.includes("Criaturas"))).toBe(false);
-        expect(window.location.pathname).toBe("/journey/creatures");
-        expect([...master.container.querySelectorAll('[role="tab"]')].some((tab) => tab.textContent === "Criaturas")).toBe(true);
-        expect(master.container.textContent).toContain("Criar e revisar criaturas da campanha");
-      } finally {
-        await master.unmount();
+      for (const role of ["player", "master"] as const) {
+        await membership.ensureAccount({ actorId, preferredCampaignRole: role });
+        for (const path of ["/creatures", "/journey/creatures"]) {
+          const mounted = await mountRoute(<AppRouter initialPath={path} navigate={() => undefined} registry={runtime.registry} diceOverlayController={runtime.diceOverlayController} />);
+          try {
+            await vi.waitFor(() => expect(window.location.pathname).toBe("/journey/npcs"));
+            expect([...mounted.container.querySelectorAll('[role="tab"]')].some((tab) => tab.textContent === "Criaturas")).toBe(false);
+            expect(mounted.container.querySelector('[aria-labelledby="expanded-creature-catalog-title"]')).toBeNull();
+            expect([...mounted.container.querySelectorAll('[aria-label="Destinos principais"] button')].some((button) => button.textContent?.includes("Criaturas"))).toBe(false);
+          } finally { await mounted.unmount(); }
+        }
       }
     } finally {
       window.history.replaceState({}, "", originalUrl);
@@ -338,31 +328,6 @@ describe("AppRouter", () => {
       runtime.database.close();
       vi.unstubAllGlobals();
     }
-  });
-
-  it("adota o bloco ampliado completo e rejeita duplicata antes de salvar", async () => {
-    const creature = {
-      id: asEntityId("expanded.test-beast"),
-      name: "Besta Expandida de Teste",
-      creatureType: "beast" as const,
-      size: "medium" as const,
-      armorClass: 13,
-      hitPoints: { average: 11, hitDice: "2d8+2" },
-      speeds: { walkCm: 900 as never },
-      abilityScores: { str: 12, dex: 15, con: 12, int: 3, wis: 12, cha: 6 },
-      challengeRating: { numerator: 1, denominator: 4 },
-      sourceRefs: [],
-    } satisfies CreatureStatBlock;
-    const campaignId = asUuid("00000000-0000-4000-8000-00000000ca77");
-    const create = vi.fn(async () => ok({} as CreatureRecord));
-    const service = { create };
-    const adopted = await adoptExpandedCreatureIntoCampaign({ service, campaignId, existing: [creature], creature });
-    expect(adopted.ok).toBe(true);
-    expect(create).toHaveBeenCalledWith(campaignId, expect.objectContaining({ kind: "animal", statBlock: creature, hitPoints: "11 (2d8+2)", armorClass: "13" }));
-
-    const duplicate = await adoptExpandedCreatureIntoCampaign({ service, campaignId, existing: [creature, { ...creature }], creature });
-    expect(duplicate.ok).toBe(false);
-    expect(create).toHaveBeenCalledTimes(1);
   });
 
   it("conecta conta às rotas reais de colaboração e configurações", async () => {

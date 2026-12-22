@@ -161,10 +161,26 @@ tbody tr:hover { background: color-mix(in srgb, var(--color-primary) 7%, transpa
 .addList { display: grid; gap: .35rem; max-height: min(55vh, 28rem); margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .addOption { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; width: 100%; min-height: 2.9rem; padding: .35rem .6rem; background: linear-gradient(180deg, rgba(20, 24, 26, .9), rgba(10, 12, 13, .95)); border: 1px solid color-mix(in srgb, var(--color-border) 40%, transparent); border-radius: 4px; color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
 .addOption:hover, .addOption:focus-visible { border-color: var(--color-secondary); outline: none; }
-.addOptionName { grid-column: 1; font-size: .95rem; }
+.addOptionName { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; min-width: 0; overflow-wrap: anywhere; font-size: .95rem; }
 .addOptionMeta { grid-column: 1; color: var(--color-text-muted); font-size: .75rem; }
 .addOptionAction { grid-column: 2; grid-row: 1 / span 2; display: grid; place-items: center; width: 1.8rem; height: 1.8rem; color: var(--color-on-primary); background: var(--color-primary); border-radius: 50%; font-weight: 700; }
 @media (max-width: 480px) {
   .addFilters { grid-template-columns: minmax(0, 1fr) 4.2rem; }
   .addFilters .addField:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
 }
+
+.customFooter { display: grid; gap: var(--spacing-sm); margin-top: var(--spacing-md); padding-top: var(--spacing-md); border-top: 1px dashed var(--color-border); }
+.customPrompt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing-sm); }
+.customPrompt p { margin: 0; }
+.proposalList summary { cursor: pointer; color: var(--color-primary); font-size: .85rem; }
+.proposalList ul { display: grid; gap: .35rem; margin: var(--spacing-sm) 0 0; padding: 0; list-style: none; }
+.proposalList li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing-sm); font-size: .85rem; }
+.proposalList em { color: var(--color-text-muted); }
+
+.pendingPanel { display: grid; gap: var(--spacing-sm); padding: var(--spacing-lg); border: 1px dashed var(--color-border); border-radius: var(--radius-surface); background: color-mix(in srgb, var(--color-surface-raised) 55%, transparent); }
+.pendingList { display: grid; gap: var(--spacing-sm); margin: 0; padding: 0; list-style: none; }
+.pendingRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing-md); padding: var(--spacing-sm) var(--spacing-md); border: 1px solid var(--color-border); border-left: 3px solid var(--color-primary); border-radius: var(--radius-control); opacity: .88; }
+.pendingRow > div { display: grid; gap: .15rem; min-width: 0; }
+.pendingRow strong { overflow-wrap: anywhere; }
+
+.inactiveRow { opacity: .6; }

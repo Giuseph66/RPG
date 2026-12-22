@@ -19,6 +19,8 @@ export interface SessionPanelProps {
   readonly campaignId?: Uuid;
   readonly characters?: readonly SessionCharacterOption[];
   readonly npcs?: readonly NpcRecord[];
+  /** Jogador: o que ele sabe da categoria de cada criatura ("Animal · seu palpite"). Mestre não usa. */
+  readonly npcLabels?: Readonly<Record<string, string>>;
   /** Controls the master-only session commands while preserving read access for players. */
   readonly canManage?: boolean;
   readonly syncState?: SessionSyncState;

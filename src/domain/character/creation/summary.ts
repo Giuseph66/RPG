@@ -97,7 +97,13 @@ export interface SummaryLabels {
 }
 
 export function buildCreationSummary(input: CreationCatalogInput, draft: CharacterDraft, labels: SummaryLabels = {}): CreationSummary {
-  const { rulePack: pack, equipmentBundles } = asCreationCatalog(input);
+  const { rulePack: pack, equipmentBundles, optionalRulePacks } = asCreationCatalog(input);
+  // Especialização se reconhece pelo tipo da escolha, não pelo nome: o Astuto do Tasha ("ranger.canny.skill")
+  // dobra o bônus de uma perícia que você já tem; não é uma perícia nova, então não conflita com a da raça.
+  const expertiseChoiceIds = new Set<string>();
+  for (const feature of [...pack.features.values(), ...(optionalRulePacks ?? []).flatMap((optional) => optional.features ?? [])]) {
+    for (const choice of feature.choices ?? []) if (choice.kind === "expertise") expertiseChoiceIds.add(choice.id);
+  }
   const partial = draft.partial;
   const race = partial.raceRef ? pack.races.get(partial.raceRef.entityId) : undefined;
   const subrace = partial.subraceRef ? pack.subraces.get(partial.subraceRef.entityId) : undefined;
@@ -151,7 +157,7 @@ export function buildCreationSummary(input: CreationCatalogInput, draft: Charact
   for (const selection of partial.choices ?? []) {
     const ownerId = selection.choiceId.split(".")[0];
     const owner = owners.get(ownerId) ?? { kind: "choice" as const, name: ownerId };
-    const isExpertise = selection.choiceId.includes("expertise");
+    const isExpertise = expertiseChoiceIds.has(selection.choiceId) || selection.choiceId.includes("expertise");
     const isEquipment = /\.equipment$|\.equipment\./.test(selection.choiceId);
     for (const ref of selection.selectedIds) {
       const id = String(ref.entityId);

@@ -193,4 +193,29 @@ describe("compendium application", () => {
       expect(favorites.some((favorite) => favorite.exists && favorite.ref.kind === "static" && favorite.ref.category === category && favorite.ref.entityId === entityId)).toBe(true);
     }
   });
+
+  it("replaceGroup troca só o grupo: edição e troca de jornada não deixam entrada velha e o livro fica intacto", () => {
+    const service = createCompendiumService({ items: [item("equipment", "rope", "Corda de cânhamo", ["equipment", "adventuring-gear"])] });
+    const journey = (id: string, name: string): CompendiumCatalogItem => ({ ...item("equipment", id, name, ["campaign-item", "equipment", "weapon"], "Arma · +1 no dano"), origin: "campaign", aliases: ["item da jornada"] });
+    expect(service.replaceGroup("campaign-items", [journey("custom.item-a", "Lâmina do Corvo")])).toBe(true);
+    const found = service.search({ query: "lâmina" }).entries;
+    expect(found.map((entry) => entry.title)).toEqual(["Lâmina do Corvo"]);
+    expect(found[0]?.origin).toBe("campaign");
+    // Mesmo conteúdo: nada muda. Outra jornada: o item antigo some e o do livro continua.
+    expect(service.replaceGroup("campaign-items", [journey("custom.item-a", "Lâmina do Corvo")])).toBe(false);
+    expect(service.replaceGroup("campaign-items", [journey("custom.item-b", "Escudo Rúnico")])).toBe(true);
+    expect(service.search({ query: "lâmina" }).entries).toHaveLength(0);
+    expect(service.search({ query: "escudo rúnico" }).entries[0]?.origin).toBe("campaign");
+    expect(service.search({ query: "corda" }).entries[0]?.origin).toBeUndefined();
+    // Item editado reaparece com o nome novo; item da jornada entra nos atalhos Armas por causa da tag da categoria.
+    service.replaceGroup("campaign-items", [journey("custom.item-b", "Escudo Rúnico Menor")]);
+    expect(service.search({ query: "rúnico" }).entries.map((entry) => entry.title)).toEqual(["Escudo Rúnico Menor"]);
+    expect(service.search({ category: "weapons", query: "" }).entries.some((entry) => entry.origin === "campaign")).toBe(true);
+    // "item da jornada" encontra tudo do grupo; esvaziar remove.
+    expect(service.search({ query: "item da jornada" }).entries.map((entry) => entry.title)).toEqual(["Escudo Rúnico Menor"]);
+    expect(service.replaceGroup("campaign-items", [])).toBe(true);
+    expect(service.search({ query: "rúnico" }).entries).toHaveLength(0);
+    expect(service.getDetail({ rulesetId: ruleset.id, entityType: "equipment", entityId: "rope", version: ruleset.version }).ok).toBe(true);
+  });
 });
+

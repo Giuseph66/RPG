@@ -11,7 +11,7 @@
  */
 
 export const DB_NAME = "rpg-companion";
-export const DB_VERSION = 6;
+export const DB_VERSION = 8;
 
 export const STORE_NAMES = {
   characters: "characters",
@@ -33,6 +33,9 @@ export const STORE_NAMES = {
   sightings: "sightings",
   guesses: "guesses",
   proposals: "proposals",
+  itemProposals: "itemProposals",
+  campaignItems: "campaignItems",
+  markers: "markers",
 } as const;
 
 export type StoreName = (typeof STORE_NAMES)[keyof typeof STORE_NAMES];
@@ -143,7 +146,7 @@ const STORE_SPECS: readonly StoreSpec[] = [
       { name: "updatedAt", keyPath: "updatedAt" },
     ],
   },
-  ...([STORE_NAMES.creatures, STORE_NAMES.sightings, STORE_NAMES.guesses, STORE_NAMES.proposals] as const).map((name): StoreSpec => ({
+  ...([STORE_NAMES.creatures, STORE_NAMES.sightings, STORE_NAMES.guesses, STORE_NAMES.proposals, STORE_NAMES.itemProposals, STORE_NAMES.campaignItems, STORE_NAMES.markers] as const).map((name): StoreSpec => ({
     name,
     keyPath: "id",
     indexes: [{ name: "campaignId", keyPath: "campaignId" }],
@@ -220,4 +223,6 @@ export function applySchema(db: IDBDatabase, oldVersion: number): void {
     for (const name of [STORE_NAMES.creatures, STORE_NAMES.sightings, STORE_NAMES.guesses] as const) createStore(db, name);
   }
   if (oldVersion < 6) createStore(db, STORE_NAMES.proposals);
+  if (oldVersion < 7) for (const name of [STORE_NAMES.itemProposals, STORE_NAMES.campaignItems] as const) createStore(db, name);
+  if (oldVersion < 8) createStore(db, STORE_NAMES.markers);
 }

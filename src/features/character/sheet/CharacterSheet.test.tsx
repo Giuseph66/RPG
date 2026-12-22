@@ -224,6 +224,16 @@ describe("CharacterSheet", () => {
     await mounted.unmount();
   });
 
+  it("grava a preferência de ocultar antecedente", async () => {
+    const onDraftChange = vi.fn();
+    const mounted = await mount(<CharacterSheet character={minimalCharacter} derived={derived} initialView="expanded" onDraftChange={onDraftChange} />);
+    const checkbox = [...mounted.container.querySelectorAll("label")].find((label) => label.textContent?.includes("Ocultar antecedente"))?.querySelector("input");
+    expect(checkbox).toBeTruthy();
+    await click(checkbox as HTMLInputElement);
+    expect(onDraftChange).toHaveBeenLastCalledWith({ sheetDisplay: expect.objectContaining({ hideBackground: true }) });
+    await mounted.unmount();
+  });
+
   it("oculta o painel de raça (linhas de raça) quando a raça some do cabeçalho, mantendo talentos", async () => {
     const traitRows = [
       { label: "Raça", value: "Humano variante", race: true as const },
@@ -273,6 +283,42 @@ describe("CharacterSheet", () => {
     expect(error.mock.calls.some(([message]) => String(message).includes("same key"))).toBe(false);
     await mounted.unmount();
     error.mockRestore();
+  });
+
+  it("conta magias e truques extras de Fada e Tasha sem consumir escolhas do patrulheiro", async () => {
+    const ref = (id: string) => ({ rulesetId: minimalCharacter.rulesetRef.id, entityId: asEntityId(id) });
+    const source = (id: string, grantingId: string, spells: string[]) => ({
+      id: asUuid(id), grantingRef: ref(grantingId), ability: "wis" as const,
+      knownSpellRefs: spells.map(ref), preparedSpellRefs: [], spellbookRefs: [], resourcePoolIds: [],
+    });
+    const ranger = source("88888888-8888-4888-8888-888888888888", "ranger", ["normal-1", "normal-2", "normal-3", "fogo-das-fadas", "maos-magicas"]);
+    const fairy = source("77777777-7777-4777-8777-777777777777", "fairy.magic-druidcraft", ["druidismo"]);
+    const awareness = source("66666666-6666-4666-8666-666666666666", "ranger.primal-awareness", ["falar-com-animais"]);
+    const spellOptions = [
+      ...["normal-1", "normal-2", "normal-3", "fogo-das-fadas", "maos-magicas", "druidismo", "falar-com-animais"].map((id) => ({
+        ref: ref(id), name: id, level: ["maos-magicas", "druidismo"].includes(id) ? 0 : 1,
+        school: "evocation", ritual: false, concentration: false, classes: ["ranger"],
+        bonusKnownClassIds: ["fogo-das-fadas", "maos-magicas"].includes(id) ? ["ranger"] : undefined,
+      })),
+    ];
+    const character = withCharacter({
+      classes: [{ classId: asEntityId("ranger"), subclassId: asEntityId("swarmkeeper"), level: 3, choices: [] }],
+      castingSources: [ranger, fairy, awareness],
+    });
+    const service = { update: vi.fn(() => ({ ok: true as const, value: character })), save: vi.fn(async () => ({ ok: true as const, value: character.revision })), retry: vi.fn(), flush: vi.fn() };
+    const mounted = await mount(<CharacterSheet character={character} derived={derived} spellOptions={spellOptions} service={service} />);
+    expect(mounted.container.querySelector('section[aria-label="Truques"] h3')?.textContent).toContain("2/2");
+    expect(mounted.container.querySelector('section[aria-label="Magias"] h3')?.textContent).toContain("5/5");
+    const manage = [...mounted.container.querySelectorAll("button")].find((button) => button.textContent?.includes("Gerenciar"));
+    await click(manage as HTMLElement);
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    for (const id of ["druidismo", "maos-magicas", "fogo-das-fadas", "falar-com-animais"]) {
+      const label = [...dialog.querySelectorAll("label")].find((entry) => entry.querySelector("input")?.nextElementSibling?.textContent === id);
+      expect(label?.querySelector("input")?.disabled).toBe(true);
+      expect(label?.querySelector("input")?.checked).toBe(true);
+    }
+    expect(dialog.textContent).toContain("Magia extra concedida");
+    await mounted.unmount();
   });
 
   it("consolida a ficha de Bromm multiclasse sem perder magias fixas do Domínio da Vida", async () => {

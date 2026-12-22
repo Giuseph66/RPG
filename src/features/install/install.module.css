@@ -1,0 +1,46 @@
+/* Convite para instalar o app: vidro líquido flutuando acima do D20 e da barra de baixo.
+   Fica abaixo das modais de propósito, e só existe no celular e no tablet. */
+.card { position: fixed; z-index: var(--z-floating-action); right: var(--spacing-md); bottom: calc(env(safe-area-inset-bottom) + 7.5rem); left: var(--spacing-md); display: flex; flex-direction: column; box-sizing: border-box; max-width: 26rem; max-height: calc(100dvh - 13rem - env(safe-area-inset-bottom)); margin-inline: auto; padding: var(--spacing-md); overflow: hidden; color: var(--color-text); animation: invite-in 480ms cubic-bezier(.22, 1.2, .36, 1) both; }
+.card[data-leaving] { animation: invite-out 200ms cubic-bezier(.4, 0, 1, 1) both; pointer-events: none; }
+/* Um único brilho dourado na chegada, como nos avisos. */
+.card::after { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(105deg, transparent 38%, color-mix(in srgb, var(--color-secondary) 38%, transparent) 50%, transparent 62%) 130% 0 / 260% 100% no-repeat; content: ""; pointer-events: none; animation: invite-sweep 1.1s .4s ease-out both; }
+
+.head { display: flex; flex: 0 0 auto; align-items: flex-start; gap: var(--spacing-md); }
+.appIcon { flex: 0 0 auto; width: 3.5rem; height: 3.5rem; border-radius: .85rem; box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-secondary) 45%, transparent), 0 6px 18px rgba(0, 0, 0, .5), 0 0 22px color-mix(in srgb, var(--color-hp) 22%, transparent); }
+.copy { flex: 1 1 auto; min-width: 0; padding-top: .1rem; }
+.title { margin: 0; color: var(--color-text); font: 600 1.02rem/1.25 var(--typography-heading-font-family); }
+.description { margin: .2rem 0 0; font-size: .95rem; line-height: 1.35; }
+.close { flex: 0 0 auto; margin: calc(var(--spacing-sm) * -1) calc(var(--spacing-sm) * -1) 0 calc(var(--spacing-sm) * -1); color: var(--color-text); }
+
+/* Com pouca altura só os passos rolam: o título, o X e o botão ficam sempre à vista. */
+.reveal { display: grid; flex: 0 1 auto; min-height: 0; grid-template-rows: 0fr; visibility: hidden; opacity: 0; transition: grid-template-rows 280ms var(--motion-easing), opacity var(--motion-transition) var(--motion-easing), visibility 0s 280ms; }
+.reveal[data-open] { grid-template-rows: 1fr; visibility: visible; opacity: 1; transition-delay: 0s; }
+.revealInner { min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.revealInner::-webkit-scrollbar { display: none; }
+.steps { display: grid; margin: var(--spacing-md) 0 0; padding: 0; border-top: 1px solid color-mix(in srgb, var(--color-secondary) 24%, transparent); list-style: none; }
+.step { display: flex; align-items: center; gap: var(--spacing-md); min-height: var(--size-touch-target); padding: var(--spacing-sm) 0; }
+.step + .step { border-top: 1px solid color-mix(in srgb, var(--color-secondary) 14%, transparent); }
+.stepIcon { display: grid; flex: 0 0 auto; place-items: center; width: 2.25rem; height: 2.25rem; margin-inline: .625rem; color: var(--color-secondary); background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--color-secondary) 30%, transparent), transparent 70%); border: 1px solid color-mix(in srgb, var(--color-secondary) 55%, transparent); border-radius: .7rem; }
+.stepText { min-width: 0; line-height: 1.3; }
+.stepText strong { color: var(--color-secondary); font-weight: 700; }
+.stepText small { display: block; margin-top: .1rem; color: color-mix(in srgb, var(--color-text) 78%, var(--color-text-muted)); font-size: .84rem; }
+.note { margin: var(--spacing-sm) 0 0; color: color-mix(in srgb, var(--color-text) 78%, var(--color-text-muted)); font-size: .88rem; line-height: 1.35; }
+
+.actions { display: grid; flex: 0 0 auto; margin-top: var(--spacing-md); }
+.actions .action { width: 100%; border-radius: .8rem; font-size: 1rem; }
+.action > span { display: inline-flex; align-items: center; justify-content: center; gap: var(--spacing-sm); }
+.caret { transition: transform var(--motion-transition) var(--motion-easing); }
+.caret[data-open] { transform: rotate(180deg); }
+
+/* No chat a caixa de escrever ocupa o rodapé, com ou sem as barras: o convite espera a pessoa sair de lá. */
+:global(body:has([data-dice-hidden])) .card { display: none; }
+/* A partir daqui o menu fica na lateral e não há D20 flutuante. */
+@media (min-width: 768px) { .card { right: max(var(--spacing-xl), env(safe-area-inset-right)); bottom: calc(env(safe-area-inset-bottom) + var(--spacing-xl)); left: auto; width: 24rem; } }
+/* Celular deitado: pouca altura, então encosta mais embaixo. */
+@media (max-height: 480px) { .card { bottom: calc(env(safe-area-inset-bottom) + var(--size-nav-height) + var(--spacing-sm)); max-height: calc(100dvh - var(--size-nav-height) - var(--spacing-xl)); } }
+@media (max-height: 480px) and (min-width: 768px) { .card { bottom: calc(env(safe-area-inset-bottom) + var(--spacing-sm)); max-height: calc(100dvh - var(--spacing-xl)); } }
+
+@keyframes invite-in { from { opacity: 0; transform: translate3d(0, 1.75rem, 0) scale(.97); } }
+@keyframes invite-out { to { opacity: 0; transform: translate3d(0, 1.25rem, 0) scale(.98); } }
+@keyframes invite-sweep { to { background-position: -60% 0; } }
+@media (prefers-reduced-motion: reduce) { .card, .card[data-leaving] { animation: none; } .card::after { content: none; } .reveal, .caret { transition: none; } }

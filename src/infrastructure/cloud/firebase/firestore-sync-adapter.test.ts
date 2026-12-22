@@ -268,6 +268,47 @@ describe("FirebaseFirestoreSyncAdapter", () => {
     expect(fake.setCalls[0]).toMatchObject({ data: { ownerUid: "master-1", status: "active", revision: 1 } });
   });
 
+  it("mescla a edição do jogador com a do mestre gravada ao mesmo tempo, sem conflito nem perda", async () => {
+    const path = `campaigns/${campaignId}/characters/${characterId}`;
+    const fake = fakeFirestore({ [path]: { id: characterId, campaignId, ownerUid: "player-1", schemaVersion: 1, revision: 6, createdAt: "criada", hp: { current: 3, temp: 0 }, inventory: [], notes: "antiga", operationId: "do-mestre" } });
+    const adapter = new FirebaseFirestoreSyncAdapter({ firestore: {} as never, ownerUid: "player-1", deps: fake.deps as never });
+    const result = await adapter.apply(operation({
+      aggregateType: "character", aggregateId: characterId, baseRevision: asRevision(5), changedFields: ["inventory", "notes"],
+      payload: { id: characterId, campaignId, schemaVersion: 1, revision: 6, hp: { current: 10, temp: 0 }, inventory: [{ id: "corda" }] },
+    }));
+    // Revisão acima das duas: os dois aparelhos (ambos na 6) recebem o resultado pelo tempo real.
+    expect(result).toEqual({ ok: true, value: { kind: "acked", remoteRevision: asRevision(7) } });
+    expect(fake.documents.get(path)).toMatchObject({ revision: 7, ownerUid: "player-1", createdAt: "criada", hp: { current: 3, temp: 0 }, inventory: [{ id: "corda" }] });
+    expect(fake.documents.get(path)).not.toHaveProperty("notes");
+  });
+
+  it("sessão editada em dois aparelhos: guarda os dois textos e não perde as gravações seguintes", async () => {
+    const path = `campaigns/${campaignId}/sessions/${sessionId}`;
+    const fake = fakeFirestore({ [path]: { id: sessionId, campaignId, ownerUid: "master-1", schemaVersion: 1, revision: 9, title: "Do tablet", notes: "Texto do tablet", status: "planned" } });
+    const adapter = new FirebaseFirestoreSyncAdapter({ firestore: {} as never, ownerUid: "master-1", deps: fake.deps as never });
+    const send = (id: string, baseRevision: number, changedFields: string[], payload: object, textBase?: Record<string, string>) => adapter.apply(operation({
+      operationId: asCommandId(id), aggregateType: "session", aggregateId: `${campaignId}/${sessionId}` as never, baseRevision: asRevision(baseRevision), changedFields, ...(textBase ? { textBase } : {}),
+      payload: { id: sessionId, campaignId, schemaVersion: 1, revision: baseRevision + 1, title: "Velho", ...payload } as never,
+    }));
+    await send("s1", 4, ["notes"], { notes: "Do celular", status: "planned" }, { notes: "" });
+    await send("s2", 5, ["notes"], { notes: "Do celular, completo", status: "planned" }, { notes: "Do celular" });
+    const last = await send("s3", 6, ["status"], { notes: "Do celular, completo", status: "active" });
+    expect(last).toMatchObject({ ok: true, value: { kind: "acked", remoteRevision: 12 } });
+    expect(fake.documents.get(path)).toMatchObject({ title: "Do tablet", status: "active", notes: "Texto do tablet\n\n— Escrito em outro aparelho —\nDo celular, completo" });
+  });
+
+  it("mantém o conflito quando a Forma Selvagem começou ou terminou do outro lado", async () => {
+    const path = `campaigns/${campaignId}/characters/${characterId}`;
+    const fake = fakeFirestore({ [path]: { id: characterId, campaignId, ownerUid: "player-1", schemaVersion: 1, revision: 6, hp: { current: 3, temp: 0 } } });
+    const adapter = new FirebaseFirestoreSyncAdapter({ firestore: {} as never, ownerUid: "master-1", deps: fake.deps as never });
+    const result = await adapter.apply(operation({
+      aggregateType: "character", aggregateId: characterId, baseRevision: asRevision(5), changedFields: ["transformation"],
+      payload: { id: characterId, campaignId, schemaVersion: 1, revision: 6, hp: { current: 3, temp: 0 }, transformation: { formHp: { current: 4, temp: 0 } } },
+    }));
+    expect(result).toMatchObject({ ok: true, value: { kind: "conflict" } });
+    expect(fake.setCalls).toHaveLength(0);
+  });
+
   it("retorna snapshot e motivo no conflito sem escrever", async () => {
     const fake = fakeFirestore({ [`campaigns/${campaignId}`]: { revision: 2, name: "Remota" } });
     const adapter = new FirebaseFirestoreSyncAdapter({ firestore: {} as never, ownerUid: "master-1", deps: fake.deps as never });
@@ -656,3 +697,35 @@ describe("FirebaseFirestoreSyncAdapter", () => {
     expect(result).toEqual({ ok: false, error: expect.objectContaining({ code: "remote-network", retryable: true }) });
   });
 });
+
+describe("cópia de garantia da ficha", () => {
+  const path = `users/player-1/characters/${characterId}`;
+  const copy = (revision: number) => operation({
+    operationId: asCommandId(`character-private-copy:player-1:${characterId}:${revision}`),
+    aggregateType: "character",
+    aggregateId: characterId,
+    baseRevision: asRevision(revision),
+    scope: { ownerUid: asAccountId("player-1") },
+    payload: { id: characterId, revision, name: "Heroína", ownerUid: "player-1", schemaVersion: 1 },
+  });
+
+  it("não regrava quando a conta já tem essa revisão ou uma mais nova", async () => {
+    for (const stored of [5, 9]) {
+      const fake = fakeFirestore({ [path]: { id: characterId, ownerUid: "player-1", revision: stored } });
+      const adapter = new FirebaseFirestoreSyncAdapter({ firestore: {} as never, ownerUid: "player-1", deps: fake.deps as never });
+      expect(await adapter.apply(copy(5))).toMatchObject({ ok: true, value: { kind: "acked", remoteRevision: stored } });
+      expect(fake.setCalls).toHaveLength(0);
+    }
+  });
+
+  it("grava quando a conta ainda não tem a cópia ou ela está atrasada", async () => {
+    for (const initial of [{}, { [path]: { id: characterId, ownerUid: "player-1", revision: 2 } }] as Record<string, Record<string, unknown>>[]) {
+      const fake = fakeFirestore(initial);
+      const adapter = new FirebaseFirestoreSyncAdapter({ firestore: {} as never, ownerUid: "player-1", deps: fake.deps as never });
+      expect(await adapter.apply(copy(5))).toMatchObject({ ok: true, value: { kind: "acked" } });
+      expect(fake.setCalls).toHaveLength(1);
+      expect(fake.setCalls[0]!.path).toBe(path);
+    }
+  });
+});
+

@@ -93,6 +93,7 @@ export function materializeCharacter(input: CreationCatalogInput, draft: Charact
     ...(draft.partial.selectedSupplementIds?.length ? { selectedSupplementIds: draft.partial.selectedSupplementIds } : {}),
     ...(draft.partial.optionalRuleSelections?.length ? { optionalRuleSelections: draft.partial.optionalRuleSelections } : {}),
     name: partial.name?.trim() || "Aventureiro sem nome", ...(partial.playerName === undefined ? {} : { playerName: partial.playerName }), raceRef: partial.raceRef, ...(partial.subraceRef ? { subraceRef: partial.subraceRef } : {}), ...(partial.backgroundRef ? { backgroundRef: partial.backgroundRef } : {}),
+    ...(partial.alignment ? { alignment: partial.alignment } : {}),
     appearance: partial.appearance ?? "", personalityTraits: partial.personalityTraits ?? [], ideals: partial.ideals ?? [], bonds: partial.bonds ?? [], flaws: partial.flaws ?? [], history: partial.history ?? "",
     classes: [levelClass], abilityGeneration, choices: partial.choices ?? [], progressionHistory: [{ id: hpGainId, classId: classDefinition.id, level: 1, hitPointGain: { kind: "first-level-max", amount: classDefinition.hitDie }, choices: [], recordedAt: now }],
     xp: 0, inspiration: false, hp: { current: classDefinition.hitDie, temp: 0 }, hitDiceSpent: [{ classId: classDefinition.id, hitDie: classDefinition.hitDie, spent: 0 }], deathSaves: { successes: 0, failures: 0, stable: false }, conditions: [],

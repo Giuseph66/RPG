@@ -467,11 +467,14 @@ export class CampaignApplicationService {
 }
 
 /**
- * Escolhe uma campanha persistida quando não existe preferência de seleção no contrato de
- * settings. A ordenação não depende da ordem de `getAll()` do adapter: atualização mais recente,
- * depois criação mais recente e, por fim, ID ascendente para desempate estável.
+ * Escolhe a campanha a restaurar. Se a preferência salva (`preferredId`) existir na lista, ela
+ * vence. Caso contrário, ou sem preferência, usa a regra de fallback: a ordenação não depende da
+ * ordem de `getAll()` do adapter: atualização mais recente, depois criação mais recente e, por
+ * fim, ID ascendente para desempate estável.
  */
-export function chooseCampaignForRestore(campaigns: readonly Campaign[]): Campaign | undefined {
+export function chooseCampaignForRestore(campaigns: readonly Campaign[], preferredId?: Uuid): Campaign | undefined {
+  const preferred = preferredId === undefined ? undefined : campaigns.find((campaign) => campaign.id === preferredId);
+  if (preferred) return preferred;
   return [...campaigns].sort((left, right) => {
     const updated = right.updatedAt.localeCompare(left.updatedAt);
     if (updated !== 0) return updated;

@@ -22,7 +22,8 @@ export function friendlyName(name: string): string {
 
 /** Resumo de PV no formato do campo livre do elenco, ex.: “11 (2d8+2)”. */
 function hitPointsText(block: CreatureStatBlock): string {
-  return `${block.hitPoints.average}${block.hitPoints.hitDice ? ` (${block.hitPoints.hitDice})` : ""}`;
+  // Só a média: PV é número; os dados de vida continuam no bloco estatístico copiado.
+  return String(block.hitPoints.average);
 }
 
 /** Nomes das ações e traços, para preencher “Habilidades e magias” sem copiar texto de regras. */

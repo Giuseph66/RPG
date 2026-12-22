@@ -8,6 +8,8 @@ import { type Campaign, type JournalEntry, type MapRecord } from "./campaign";
 import { type Character } from "./character";
 import { type DiceRoll } from "./dice";
 import { type CreatureGuess, type CreatureProposal, type CreatureRecord, type CreatureSighting } from "@domain/campaign/creatures";
+import { type CampaignItem, type ItemProposal } from "@domain/campaign/items";
+import { type CampaignSession } from "@domain/session";
 
 export const BACKUP_FORMAT_VERSION = 1;
 
@@ -43,6 +45,10 @@ export interface BackupRecords {
   readonly sightings?: readonly CreatureSighting[];
   readonly guesses?: readonly CreatureGuess[];
   readonly proposals?: readonly CreatureProposal[];
+  readonly itemProposals?: readonly ItemProposal[];
+  readonly campaignItems?: readonly CampaignItem[];
+  /** Sessões da campanha (anotações, presença e combates). Opcional: backups antigos não têm. */
+  readonly sessions?: readonly CampaignSession[];
 }
 
 export interface BackupEnvelope {

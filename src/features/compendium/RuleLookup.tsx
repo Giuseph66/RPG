@@ -33,6 +33,7 @@ type BindRule = (query: RuleQuery | undefined) => RuleHintProps;
 const NO_RULE: BindRule = () => ({});
 const RuleHintContext = createContext<BindRule>(NO_RULE);
 const RuleDetailsContext = createContext<(query: RuleQuery) => boolean>(() => false);
+const RuleContentContext = createContext<RuleLookup | undefined>(undefined);
 
 const LONG_PRESS_MS = 450;
 const MOVE_TOLERANCE_PX = 10;
@@ -109,7 +110,9 @@ export function RuleLookupProvider({ lookup, children }: { readonly lookup?: Rul
   return (
     <RuleHintContext.Provider value={value}>
       <RuleDetailsContext.Provider value={openDetails}>
+        <RuleContentContext.Provider value={lookup}>
         {children}
+        </RuleContentContext.Provider>
         {detail ? (
           <AppModal open title="Regra" titleClassName={styles.modalTitle} closeClassName={styles.detailClose} className={styles.detailModal} onClose={() => setDetail(undefined)}>
             <CompendiumDetailPanel detail={detail} />
@@ -123,6 +126,11 @@ export function RuleLookupProvider({ lookup, children }: { readonly lookup?: Rul
 /** Retorna `rule(query)` → props para espalhar no elemento; sem provider, não faz nada. */
 export function useRuleHint(): BindRule {
   return useContext(RuleHintContext);
+}
+
+/** Função que devolve o texto da regra do compêndio (sem abrir janela); undefined fora do provider ou sem catálogo. */
+export function useRuleLookup(): RuleLookup | undefined {
+  return useContext(RuleContentContext);
 }
 
 /** Abre os detalhes da regra por clique; retorna false quando ela não está no catálogo. */

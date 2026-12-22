@@ -1,0 +1,2954 @@
+[
+  {
+    "id": "subclasse-barbaro-caminho-do-guardiao-ancestral",
+    "nome": "Caminho do Guardião Ancestral",
+    "classe": "Bárbaro",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        9,
+        10
+      ],
+      "paginas_pdf": [
+        8,
+        9
+      ]
+    },
+    "arquivo_categoria": "categorias/barbaro.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Protetor ancestral",
+        "fonte": {
+          "paginas_livro": [
+            9,
+            10
+          ],
+          "paginas_pdf": [
+            8,
+            9
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Escudo espiritual",
+        "fonte": {
+          "paginas_livro": [
+            9,
+            10
+          ],
+          "paginas_pdf": [
+            8,
+            9
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 10,
+        "nome": "Consultar os espíritos",
+        "fonte": {
+          "paginas_livro": [
+            9,
+            10
+          ],
+          "paginas_pdf": [
+            8,
+            9
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 14,
+        "nome": "Ancestrais vingativos",
+        "fonte": {
+          "paginas_livro": [
+            9,
+            10
+          ],
+          "paginas_pdf": [
+            8,
+            9
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-barbaro-caminho-do-arauto-da-tempestade",
+    "nome": "Caminho do Arauto da Tempestade",
+    "classe": "Bárbaro",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        10,
+        11
+      ],
+      "paginas_pdf": [
+        9,
+        10
+      ]
+    },
+    "arquivo_categoria": "categorias/barbaro.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Aura da tempestade",
+        "fonte": {
+          "paginas_livro": [
+            10,
+            11
+          ],
+          "paginas_pdf": [
+            9,
+            10
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Alma da tempestade",
+        "fonte": {
+          "paginas_livro": [
+            10,
+            11
+          ],
+          "paginas_pdf": [
+            9,
+            10
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 10,
+        "nome": "Tempestade protetora",
+        "fonte": {
+          "paginas_livro": [
+            10,
+            11
+          ],
+          "paginas_pdf": [
+            9,
+            10
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 14,
+        "nome": "Tempestade furiosa",
+        "fonte": {
+          "paginas_livro": [
+            10,
+            11
+          ],
+          "paginas_pdf": [
+            9,
+            10
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-barbaro-caminho-do-fanatico",
+    "nome": "Caminho do Fanático",
+    "classe": "Bárbaro",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        11
+      ],
+      "paginas_pdf": [
+        10
+      ]
+    },
+    "arquivo_categoria": "categorias/barbaro.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Fúria divina",
+        "fonte": {
+          "paginas_livro": [
+            11
+          ],
+          "paginas_pdf": [
+            10
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Guerreiro dos deuses",
+        "fonte": {
+          "paginas_livro": [
+            11
+          ],
+          "paginas_pdf": [
+            10
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Foco fanático",
+        "fonte": {
+          "paginas_livro": [
+            11
+          ],
+          "paginas_pdf": [
+            10
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 10,
+        "nome": "Presença zelosa",
+        "fonte": {
+          "paginas_livro": [
+            11
+          ],
+          "paginas_pdf": [
+            10
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 14,
+        "nome": "Fúria além da morte",
+        "fonte": {
+          "paginas_livro": [
+            11
+          ],
+          "paginas_pdf": [
+            10
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-bardo-colegio-do-glamour",
+    "nome": "Colégio do Glamour",
+    "classe": "Bardo",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        14,
+        15
+      ],
+      "paginas_pdf": [
+        13,
+        14
+      ]
+    },
+    "arquivo_categoria": "categorias/bardo.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Manto da inspiração",
+        "fonte": {
+          "paginas_livro": [
+            14,
+            15
+          ],
+          "paginas_pdf": [
+            13,
+            14
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Performance deslumbrante",
+        "fonte": {
+          "paginas_livro": [
+            14,
+            15
+          ],
+          "paginas_pdf": [
+            13,
+            14
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Manto da majestade",
+        "fonte": {
+          "paginas_livro": [
+            14,
+            15
+          ],
+          "paginas_pdf": [
+            13,
+            14
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 14,
+        "nome": "Majestade inquebrável",
+        "fonte": {
+          "paginas_livro": [
+            14,
+            15
+          ],
+          "paginas_pdf": [
+            13,
+            14
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-bardo-colegio-das-espadas",
+    "nome": "Colégio das Espadas",
+    "classe": "Bardo",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        15,
+        16
+      ],
+      "paginas_pdf": [
+        14,
+        15
+      ]
+    },
+    "arquivo_categoria": "categorias/bardo.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Proficiência bônus",
+        "fonte": {
+          "paginas_livro": [
+            15,
+            16
+          ],
+          "paginas_pdf": [
+            14,
+            15
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Estilo de luta",
+        "fonte": {
+          "paginas_livro": [
+            15,
+            16
+          ],
+          "paginas_pdf": [
+            14,
+            15
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Floreio de lâminas",
+        "fonte": {
+          "paginas_livro": [
+            15,
+            16
+          ],
+          "paginas_pdf": [
+            14,
+            15
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Ataque extra",
+        "fonte": {
+          "paginas_livro": [
+            15,
+            16
+          ],
+          "paginas_pdf": [
+            14,
+            15
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 14,
+        "nome": "Floreio do mestre",
+        "fonte": {
+          "paginas_livro": [
+            15,
+            16
+          ],
+          "paginas_pdf": [
+            14,
+            15
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-bardo-colegio-dos-sussurros",
+    "nome": "Colégio dos Sussurros",
+    "classe": "Bardo",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        16
+      ],
+      "paginas_pdf": [
+        15
+      ]
+    },
+    "arquivo_categoria": "categorias/bardo.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Lâminas psíquicas",
+        "fonte": {
+          "paginas_livro": [
+            16
+          ],
+          "paginas_pdf": [
+            15
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Palavras de terror",
+        "fonte": {
+          "paginas_livro": [
+            16
+          ],
+          "paginas_pdf": [
+            15
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Manto dos sussurros",
+        "fonte": {
+          "paginas_livro": [
+            16
+          ],
+          "paginas_pdf": [
+            15
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 14,
+        "nome": "Conhecimento das sombras",
+        "fonte": {
+          "paginas_livro": [
+            16
+          ],
+          "paginas_pdf": [
+            15
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-bruxo-celestial",
+    "nome": "Celestial",
+    "classe": "Bruxo",
+    "nivel_escolha": 1,
+    "fonte": {
+      "paginas_livro": [
+        18,
+        19
+      ],
+      "paginas_pdf": [
+        17,
+        18
+      ]
+    },
+    "arquivo_categoria": "categorias/bruxo.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 1,
+        "nome": "Lista de magias expandida",
+        "fonte": {
+          "paginas_livro": [
+            18,
+            19
+          ],
+          "paginas_pdf": [
+            17,
+            18
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 1,
+        "nome": "Truques adicionais",
+        "fonte": {
+          "paginas_livro": [
+            18,
+            19
+          ],
+          "paginas_pdf": [
+            17,
+            18
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 1,
+        "nome": "Iluminação curativa",
+        "fonte": {
+          "paginas_livro": [
+            18,
+            19
+          ],
+          "paginas_pdf": [
+            17,
+            18
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Alma radiante",
+        "fonte": {
+          "paginas_livro": [
+            18,
+            19
+          ],
+          "paginas_pdf": [
+            17,
+            18
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 10,
+        "nome": "Resiliência celestial",
+        "fonte": {
+          "paginas_livro": [
+            18,
+            19
+          ],
+          "paginas_pdf": [
+            17,
+            18
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 14,
+        "nome": "Vingança ardente",
+        "fonte": {
+          "paginas_livro": [
+            18,
+            19
+          ],
+          "paginas_pdf": [
+            17,
+            18
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-bruxo-lamina-maldita",
+    "nome": "Lâmina Maldita",
+    "classe": "Bruxo",
+    "nivel_escolha": 1,
+    "fonte": {
+      "paginas_livro": [
+        19,
+        20
+      ],
+      "paginas_pdf": [
+        18,
+        19
+      ]
+    },
+    "arquivo_categoria": "categorias/bruxo.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 1,
+        "nome": "Lista de magias expandida",
+        "fonte": {
+          "paginas_livro": [
+            19,
+            20
+          ],
+          "paginas_pdf": [
+            18,
+            19
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 1,
+        "nome": "Maldição da lâmina maldita",
+        "fonte": {
+          "paginas_livro": [
+            19,
+            20
+          ],
+          "paginas_pdf": [
+            18,
+            19
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 1,
+        "nome": "Guerreiro maldito",
+        "fonte": {
+          "paginas_livro": [
+            19,
+            20
+          ],
+          "paginas_pdf": [
+            18,
+            19
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Espectro amaldiçoado",
+        "fonte": {
+          "paginas_livro": [
+            19,
+            20
+          ],
+          "paginas_pdf": [
+            18,
+            19
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 10,
+        "nome": "Armadura de maldições",
+        "fonte": {
+          "paginas_livro": [
+            19,
+            20
+          ],
+          "paginas_pdf": [
+            18,
+            19
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 14,
+        "nome": "Mestre das maldições",
+        "fonte": {
+          "paginas_livro": [
+            19,
+            20
+          ],
+          "paginas_pdf": [
+            18,
+            19
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-clerigo-dominio-da-forja",
+    "nome": "Domínio da Forja",
+    "classe": "Clérigo",
+    "nivel_escolha": 1,
+    "fonte": {
+      "paginas_livro": [
+        23,
+        24
+      ],
+      "paginas_pdf": [
+        22,
+        23
+      ]
+    },
+    "arquivo_categoria": "categorias/clerigo.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 1,
+        "nome": "Magias de domínio",
+        "fonte": {
+          "paginas_livro": [
+            23,
+            24
+          ],
+          "paginas_pdf": [
+            22,
+            23
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 1,
+        "nome": "Proficiência bônus",
+        "fonte": {
+          "paginas_livro": [
+            23,
+            24
+          ],
+          "paginas_pdf": [
+            22,
+            23
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 1,
+        "nome": "Bênção da forja",
+        "fonte": {
+          "paginas_livro": [
+            23,
+            24
+          ],
+          "paginas_pdf": [
+            22,
+            23
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 2,
+        "nome": "Canalizar divindade – Bênção do artesão",
+        "fonte": {
+          "paginas_livro": [
+            23,
+            24
+          ],
+          "paginas_pdf": [
+            22,
+            23
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Alma da forja",
+        "fonte": {
+          "paginas_livro": [
+            23,
+            24
+          ],
+          "paginas_pdf": [
+            22,
+            23
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 8,
+        "nome": "Impacto divino",
+        "fonte": {
+          "paginas_livro": [
+            23,
+            24
+          ],
+          "paginas_pdf": [
+            22,
+            23
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 17,
+        "nome": "Santo da forja e fogo",
+        "fonte": {
+          "paginas_livro": [
+            23,
+            24
+          ],
+          "paginas_pdf": [
+            22,
+            23
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-clerigo-dominio-da-sepultura",
+    "nome": "Domínio da Sepultura",
+    "classe": "Clérigo",
+    "nivel_escolha": 1,
+    "fonte": {
+      "paginas_livro": [
+        24,
+        25
+      ],
+      "paginas_pdf": [
+        23,
+        24
+      ]
+    },
+    "arquivo_categoria": "categorias/clerigo.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 1,
+        "nome": "Magias de domínio",
+        "fonte": {
+          "paginas_livro": [
+            24,
+            25
+          ],
+          "paginas_pdf": [
+            23,
+            24
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 1,
+        "nome": "Círculo da mortalidade",
+        "fonte": {
+          "paginas_livro": [
+            24,
+            25
+          ],
+          "paginas_pdf": [
+            23,
+            24
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 1,
+        "nome": "Olhos da sepultura",
+        "fonte": {
+          "paginas_livro": [
+            24,
+            25
+          ],
+          "paginas_pdf": [
+            23,
+            24
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 2,
+        "nome": "Canalizar divindade – Caminho da sepultura",
+        "fonte": {
+          "paginas_livro": [
+            24,
+            25
+          ],
+          "paginas_pdf": [
+            23,
+            24
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Sentinela na porta da morte",
+        "fonte": {
+          "paginas_livro": [
+            24,
+            25
+          ],
+          "paginas_pdf": [
+            23,
+            24
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 8,
+        "nome": "Conjuração potente",
+        "fonte": {
+          "paginas_livro": [
+            24,
+            25
+          ],
+          "paginas_pdf": [
+            23,
+            24
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 17,
+        "nome": "Guardião das almas",
+        "fonte": {
+          "paginas_livro": [
+            24,
+            25
+          ],
+          "paginas_pdf": [
+            23,
+            24
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-druida-circulo-dos-sonhos",
+    "nome": "Círculo dos Sonhos",
+    "classe": "Druida",
+    "nivel_escolha": 2,
+    "fonte": {
+      "paginas_livro": [
+        27,
+        28
+      ],
+      "paginas_pdf": [
+        26,
+        27
+      ]
+    },
+    "arquivo_categoria": "categorias/druida.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 2,
+        "nome": "Bálsamo da corte de verão",
+        "fonte": {
+          "paginas_livro": [
+            27,
+            28
+          ],
+          "paginas_pdf": [
+            26,
+            27
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Lareira de sombra e luar",
+        "fonte": {
+          "paginas_livro": [
+            27,
+            28
+          ],
+          "paginas_pdf": [
+            26,
+            27
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 10,
+        "nome": "Caminhos ocultos",
+        "fonte": {
+          "paginas_livro": [
+            27,
+            28
+          ],
+          "paginas_pdf": [
+            26,
+            27
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 14,
+        "nome": "Caminhante dos sonhos",
+        "fonte": {
+          "paginas_livro": [
+            27,
+            28
+          ],
+          "paginas_pdf": [
+            26,
+            27
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-druida-circulo-do-pastor",
+    "nome": "Círculo do Pastor",
+    "classe": "Druida",
+    "nivel_escolha": 2,
+    "fonte": {
+      "paginas_livro": [
+        28,
+        29
+      ],
+      "paginas_pdf": [
+        27,
+        28
+      ]
+    },
+    "arquivo_categoria": "categorias/druida.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 2,
+        "nome": "Voz da natureza",
+        "fonte": {
+          "paginas_livro": [
+            28,
+            29
+          ],
+          "paginas_pdf": [
+            27,
+            28
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 2,
+        "nome": "Espírito totêmico",
+        "fonte": {
+          "paginas_livro": [
+            28,
+            29
+          ],
+          "paginas_pdf": [
+            27,
+            28
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Invocador poderoso",
+        "fonte": {
+          "paginas_livro": [
+            28,
+            29
+          ],
+          "paginas_pdf": [
+            27,
+            28
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 10,
+        "nome": "Espírito guardião",
+        "fonte": {
+          "paginas_livro": [
+            28,
+            29
+          ],
+          "paginas_pdf": [
+            27,
+            28
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 14,
+        "nome": "Chamado de fidelidade",
+        "fonte": {
+          "paginas_livro": [
+            28,
+            29
+          ],
+          "paginas_pdf": [
+            27,
+            28
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-feiticeiro-alma-favorecida",
+    "nome": "Alma Favorecida",
+    "classe": "Feiticeiro",
+    "nivel_escolha": 1,
+    "fonte": {
+      "paginas_livro": [
+        34
+      ],
+      "paginas_pdf": [
+        33
+      ]
+    },
+    "arquivo_categoria": "categorias/feiticeiro.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 1,
+        "nome": "Magia divina",
+        "fonte": {
+          "paginas_livro": [
+            34
+          ],
+          "paginas_pdf": [
+            33
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 1,
+        "nome": "Favorecido pelos deuses",
+        "fonte": {
+          "paginas_livro": [
+            34
+          ],
+          "paginas_pdf": [
+            33
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Cura fortalecida",
+        "fonte": {
+          "paginas_livro": [
+            34
+          ],
+          "paginas_pdf": [
+            33
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 14,
+        "nome": "Asas transcendentais",
+        "fonte": {
+          "paginas_livro": [
+            34
+          ],
+          "paginas_pdf": [
+            33
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 18,
+        "nome": "Recuperação sublime",
+        "fonte": {
+          "paginas_livro": [
+            34
+          ],
+          "paginas_pdf": [
+            33
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-feiticeiro-adepto-das-sombras",
+    "nome": "Adepto das Sombras",
+    "classe": "Feiticeiro",
+    "nivel_escolha": 1,
+    "fonte": {
+      "paginas_livro": [
+        34,
+        35
+      ],
+      "paginas_pdf": [
+        33,
+        34
+      ]
+    },
+    "arquivo_categoria": "categorias/feiticeiro.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 1,
+        "nome": "Olhos da escuridão",
+        "fonte": {
+          "paginas_livro": [
+            34,
+            35
+          ],
+          "paginas_pdf": [
+            33,
+            34
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 1,
+        "nome": "Força do túmulo",
+        "fonte": {
+          "paginas_livro": [
+            34,
+            35
+          ],
+          "paginas_pdf": [
+            33,
+            34
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Cão do mal presságio",
+        "fonte": {
+          "paginas_livro": [
+            34,
+            35
+          ],
+          "paginas_pdf": [
+            33,
+            34
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 14,
+        "nome": "Caminhar nas sombras",
+        "fonte": {
+          "paginas_livro": [
+            34,
+            35
+          ],
+          "paginas_pdf": [
+            33,
+            34
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 18,
+        "nome": "Forma umbral",
+        "fonte": {
+          "paginas_livro": [
+            34,
+            35
+          ],
+          "paginas_pdf": [
+            33,
+            34
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-feiticeiro-feiticeiro-da-tempestade",
+    "nome": "Feiticeiro da Tempestade",
+    "classe": "Feiticeiro",
+    "nivel_escolha": 1,
+    "fonte": {
+      "paginas_livro": [
+        35,
+        36
+      ],
+      "paginas_pdf": [
+        34,
+        35
+      ]
+    },
+    "arquivo_categoria": "categorias/feiticeiro.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 1,
+        "nome": "Orador do vento",
+        "fonte": {
+          "paginas_livro": [
+            35,
+            36
+          ],
+          "paginas_pdf": [
+            34,
+            35
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 1,
+        "nome": "Magia tempestuosa",
+        "fonte": {
+          "paginas_livro": [
+            35,
+            36
+          ],
+          "paginas_pdf": [
+            34,
+            35
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Coração da tempestade",
+        "fonte": {
+          "paginas_livro": [
+            35,
+            36
+          ],
+          "paginas_pdf": [
+            34,
+            35
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Guia da tempestade",
+        "fonte": {
+          "paginas_livro": [
+            35,
+            36
+          ],
+          "paginas_pdf": [
+            34,
+            35
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 14,
+        "nome": "Fúria da tempestade",
+        "fonte": {
+          "paginas_livro": [
+            35,
+            36
+          ],
+          "paginas_pdf": [
+            34,
+            35
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 18,
+        "nome": "Alma do vento",
+        "fonte": {
+          "paginas_livro": [
+            35,
+            36
+          ],
+          "paginas_pdf": [
+            34,
+            35
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-guerreiro-arqueiro-arcano",
+    "nome": "Arqueiro Arcano",
+    "classe": "Guerreiro",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        38,
+        39
+      ],
+      "paginas_pdf": [
+        37,
+        38
+      ]
+    },
+    "arquivo_categoria": "categorias/guerreiro.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Tradição do arqueiro arcano",
+        "fonte": {
+          "paginas_livro": [
+            38,
+            39
+          ],
+          "paginas_pdf": [
+            37,
+            38
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Disparo arcano",
+        "fonte": {
+          "paginas_livro": [
+            38,
+            39
+          ],
+          "paginas_pdf": [
+            37,
+            38
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 7,
+        "nome": "Flecha mágica",
+        "fonte": {
+          "paginas_livro": [
+            38,
+            39
+          ],
+          "paginas_pdf": [
+            37,
+            38
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 7,
+        "nome": "Tiro curvado",
+        "fonte": {
+          "paginas_livro": [
+            38,
+            39
+          ],
+          "paginas_pdf": [
+            37,
+            38
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 15,
+        "nome": "Disparo sempre pronto",
+        "fonte": {
+          "paginas_livro": [
+            38,
+            39
+          ],
+          "paginas_pdf": [
+            37,
+            38
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-guerreiro-cavaleiro",
+    "nome": "Cavaleiro",
+    "classe": "Guerreiro",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        40,
+        41
+      ],
+      "paginas_pdf": [
+        39,
+        40
+      ]
+    },
+    "arquivo_categoria": "categorias/guerreiro.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Bônus de proficiência",
+        "fonte": {
+          "paginas_livro": [
+            40,
+            41
+          ],
+          "paginas_pdf": [
+            39,
+            40
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Nascido para a sela",
+        "fonte": {
+          "paginas_livro": [
+            40,
+            41
+          ],
+          "paginas_pdf": [
+            39,
+            40
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Marca inabalável",
+        "fonte": {
+          "paginas_livro": [
+            40,
+            41
+          ],
+          "paginas_pdf": [
+            39,
+            40
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 7,
+        "nome": "Manobra de proteção",
+        "fonte": {
+          "paginas_livro": [
+            40,
+            41
+          ],
+          "paginas_pdf": [
+            39,
+            40
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 10,
+        "nome": "Mantenha a formação",
+        "fonte": {
+          "paginas_livro": [
+            40,
+            41
+          ],
+          "paginas_pdf": [
+            39,
+            40
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 15,
+        "nome": "Investida feroz",
+        "fonte": {
+          "paginas_livro": [
+            40,
+            41
+          ],
+          "paginas_pdf": [
+            39,
+            40
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 18,
+        "nome": "Defensor vigilante",
+        "fonte": {
+          "paginas_livro": [
+            40,
+            41
+          ],
+          "paginas_pdf": [
+            39,
+            40
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-guerreiro-samurai",
+    "nome": "Samurai",
+    "classe": "Guerreiro",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        41
+      ],
+      "paginas_pdf": [
+        40
+      ]
+    },
+    "arquivo_categoria": "categorias/guerreiro.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Bônus de proficiência",
+        "fonte": {
+          "paginas_livro": [
+            41
+          ],
+          "paginas_pdf": [
+            40
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Espírito guerreiro",
+        "fonte": {
+          "paginas_livro": [
+            41
+          ],
+          "paginas_pdf": [
+            40
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 7,
+        "nome": "Cortesão elegante",
+        "fonte": {
+          "paginas_livro": [
+            41
+          ],
+          "paginas_pdf": [
+            40
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 10,
+        "nome": "Espírito incansável",
+        "fonte": {
+          "paginas_livro": [
+            41
+          ],
+          "paginas_pdf": [
+            40
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 15,
+        "nome": "Golpe rápido",
+        "fonte": {
+          "paginas_livro": [
+            41
+          ],
+          "paginas_pdf": [
+            40
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 18,
+        "nome": "Força diante da morte",
+        "fonte": {
+          "paginas_livro": [
+            41
+          ],
+          "paginas_pdf": [
+            40
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-ladino-inquiridor",
+    "nome": "Inquiridor",
+    "classe": "Ladino",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        43,
+        44
+      ],
+      "paginas_pdf": [
+        42,
+        43
+      ]
+    },
+    "arquivo_categoria": "categorias/ladino.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Ouvir do enganador",
+        "fonte": {
+          "paginas_livro": [
+            43,
+            44
+          ],
+          "paginas_pdf": [
+            42,
+            43
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Olhar do detalhe",
+        "fonte": {
+          "paginas_livro": [
+            43,
+            44
+          ],
+          "paginas_pdf": [
+            42,
+            43
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Combatente perspicaz",
+        "fonte": {
+          "paginas_livro": [
+            43,
+            44
+          ],
+          "paginas_pdf": [
+            42,
+            43
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 9,
+        "nome": "Olhar constante",
+        "fonte": {
+          "paginas_livro": [
+            43,
+            44
+          ],
+          "paginas_pdf": [
+            42,
+            43
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 13,
+        "nome": "Olhar inflexível",
+        "fonte": {
+          "paginas_livro": [
+            43,
+            44
+          ],
+          "paginas_pdf": [
+            42,
+            43
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 17,
+        "nome": "Olhar da fraqueza",
+        "fonte": {
+          "paginas_livro": [
+            43,
+            44
+          ],
+          "paginas_pdf": [
+            42,
+            43
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-ladino-mentor",
+    "nome": "Mentor",
+    "classe": "Ladino",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        44
+      ],
+      "paginas_pdf": [
+        43
+      ]
+    },
+    "arquivo_categoria": "categorias/ladino.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Mestre da intriga",
+        "fonte": {
+          "paginas_livro": [
+            44
+          ],
+          "paginas_pdf": [
+            43
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Mestre de tática",
+        "fonte": {
+          "paginas_livro": [
+            44
+          ],
+          "paginas_pdf": [
+            43
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 9,
+        "nome": "Manipulador perspicaz",
+        "fonte": {
+          "paginas_livro": [
+            44
+          ],
+          "paginas_pdf": [
+            43
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 13,
+        "nome": "Redirecionar",
+        "fonte": {
+          "paginas_livro": [
+            44
+          ],
+          "paginas_pdf": [
+            43
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 17,
+        "nome": "Alma do enganador",
+        "fonte": {
+          "paginas_livro": [
+            44
+          ],
+          "paginas_pdf": [
+            43
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-ladino-batedor",
+    "nome": "Batedor",
+    "classe": "Ladino",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        45
+      ],
+      "paginas_pdf": [
+        44
+      ]
+    },
+    "arquivo_categoria": "categorias/ladino.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Escaramuça",
+        "fonte": {
+          "paginas_livro": [
+            45
+          ],
+          "paginas_pdf": [
+            44
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Sobrevivente",
+        "fonte": {
+          "paginas_livro": [
+            45
+          ],
+          "paginas_pdf": [
+            44
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 9,
+        "nome": "Mobilidade superior",
+        "fonte": {
+          "paginas_livro": [
+            45
+          ],
+          "paginas_pdf": [
+            44
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 13,
+        "nome": "Mestre de emboscada",
+        "fonte": {
+          "paginas_livro": [
+            45
+          ],
+          "paginas_pdf": [
+            44
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 17,
+        "nome": "Golpe súbito",
+        "fonte": {
+          "paginas_livro": [
+            45
+          ],
+          "paginas_pdf": [
+            44
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-ladino-espadachim",
+    "nome": "Espadachim",
+    "classe": "Ladino",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        45
+      ],
+      "paginas_pdf": [
+        44
+      ]
+    },
+    "arquivo_categoria": "categorias/ladino.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Passo elegante",
+        "fonte": {
+          "paginas_livro": [
+            45
+          ],
+          "paginas_pdf": [
+            44
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Audácia devassa",
+        "fonte": {
+          "paginas_livro": [
+            45
+          ],
+          "paginas_pdf": [
+            44
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 9,
+        "nome": "Penachar",
+        "fonte": {
+          "paginas_livro": [
+            45
+          ],
+          "paginas_pdf": [
+            44
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 13,
+        "nome": "Manobra elegante",
+        "fonte": {
+          "paginas_livro": [
+            45
+          ],
+          "paginas_pdf": [
+            44
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 17,
+        "nome": "Mestre duelista",
+        "fonte": {
+          "paginas_livro": [
+            45
+          ],
+          "paginas_pdf": [
+            44
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-mago-mago-de-guerra",
+    "nome": "Mago de Guerra",
+    "classe": "Mago",
+    "nivel_escolha": 2,
+    "fonte": {
+      "paginas_livro": [
+        47,
+        48
+      ],
+      "paginas_pdf": [
+        46,
+        47
+      ]
+    },
+    "arquivo_categoria": "categorias/mago.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 2,
+        "nome": "Deflexão arcana",
+        "fonte": {
+          "paginas_livro": [
+            47,
+            48
+          ],
+          "paginas_pdf": [
+            46,
+            47
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 2,
+        "nome": "Astúcia tática",
+        "fonte": {
+          "paginas_livro": [
+            47,
+            48
+          ],
+          "paginas_pdf": [
+            46,
+            47
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Surto de poder",
+        "fonte": {
+          "paginas_livro": [
+            47,
+            48
+          ],
+          "paginas_pdf": [
+            46,
+            47
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 10,
+        "nome": "Magia duradoura",
+        "fonte": {
+          "paginas_livro": [
+            47,
+            48
+          ],
+          "paginas_pdf": [
+            46,
+            47
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 14,
+        "nome": "Blindagem defletora",
+        "fonte": {
+          "paginas_livro": [
+            47,
+            48
+          ],
+          "paginas_pdf": [
+            46,
+            47
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-monge-estilo-do-mestre-bebado",
+    "nome": "Estilo do Mestre Bêbado",
+    "classe": "Monge",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        50,
+        51
+      ],
+      "paginas_pdf": [
+        49,
+        50
+      ]
+    },
+    "arquivo_categoria": "categorias/monge.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Proficiências bônus",
+        "fonte": {
+          "paginas_livro": [
+            50,
+            51
+          ],
+          "paginas_pdf": [
+            49,
+            50
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Técnica bêbada",
+        "fonte": {
+          "paginas_livro": [
+            50,
+            51
+          ],
+          "paginas_pdf": [
+            49,
+            50
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Balanço bêbado",
+        "fonte": {
+          "paginas_livro": [
+            50,
+            51
+          ],
+          "paginas_pdf": [
+            49,
+            50
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 11,
+        "nome": "Sorte do bêbado",
+        "fonte": {
+          "paginas_livro": [
+            50,
+            51
+          ],
+          "paginas_pdf": [
+            49,
+            50
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 17,
+        "nome": "Frenesi do bêbado",
+        "fonte": {
+          "paginas_livro": [
+            50,
+            51
+          ],
+          "paginas_pdf": [
+            49,
+            50
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-monge-estilo-do-kensei",
+    "nome": "Estilo do Kensei",
+    "classe": "Monge",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        51,
+        52
+      ],
+      "paginas_pdf": [
+        50,
+        51
+      ]
+    },
+    "arquivo_categoria": "categorias/monge.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Caminho do Kensei",
+        "fonte": {
+          "paginas_livro": [
+            51,
+            52
+          ],
+          "paginas_pdf": [
+            50,
+            51
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Uno com a lâmina",
+        "fonte": {
+          "paginas_livro": [
+            51,
+            52
+          ],
+          "paginas_pdf": [
+            50,
+            51
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 11,
+        "nome": "Aguçar a lâmina",
+        "fonte": {
+          "paginas_livro": [
+            51,
+            52
+          ],
+          "paginas_pdf": [
+            50,
+            51
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 17,
+        "nome": "Precisão infalível",
+        "fonte": {
+          "paginas_livro": [
+            51,
+            52
+          ],
+          "paginas_pdf": [
+            50,
+            51
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-monge-estilo-da-alma-solar",
+    "nome": "Estilo da Alma Solar",
+    "classe": "Monge",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        52,
+        53
+      ],
+      "paginas_pdf": [
+        51,
+        52
+      ]
+    },
+    "arquivo_categoria": "categorias/monge.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Raio solar radiante",
+        "fonte": {
+          "paginas_livro": [
+            52,
+            53
+          ],
+          "paginas_pdf": [
+            51,
+            52
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 6,
+        "nome": "Golpe do arco abrasador",
+        "fonte": {
+          "paginas_livro": [
+            52,
+            53
+          ],
+          "paginas_pdf": [
+            51,
+            52
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 11,
+        "nome": "Explosão calcinante",
+        "fonte": {
+          "paginas_livro": [
+            52,
+            53
+          ],
+          "paginas_pdf": [
+            51,
+            52
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 17,
+        "nome": "Escudo solar",
+        "fonte": {
+          "paginas_livro": [
+            52,
+            53
+          ],
+          "paginas_pdf": [
+            51,
+            52
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-paladino-juramento-da-conquista",
+    "nome": "Juramento da Conquista",
+    "classe": "Paladino",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        54,
+        55
+      ],
+      "paginas_pdf": [
+        53,
+        54
+      ]
+    },
+    "arquivo_categoria": "categorias/paladino.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Magias de juramento",
+        "fonte": {
+          "paginas_livro": [
+            54,
+            55
+          ],
+          "paginas_pdf": [
+            53,
+            54
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Canalizar divindade",
+        "fonte": {
+          "paginas_livro": [
+            54,
+            55
+          ],
+          "paginas_pdf": [
+            53,
+            54
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 7,
+        "nome": "Aura da conquista",
+        "fonte": {
+          "paginas_livro": [
+            54,
+            55
+          ],
+          "paginas_pdf": [
+            53,
+            54
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 15,
+        "nome": "Repreensão arrogante",
+        "fonte": {
+          "paginas_livro": [
+            54,
+            55
+          ],
+          "paginas_pdf": [
+            53,
+            54
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 20,
+        "nome": "Conquistador invencível",
+        "fonte": {
+          "paginas_livro": [
+            54,
+            55
+          ],
+          "paginas_pdf": [
+            53,
+            54
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-paladino-juramento-da-redencao",
+    "nome": "Juramento da Redenção",
+    "classe": "Paladino",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        55,
+        56
+      ],
+      "paginas_pdf": [
+        54,
+        55
+      ]
+    },
+    "arquivo_categoria": "categorias/paladino.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Magias de juramento",
+        "fonte": {
+          "paginas_livro": [
+            55,
+            56
+          ],
+          "paginas_pdf": [
+            54,
+            55
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Canalizar divindade",
+        "fonte": {
+          "paginas_livro": [
+            55,
+            56
+          ],
+          "paginas_pdf": [
+            54,
+            55
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 7,
+        "nome": "Aura do guardião",
+        "fonte": {
+          "paginas_livro": [
+            55,
+            56
+          ],
+          "paginas_pdf": [
+            54,
+            55
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 15,
+        "nome": "Espírito protetor",
+        "fonte": {
+          "paginas_livro": [
+            55,
+            56
+          ],
+          "paginas_pdf": [
+            54,
+            55
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 20,
+        "nome": "Emissário da redenção",
+        "fonte": {
+          "paginas_livro": [
+            55,
+            56
+          ],
+          "paginas_pdf": [
+            54,
+            55
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-patrulheiro-perseguidor-obscuro",
+    "nome": "Perseguidor Obscuro",
+    "classe": "Patrulheiro",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        58,
+        59
+      ],
+      "paginas_pdf": [
+        57,
+        58
+      ]
+    },
+    "arquivo_categoria": "categorias/patrulheiro.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Magia do perseguidor obscuro",
+        "fonte": {
+          "paginas_livro": [
+            58,
+            59
+          ],
+          "paginas_pdf": [
+            57,
+            58
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Emboscador terrível",
+        "fonte": {
+          "paginas_livro": [
+            58,
+            59
+          ],
+          "paginas_pdf": [
+            57,
+            58
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Visão umbral",
+        "fonte": {
+          "paginas_livro": [
+            58,
+            59
+          ],
+          "paginas_pdf": [
+            57,
+            58
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 7,
+        "nome": "Mente de ferro",
+        "fonte": {
+          "paginas_livro": [
+            58,
+            59
+          ],
+          "paginas_pdf": [
+            57,
+            58
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 11,
+        "nome": "Agitação perseguidora",
+        "fonte": {
+          "paginas_livro": [
+            58,
+            59
+          ],
+          "paginas_pdf": [
+            57,
+            58
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 15,
+        "nome": "Evasiva sombria",
+        "fonte": {
+          "paginas_livro": [
+            58,
+            59
+          ],
+          "paginas_pdf": [
+            57,
+            58
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-patrulheiro-andarilho-do-horizonte",
+    "nome": "Andarilho do Horizonte",
+    "classe": "Patrulheiro",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        59,
+        60
+      ],
+      "paginas_pdf": [
+        58,
+        59
+      ]
+    },
+    "arquivo_categoria": "categorias/patrulheiro.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Magia do andarilho do horizonte",
+        "fonte": {
+          "paginas_livro": [
+            59,
+            60
+          ],
+          "paginas_pdf": [
+            58,
+            59
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Detectar portais",
+        "fonte": {
+          "paginas_livro": [
+            59,
+            60
+          ],
+          "paginas_pdf": [
+            58,
+            59
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Guerreiro planar",
+        "fonte": {
+          "paginas_livro": [
+            59,
+            60
+          ],
+          "paginas_pdf": [
+            58,
+            59
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 7,
+        "nome": "Passo etéreo",
+        "fonte": {
+          "paginas_livro": [
+            59,
+            60
+          ],
+          "paginas_pdf": [
+            58,
+            59
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 11,
+        "nome": "Ataque distante",
+        "fonte": {
+          "paginas_livro": [
+            59,
+            60
+          ],
+          "paginas_pdf": [
+            58,
+            59
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 15,
+        "nome": "Defesa espectral",
+        "fonte": {
+          "paginas_livro": [
+            59,
+            60
+          ],
+          "paginas_pdf": [
+            58,
+            59
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  },
+  {
+    "id": "subclasse-patrulheiro-exterminador-de-monstros",
+    "nome": "Exterminador de Monstros",
+    "classe": "Patrulheiro",
+    "nivel_escolha": 3,
+    "fonte": {
+      "paginas_livro": [
+        60
+      ],
+      "paginas_pdf": [
+        59
+      ]
+    },
+    "arquivo_categoria": "categorias/patrulheiro.json",
+    "status_revisao": "referencia_por_paginas_compartilhadas",
+    "caracteristicas": [
+      {
+        "nivel": 3,
+        "nome": "Magia do exterminador de monstros",
+        "fonte": {
+          "paginas_livro": [
+            60
+          ],
+          "paginas_pdf": [
+            59
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Sentido do caçador",
+        "fonte": {
+          "paginas_livro": [
+            60
+          ],
+          "paginas_pdf": [
+            59
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 3,
+        "nome": "Exterminador de presas",
+        "fonte": {
+          "paginas_livro": [
+            60
+          ],
+          "paginas_pdf": [
+            59
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 7,
+        "nome": "Defesa supernatural",
+        "fonte": {
+          "paginas_livro": [
+            60
+          ],
+          "paginas_pdf": [
+            59
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 11,
+        "nome": "Nêmeses do conjurador",
+        "fonte": {
+          "paginas_livro": [
+            60
+          ],
+          "paginas_pdf": [
+            59
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      },
+      {
+        "nivel": 15,
+        "nome": "Contra-ataque do exterminador",
+        "fonte": {
+          "paginas_livro": [
+            60
+          ],
+          "paginas_pdf": [
+            59
+          ]
+        },
+        "status_revisao": "indice_por_paginas"
+      }
+    ]
+  }
+]

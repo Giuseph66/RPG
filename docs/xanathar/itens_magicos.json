@@ -1,0 +1,866 @@
+[
+  {
+    "id": "item-amuleto-do-fragmento-negro",
+    "nome": "Amuleto do fragmento negro",
+    "fonte": {
+      "paginas_livro": [
+        136
+      ],
+      "paginas_pdf": [
+        135
+      ]
+    },
+    "texto": "Item maravilhoso, comum (requer sintonização por um bruxo) Este amuleto é confeccionado a partir um fragmento de material extraplanar, originário do plano do patrono de seu bruxo. Enquanto usa o amuleto você recebe os seguintes beneficias: • Você pode usar o amuleto como o foco arcano de suas magias de bruxo. • Você pode tentar conjurar um truque que não conheça. O truque deve estar na lista de magias do bruxo e você deve fazer um teste de Inteligência (Arcanismo) com CD 1 0. Se o teste for bem sucedido, você conjura a magia. Se o teste falhar, a magia também falha, e a ação usada para tentar conjurar a magia é desperdiçada. Qualquer que seja o resultado, você não pode usar esta propriedade novamente até o término de um descanso longo.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "AMU LETO DO FRAGMENTO N EGRO",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": true
+  },
+  {
+    "id": "item-amuleto-relogio",
+    "nome": "Amuleto relógio",
+    "fonte": {
+      "paginas_livro": [
+        136
+      ],
+      "paginas_pdf": [
+        135
+      ]
+    },
+    "texto": "Item maravilhoso, comum Este amuleto de cobre contém pequenas engrenagens interligadas e é alimentado pela magia de Mechanus, um plano de previsibilidade exata. Uma criatura que aproximar o ouvido do amuleto pode escutar suaves ruídos de zumbidos e tique-taques em seu interior. Ao usar o amuleto, quando fizer um ataque você pode se abster de rolar um d20 para obter um resultado 1 O. Uma vez usado, esta propriedade não pode ser usada até o próximo amanhecer.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "AM U LETO RELÓ G I O",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-armadura-ardente",
+    "nome": "Armadura ardente",
+    "fonte": {
+      "paginas_livro": [
+        136
+      ],
+      "paginas_pdf": [
+        135
+      ]
+    },
+    "texto": "Armadura (qualquer), comum Inofensivos e inodoros fios de fumaça emanam desta armadura enquanto é equipada.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "ARM A D U RA AR.DENTE",
+    "raridade": "comum",
+    "tipo": "Armadura (qualquer)",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-armadura-brilhante",
+    "nome": "Armadura brilhante",
+    "fonte": {
+      "paginas_livro": [
+        136
+      ],
+      "paginas_pdf": [
+        135
+      ]
+    },
+    "texto": "Armadura (qualquer média ou pesada), comum Esta armadura nunca se suja.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "ARMADURA BRILHANTE",
+    "raridade": "comum",
+    "tipo": "Armadura (qualquer média ou pesada)",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-armadura-da-libertacao",
+    "nome": "Armadura da libertação",
+    "fonte": {
+      "paginas_livro": [
+        136
+      ],
+      "paginas_pdf": [
+        135
+      ]
+    },
+    "texto": "Armadura (leve, média ou pesada}, comum Você pode retirar esta armadura como uma ação.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "ARM AD U RA DA LI B E RTAÇÃO",
+    "raridade": "comum",
+    "tipo": "Armadura (leve, média ou pesada}",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-bengala-do-veterano",
+    "nome": "Bengala do veterano",
+    "fonte": {
+      "paginas_livro": [
+        136
+      ],
+      "paginas_pdf": [
+        135
+      ]
+    },
+    "texto": "Item maravilhoso, comum Quando você empunha esta bengala e usa uma ação bônus para proferir uma palavra de comando, ela se transforma em uma espada longa normal e deixa de ser mágica.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "BE N GALA D O VETERAN O",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-bolsa-conveniente-de-especiarias-de-heward",
+    "nome": "Bolsa conveniente de especiarias de Heward",
+    "fonte": {
+      "paginas_livro": [
+        137
+      ],
+      "paginas_pdf": [
+        136
+      ]
+    },
+    "texto": "Item maravilhoso, comum Esta bolsa aparenta estar vazia e tem 1 0 cargas. Enquanto segura a bolsa, você pode usar uma ação para gastar 1 de suas cargas, falar o nome de qualquer tempero não-mágico (como sal, pimenta, açafrão ou coentro) e remover uma pitada desse tempero do interior da bolsa. Uma pitada é suficiente para temperar uma refeição. A bolsa recupera diariamente 1d6 + 4 cargas gastas ao amanhecer.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "BOLSA CONVENIENTE DE ESPECIARlAS DE HEWARD",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-boneca-falante",
+    "nome": "Boneca falante",
+    "fonte": {
+      "paginas_livro": [
+        137
+      ],
+      "paginas_pdf": [
+        136
+      ]
+    },
+    "texto": "Item maravilhoso, comum (requer sintonização} Enquanto esta boneca de pelúcia está há 1, 5 metros de você, pode-se gastar um descanso curto dizendo-a para proferir até seis frases, nenhuma das quais pode ter mais de seis palavras, e definir uma condição na qual a boneca falará cada frase. Você também pode substituir frases antigas por frases novas. Qualquer que seja a condição definida, ela deve ocorrer há 1,5 metros da boneca para que ela fale. Por exemplo, sempre que alguém pegar a boneca ela pode dizer \"Quero um pouco de doce\". As frases da boneca se perdem quando sua sintonização com ela termina.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "BONECA FALANTE",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": true
+  },
+  {
+    "id": "item-botas-de-pegadas-falsas",
+    "nome": "Botas de pegadas falsas",
+    "fonte": {
+      "paginas_livro": [
+        137
+      ],
+      "paginas_pdf": [
+        136
+      ]
+    },
+    "texto": "Item maravilhoso, comum Apenas humanoides podem usar estas botas. Ao usar as botas você pode escolher que elas deixem pegadas semelhantes a outro tipo de humanoide de seu tamanho.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "BOTAS DE PEGADAS FALSAS",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-cachimbo-dos-monstros-de-fumaca",
+    "nome": "Cachimbo dos monstros de fumaça",
+    "fonte": {
+      "paginas_livro": [
+        137
+      ],
+      "paginas_pdf": [
+        136
+      ]
+    },
+    "texto": "Item maravilhoso, comum Ao fumar este cachimbo você pode usar uma ação para baforar fumaça que assume a forma de uma criatura, como um dragão, um flumph ou um froghemoth. A forma deve ser pequena o suficiente para caber em um cubo com 30 centímetros e perde sua forma depois de alguns segundos, tornando-se fumaça normal.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "CAC H IMBO DOS MON STROS DE FUMAÇA",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-cadeado-da-enganacao",
+    "nome": "Cadeado da enganação",
+    "fonte": {
+      "paginas_livro": [
+        137
+      ],
+      "paginas_pdf": [
+        136
+      ]
+    },
+    "texto": "Item maravilhoso, comum Este cadeado aparenta ser comum (do tipo descrito no capítulo 5 do Livro do Jogadorj e é acompanhado de uma chave. O mecanismo da fechadura ajusta-se magicamente para impedir ladrões. Testes de Destreza feitos para abrir a fechadura têm desvantagem.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "CADEADO DA ENGANAÇÃO",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-cajado-canoro",
+    "nome": "Cajado canoro",
+    "fonte": {
+      "paginas_livro": [
+        137
+      ],
+      "paginas_pdf": [
+        136
+      ]
+    },
+    "texto": "Cajado, comum Este cajado de madeira é decorado com xilogravuras de pássaros. Ele tem 1 0 cargas. Ao segurá-lo você pode usar uma ação para gastar 1 carga do cajado e fazê-lo criar um dos seguintes sons a até 1 8 metros de distância: o chilrear, gmjeio, chamado, grito ou canto de um canário, um corvo, um pato, uma galinha, um ganso, um mergulhão uma gaivota, uma coruja, ou uma águia. O cajado recupera diariamente l d6 + 4 cargas gastas ao amanhecer. Se você gastar a - tima carga, role um d20. Em um res4.l ô.o l, o eç1.jado exploçle em uma nuvem inofensiva dଝ penas de pã{,s os e é perdido,",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "CAJADO CANO RO",
+    "raridade": "comum",
+    "tipo": "Cajado",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-cajado-da-ornamentacao",
+    "nome": "Cajado da ornamentação",
+    "fonte": {
+      "paginas_livro": [
+        137
+      ],
+      "paginas_pdf": [
+        136
+      ]
+    },
+    "texto": "Cajado, comum Ao colocar um objeto pesando não mais de 0,5 quilos (como um fragmento de cristal, um ovo ou uma rocha) na ponta do cajado enquanto o segura, esse objeto flutua a poucos centímetros do cajado, e permanece ali até ser removido ou até o que cajado não esteja mais em sua posse. O cajado pode carregar atê três desses objetos flutuando sobre sua ponta. Ao segurar o cajado você pode fazer com que um ou mais objetos rotacionem lentamente.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "CAJADO DA O RNAMENTAÇÃO",
+    "raridade": "comum",
+    "tipo": "Cajado",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-cajado-das-flores",
+    "nome": "Cajado das flores",
+    "fonte": {
+      "paginas_livro": [
+        137
+      ],
+      "paginas_pdf": [
+        136
+      ]
+    },
+    "texto": "Cajado, comum Este cajado de madeira tem 10 cargas. Ao segurá- lo você pode usar uma ação para gastar 1 carga do cajado, fazendo uma flor brotar do próprio cajado, ou de um pedaço de terra ou solo há 1, 5 metros de você. Caso você não escolha uma flor específica, o cajado gera uma margarida suavemente perfumada. A flor é inofensiva e não-mágica, e cresce ou murcha como uma flor normal. O cajado recupera diariamente 1d6 + 4 cargas gastas ao amanhecer. Se você gastar a última carga, role um d20. Em um resultado 1 , o cajado se transforma em pétalas de flores e é perdido.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "CAJADO DAS FLORES",
+    "raridade": "comum",
+    "tipo": "Cajado",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-caneca-da-sobriedade",
+    "nome": "Caneca da sobriedade",
+    "fonte": {
+      "paginas_livro": [
+        137
+      ],
+      "paginas_pdf": [
+        136
+      ]
+    },
+    "texto": "Item maravilhoso, comum Esta caneca tem um rosto severo esculpido em um dos lados. Você pode beber qualquer cerveja, vinho ou qualquer bebida alcoólica não mágica sem se embriagar. A caneca não faz efeito em liquidas mágicos ou substâncias perigosas, como veneno.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "CAN ECA DA SO.BRl EDADE",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-capa-da-ondulacao",
+    "nome": "Capa da ondulação",
+    "fonte": {
+      "paginas_livro": [
+        137
+      ],
+      "paginas_pdf": [
+        136
+      ]
+    },
+    "texto": "Item maravilhoso, comum Ao usar esta capa você pode usar uma ação bônus para fazê-la ondular dramaticamente.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "CAPA DA ONDULAÇÃO",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-capa-de-muitas-modas",
+    "nome": "Capa de muitas modas",
+    "fonte": {
+      "paginas_livro": [
+        137
+      ],
+      "paginas_pdf": [
+        136
+      ]
+    },
+    "texto": "Item maravilhoso, comum Ao usar esta capa você pode usar uma ação bônus para alterar o estilo, cor e qualidade aparente do vestuário. O peso da capa não se altera. Independente da aparência a capa não pode ser nada além de uma capa. Embora possa duplicar a aparência de outras capas mágicas, ela não ganha suas propriedades mágicas.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "CAPA DE MUITAS MODAS",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-chapeu-da-feiticaria",
+    "nome": "Chapéu da feitiçaria",
+    "fonte": {
+      "paginas_livro": [
+        137
+      ],
+      "paginas_pdf": [
+        136
+      ]
+    },
+    "texto": "Item maravilhoso, comum (requer sintonização por um mago) Este chapéu antiquado em formato de cone ê adornado com luas crescentes e estrelas. Ao usá-lo você recebe os seguintes beneficios: • Você pode usar o chapéu como o foco arcano de suas magias de mago. • Você pode tentar conjurar um truque que não conheça. O truque deve estar na lista de magias do mago e você deve fazer um teste de Inteligência (Arcanismo) com CD 1 0. Se o teste for bem sucedido, você conjura a magia. Se o teste falhar, a magia também falha, e a ação usada para tentar conjurar a magia é desperdiçada. Qualquer que seja o resultado, você não pode usar esta propriedade novamente até o fim de um descanso longo.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "C HAPÉU DA FE ITI ÇARIA",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": true
+  },
+  {
+    "id": "item-chapeu-dos-vermes",
+    "nome": "Chapéu dos vermes",
+    "fonte": {
+      "paginas_livro": [
+        138
+      ],
+      "paginas_pdf": [
+        137
+      ]
+    },
+    "texto": "Item maravilhoso, comum Este chapéu tem 3 cargas. Ao segurar o chapéu, você pode usar uma ação para gastar 1 de suas cargas e falar uma palavra de comando que conjura, à sua escolha, um morcego, um sapo ou um rato {ver o Livro do Jogador ou o Manual dos Monstros para estatísticas). A criatura magicamente conjurada aparece dentro do chapéu e tenta escapar de você o mais rápido possível. A criatura não é amigável ou hostil, e não está sob seu controle. Ela se comporta como uma criatura ordinária de seu tipo, e desaparece depois de 1 hora ou quando cair a O pontos de vida. O chapéu recupera diariamente todas as cargas gastas ao amanhecer.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "CHAPÉU DOS VERMES",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-chave-misteriosa",
+    "nome": "Chave misteriosa",
+    "fonte": {
+      "paginas_livro": [
+        138
+      ],
+      "paginas_pdf": [
+        137
+      ]
+    },
+    "texto": "Item maravilhoso, comum Um símbolo de interrogação está entalhado na cabeça da chave. A chave tem 5% de chance de destravar qualquer fechadura na qual é inserida. Uma vez que a chave destranque algo, ela desaparece.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "CHAVE MISTERIOSA",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-chifre-do-alarme-silencioso",
+    "nome": "Chifre do alarme silencioso",
+    "fonte": {
+      "paginas_livro": [
+        138
+      ],
+      "paginas_pdf": [
+        137
+      ]
+    },
+    "texto": "Item maravilhoso, comum Este chifre tem 4 cargas. Ao usar uma ação para soprá-lo, uma criatura de sua escolha que possa ouvir o toque, desde que ela esteja dentro de 180 metros do chifre e não esteja surda. Nenhuma outra criatura ouve qualquer som emitido pelo chifre. O chifre recupera diariamente 1 d4 cargas gastas ao amanhecer.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "CHIFRE DO ALARME SILENClOSO",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-corda-do-reparo",
+    "nome": "Corda do reparo",
+    "fonte": {
+      "paginas_livro": [
+        138
+      ],
+      "paginas_pdf": [
+        137
+      ]
+    },
+    "texto": "Item maravilhoso, comum Você pode cortar esta corda de cânhamo de 15 metros em vários pedaços menores, e então usar uma ação para falar uma palavra de comando que faz o pedaços se unirem novamente. Os fragmentos devem estar em contato entre si e não sendo utilizados para qualquer fim. Uma corda do reparo é permanentemente encU1iada se um fragmento por perdido ou destruído.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "CORDA DO REPARO",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-dado-do-charlatao",
+    "nome": "Dado do charlatão",
+    "fonte": {
+      "paginas_livro": [
+        138
+      ],
+      "paginas_pdf": [
+        137
+      ]
+    },
+    "texto": "Item maravilhoso, comum (requer sintonização) Sempre que rolar este dado de seis lados, você pode controlar qual número irá rolar.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "DADO DO CHARLATÃO",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": true
+  },
+  {
+    "id": "item-elmo-do-horror",
+    "nome": "Elmo do horror",
+    "fonte": {
+      "paginas_livro": [
+        138
+      ],
+      "paginas_pdf": [
+        137
+      ]
+    },
+    "texto": "Item maravilhoso, comum Este ternível elmo de aço faz seus olhos brilharem de vermelho enquanto o usa.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "ELMO DO HORROR",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-escudo-da-expressao",
+    "nome": "Escudo da expressão",
+    "fonte": {
+      "paginas_livro": [
+        138
+      ],
+      "paginas_pdf": [
+        137
+      ]
+    },
+    "texto": "Armadura (escudo), comum O formato frontal deste escudo assemelha-se a uma face. Ao usar este escudo você pode usar uma ação bônus para alterar a expressão dessa facec.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "ESCUDO DA EXPRESSÃO",
+    "raridade": "comum",
+    "tipo": "Armadura (escudo)",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-esfera-da-direcao",
+    "nome": "Esfera da direção",
+    "fonte": {
+      "paginas_livro": [
+        138
+      ],
+      "paginas_pdf": [
+        137
+      ]
+    },
+    "texto": "Item maravilhoso, comum Ao segurar esta esfera você pode usar uma ação para determinar onde está o norte. Esta propriedade funciona apenas no Plano Material.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "ESFERA DA DIREÇÃO",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-esfera-do-tempo",
+    "nome": "Esfera do tempo",
+    "fonte": {
+      "paginas_livro": [
+        138
+      ],
+      "paginas_pdf": [
+        137
+      ]
+    },
+    "texto": "Item maravilhoso, comum Ao segurar esta esfera você pode usar uma ação para determinar se é de manhã, tarde ou noite. Esta propriedade funciona apenas no Plano Material.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "ESFERA DO TEMPO",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-espada-lunar",
+    "nome": "Espada lunar",
+    "fonte": {
+      "paginas_livro": [
+        138
+      ],
+      "paginas_pdf": [
+        137
+      ]
+    },
+    "texto": "Arma (qualquer espada), comum Na escuridão a lâmina desembainhada desta espada emana luar, criando luz brilhante em um raio de 4,5 metros e luz fraca por mais 4,5 metros.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "ESPADA LUNAR",
+    "raridade": "comum",
+    "tipo": "Arma (qualquer espada)",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-flecha-inquebravel",
+    "nome": "Flecha inquebrável",
+    "fonte": {
+      "paginas_livro": [
+        138
+      ],
+      "paginas_pdf": [
+        137
+      ]
+    },
+    "texto": "Item maravilhoso, comum Esta flecha não se quebra, exceto se inserida em um campo antimagia.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "FLECHA INQUEBRÁVEL",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-gota-de-nutricao",
+    "nome": "Gota de nutrição",
+    "fonte": {
+      "paginas_livro": [
+        138
+      ],
+      "paginas_pdf": [
+        137
+      ]
+    },
+    "texto": "Item maravilhoso, comum Esta miçanga esponjosa, sem gosto e gelatinosa se dissolve em sua língua e fornece alimentação como 1 dia de provisões.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "GOTA DE NUTRIÇÃO",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-gota-de-refrescancia",
+    "nome": "Gota de refrescância",
+    "fonte": {
+      "paginas_livro": [
+        138
+      ],
+      "paginas_pdf": [
+        137
+      ]
+    },
+    "texto": "Item maravilhoso, comum Esta miçanga esponjosa, sem gosto e gelatinosa se dissolve em meio liquido, transformando até meio litro desse líquido em água fresca e gelada. A gota não tem efeito em líquidos mágicos ou danosos, como veneno.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "GOTA DE REFRESCÂNClA",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-grimorio-duradouro",
+    "nome": "Grimório duradouro",
+    "fonte": {
+      "paginas_livro": [
+        138
+      ],
+      "paginas_pdf": [
+        137
+      ]
+    },
+    "texto": "Item maravilhoso, comum Este grimório, assim como tudo que está escrito em suas páginas, não pode ser danificado por fogo ou imersão em água. Além disso, o grimório não se deteriora com o tempo.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "GRIMÓRIO DURADOURO",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-instrumento-da-escrita",
+    "nome": "Instrumento da escrita",
+    "fonte": {
+      "paginas_livro": [
+        138
+      ],
+      "paginas_pdf": [
+        137
+      ]
+    },
+    "texto": "Item maravilhoso, comum (requer sintonização) Este instrumento musical tem 3 cargas. Ao tocá- lo você pode usar uma ação para gastar 1 carga do instrumento e escrever uma mensagem mágica em um objeto ou superfície não-mágicos que você possa ver dentro a até 9 metros de distância. A mensagem pode ter até seis palavras e é escrita em um idioma que você conheça. Se você é um bardo, você pode escrever uma sétima palavra e optar se deseja que a mensagem brilhe suavemente, permitindo que seja vista em escuridão não-mágica. Conjurar dissipar magia sobre ela apaga a mensagem. Do contrário a mensagem desaparece em 24 horas. O instrumento recupera diariamente todas as cargas gastas ao amanhecer.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "INSTRUMENTO DA ESCRITA",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": true
+  },
+  {
+    "id": "item-instrumento-de-ilusoes",
+    "nome": "Instrumento de ilusões",
+    "fonte": {
+      "paginas_livro": [
+        139
+      ],
+      "paginas_pdf": [
+        138
+      ]
+    },
+    "texto": "Item maravilhoso, comum (requer sintonização) Ao tocar este instrumento musical, você pode criar efeitos visuais ilusórios inofensivos em uma esfera com raio de 1,5 metros ao redor do instrumento. Se você é um bardo, este raio aumenta para 4,5 metros. Exemplos de efeitos incluem notas musicais ilusórias, um dançarino espectral, borboletas, ou neve caindo suavemente. Os efeitos mágicos não têm substância nem emitem sons, e são obviamente ilusórios. Os efeitos terminam quando você pára de tocar.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "INSTRUMENTO DE ILUSÕES",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": true
+  },
+  {
+    "id": "item-mastro-da-diminuicao",
+    "nome": "Mastro da diminuição",
+    "fonte": {
+      "paginas_livro": [
+        139
+      ],
+      "paginas_pdf": [
+        138
+      ]
+    },
+    "texto": "Item maravilhoso, comum Ao segurar este mastro de 3 metros você pode falar uma palavra de comando e transformá-lo em um bastão de 30 centímetros, facilitando seu armazenamento. O peso do mastro não se altera. Você pode uma palavra de comando diferente para reverter o bastão ao mastro; no entanto, o bastão irá se alongar somente se há espaço disponível ao redor.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "MASTRO DA DIMINUIÇÃO",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-mastro-da-pescaria",
+    "nome": "Mastro da pescaria",
+    "fonte": {
+      "paginas_livro": [
+        139
+      ],
+      "paginas_pdf": [
+        138
+      ]
+    },
+    "texto": "Item maravilhoso, comum Ao segurar este mastro de 3 metros você pode falar uma palavra de comando e transformá-lo em uma vara de pesca com anzol, linha e molinete. Falar a palavra de comando novamente a transforma de volta a em um mastro de 3 metros normal.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "MASTRO DA PESCARIA",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-municao-colossal",
+    "nome": "Munição colossal",
+    "fonte": {
+      "paginas_livro": [
+        139
+      ],
+      "paginas_pdf": [
+        138
+      ]
+    },
+    "texto": "Arma (qualquer munição), comum Esta munição dá uma pancada assombrosa. Uma criatura atingida por ela deve passar em um teste CD 10 de Força ou ser derrubada.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "MUNIÇÃO COLOSSAL",
+    "raridade": "comum",
+    "tipo": "Arma (qualquer munição)",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-olho-de-ersatz",
+    "nome": "Olho de Ersatz",
+    "fonte": {
+      "paginas_livro": [
+        139
+      ],
+      "paginas_pdf": [
+        138
+      ]
+    },
+    "texto": "Item maravilhoso, comum (requer sintonização) Este olho artificial substitui um olho real que foi perdido ou removido. Enquanto o olho de ersatz estiver em sua cavidade ocular, ele só pode ser retirado por você, e você pode ver pela pequena orbe como se fosse um olho normal.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "ÜLHO DE ERSATZ",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": true
+  },
+  {
+    "id": "item-perfume-do-encantamento",
+    "nome": "Perfume do encantamento",
+    "fonte": {
+      "paginas_livro": [
+        139
+      ],
+      "paginas_pdf": [
+        138
+      ]
+    },
+    "texto": "Item maravilhoso, comum Este minúsculo frasco contém perfume mágico, suficiente para um uso. Você pode usar uma ação para aplicar o perfume em si e seus efeitos duram por 1 hora. Por essa duração você tem vantagem em testes de Carisma direcionados a humanoides com nível de desafio 1 ou menor. Criaturas sujeitas aos efeitos do perfume não se dão conta que foram influenciados por mágica.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "PERFUME DO ENCANTAMENTO",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-roupas-do-remendo",
+    "nome": "Roupas do remendo",
+    "fonte": {
+      "paginas_livro": [
+        139
+      ],
+      "paginas_pdf": [
+        138
+      ]
+    },
+    "texto": "Item maravilhoso, comum Esta elegante roupa de viajante é capaz de reparar se magicamente para neutralizar o desgaste diário. Fragmentos da roupa que sejam destruídos não podem ser reparados desta forma. FLECHAS INOUEBRÂVEIS",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "ROUPAS DO REMENDO",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-rubi-do-mago-da-guerra",
+    "nome": "Rubi do mago da guerra",
+    "fonte": {
+      "paginas_livro": [
+        139
+      ],
+      "paginas_pdf": [
+        138
+      ]
+    },
+    "texto": "Item maravilhoso, comum (requer sintonização por um conjurador) Entalhado com runas arcanas, este rubi de 2,5 centimeotros de diámetro permite a você usar uma arma simples ou marcial como foco arcano de suas magias. Para que esta propriedade funcione você deve encravar o rubi na arma, pressionando os objetos um ao outro por pelo menos 10 minutos. O rubi não pode ser removido posteriormente, exceto se você usar uma ação para desacoplá-lo ou se a arma for destruída. Nem mesmo um campo antimagia é capaz de retirá-lo. No entanto, o rubi cairá da arma se sua sintonização com a gema terminar.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "RUBI DO MAco DA GUERRA",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": true
+  },
+  {
+    "id": "item-trombeta-da-audicao",
+    "nome": "Trombeta da audição",
+    "fonte": {
+      "paginas_livro": [
+        139
+      ],
+      "paginas_pdf": [
+        138
+      ]
+    },
+    "texto": "Item maravilhoso, comum Ao segurar este item em seu ouvido, a trombeta suprime efeitos da condição surdo sobre você, permitindo-o ouvir normalmente.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "TROMBETA DA AUDIÇÃO",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-varinha-carrancuda",
+    "nome": "Varinha carrancuda",
+    "fonte": {
+      "paginas_livro": [
+        139
+      ],
+      "paginas_pdf": [
+        138
+      ]
+    },
+    "texto": "Varinha, comum Esta varinha tem 3 cargas. Ao segurá-la você pode usar uma ação para gastar 1 das cargas e selecionar um humanoide a até 9 metros de distância que você possa ver. O alvo deve passar em um teste CD 1 O de Carisma ou ser forçado a ficar carrancudo por 1 minuto. A varinha recupera diariame t todas as 'Cargas gastas ao amanhecer. e:você ga-Star a últiluacarga, role um d20. Em um resuftado 1, a varinha se transfouma em uma -varinha $onidente.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "VARINHA CARRANCUDA",
+    "raridade": "comum",
+    "tipo": "Varinha",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-varinha-da-pirotecnia",
+    "nome": "Varinha da pirotecnia",
+    "fonte": {
+      "paginas_livro": [
+        140
+      ],
+      "paginas_pdf": [
+        139
+      ]
+    },
+    "texto": "Varinha, comum Esta varinha tem 7 cargas. Ao segurá-la você pode usar uma ação para gastar 1 das cargas e criar uma explosão inofensiva de luzes multicoloridas em um ponto que você possa ver a até 18 metros de distância. A explosão é acompanhada de ruídos estalidos que podem ser ouvidos a até 90 metros. A luz ilumina como uma tocha, mas dura apenas um segundo. A varinha recupera diariamente l d6 + 1 cargas gastas ao amanhecer. Se você gastar a última carga, role um d20. Em um resultado 1 , a varinha irrompe em um show pirotécnico inofensivo, sendo destruída.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "VARINHA DA PIROTECN I .A",
+    "raridade": "comum",
+    "tipo": "Varinha",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-varinha-da-regencia",
+    "nome": "Varinha da regência",
+    "fonte": {
+      "paginas_livro": [
+        140
+      ],
+      "paginas_pdf": [
+        139
+      ]
+    },
+    "texto": "Varinha, comum Esta varinha tem 3 cargas. Ao segurá-la você pode usar uma ação para gastar 1 das cargas e criar música orquestral ao agitá-la. A música pode ser ouvida a uma distância de até 1 8 metros e termina quando você para de agitar a varinha. A varinha recupera diariamente todas as cargas gastas ao amanhecer. Se você gastar a última carga, role um d20. Em um resultado 1 , um som triste de tuba toca enquanto a varinha se desintegra em poeira, sendo destruída.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "VARIN H A DA REGÊNCI A",
+    "raridade": "comum",
+    "tipo": "Varinha",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-varinha-sorridente",
+    "nome": "Varinha sorridente",
+    "fonte": {
+      "paginas_livro": [
+        140
+      ],
+      "paginas_pdf": [
+        139
+      ]
+    },
+    "texto": "Varinha, comum Esta varinha tem 3 cargas. Ao segurá-la você pode usar uma ação para gastar 1 das cargas e selecionar um humanoide a até 9 metros de distância que você possa ver. O alvo deve passar em um teste CD 1 O de Carisma ou ser forçado a sorrir por 1 minuto. A varinha recupera diariamente todas as cargas gastas ao amanhecer. Se você gastar a última carga, role um d20. Em um resultado 1 , a varinha se transforma em uma varinha carrancuda.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "VARI NHA SO RRI DENTE",
+    "raridade": "comum",
+    "tipo": "Varinha",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-vaso-do-despertar",
+    "nome": "Vaso do despertar",
+    "fonte": {
+      "paginas_livro": [
+        140
+      ],
+      "paginas_pdf": [
+        139
+      ]
+    },
+    "texto": "Item maravilhoso, comum Se você plantar um arbusto comum neste vaso de barro de 4,5 quilos, e deixá-lo crescer por 30 dias, ao término desse prazo o arbusto transforma-se magicamente em um arbusto desperto (ver o Manual dos Monstros para estatísticas) . Quando o arbusto desperta, ele é amigável com você. Sem comandos seus, ele não faz nada.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "VASO DO D ESPE RTAR",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  },
+  {
+    "id": "item-vela-das-profundezas",
+    "nome": "Vela das profundezas",
+    "fonte": {
+      "paginas_livro": [
+        140
+      ],
+      "paginas_pdf": [
+        139
+      ]
+    },
+    "texto": "Item maravilhoso, comum A chama desta vela não se extingue ao ser imersa em água. Ela emana luz e calor como uma vela normal.",
+    "status_revisao": "revisar_ocr",
+    "nome_ocr": "VELA DAS PROFU N D E ZAS",
+    "raridade": "comum",
+    "tipo": "Item maravilhoso",
+    "requer_sintonizacao": false
+  }
+]

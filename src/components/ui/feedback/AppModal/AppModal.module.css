@@ -105,6 +105,9 @@
   max-height: calc(100dvh - max(var(--spacing-lg), env(safe-area-inset-top)) - max(var(--spacing-lg), env(safe-area-inset-bottom)));
 }
 
+/* Card lateral à esquerda: espelho do da direita. */
+.aside.asideStart { right: auto; left: max(var(--spacing-lg), env(safe-area-inset-left)); }
+
 /* Tela cheia: alto no desktop; no celular cobre tudo, inclusive barra e navegação. */
 .dialog.dialogFull { height: min(52rem, 100%); max-width: 40rem; }
 @media (max-width: 640px) {

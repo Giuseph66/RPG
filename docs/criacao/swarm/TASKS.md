@@ -341,7 +341,7 @@ Arquivos abaixo são caminhos PROPOSTOS, não criados nesta etapa. `**` inclui a
 - Arquivos próprios: `src/features/character/sheet/**`; integração autorizada em `src/app/router.tsx`.
 - Testes: Validação autorizada em 15/12/2026.
 - Critério de aceite: PDF exportado a partir do formulário original. Botão após o inventário, largura total no celular e alinhado à esquerda no desktop.
-- Evidência: download do AcroForm original preenchido via `pdf-lib` no navegador, com autorização do usuário. Chromium confirmou botão após o inventário, à esquerda em 1280 px e com largura disponível inteira em 390 px. PDF de exemplo com três páginas, nome, moedas e PV validados. Conjuração e excedentes verificados separadamente com dados de exemplo.
+- Evidência: download do AcroForm original preenchido via `pdf-lib` no navegador. Chromium confirmou botão após inventário e responsividade. Exportação respeita `hideRace`, `hideClass` e `hideBackground`; tendências são localizadas em português, por exemplo `true-neutral` → `Neutro`. Typecheck passou e teste focal passou 17/17.
 - Handoff: 27 testes focados e build passaram. Chromium validou equipamento sem estado, proficiências em português e Monge / Caminho da Sombra com Sabedoria. Prévia de quatro páginas revisada; texto longo continua em páginas com o mesmo cabeçalho. Caminho da rota devolvido a UI-002. Passo principal: 05.
 
 ## SPELL-001 — Catálogo de magias e acesso
@@ -367,10 +367,10 @@ Arquivos abaixo são caminhos PROPOSTOS, não criados nesta etapa. `**` inclui a
 
 - ID: `ITEM-001`
 - Título: Catálogo de equipamentos.
-- Status: `DONE` — catálogo Luna aceito: 4 testes focais e typecheck passaram; wiring delegado ao owner DATA-002.
+- Status: `DONE` — checksum publicado atualizado; validação do pack passou em 17/12/2026.
 - Responsável: `/root/build_equipment_content`.
 - Lane/modelo/esforço: Codex `gpt-5.6-luna` / `high`; Claude Code indisponível.
-- Reserva/heartbeat: Luna reservada em `2026-09-11T17:41:00-04:00`.
+- Reserva/heartbeat: handoff temporário para o manifesto concluído em `2026-12-17`; caminho devolvido a DATA-002.
 - Prioridade: P1.
 - Dependências: DATA-002.
 - Bloqueia: CHAR-001, ITEM-002, COMP-001.
@@ -380,7 +380,9 @@ Arquivos abaixo são caminhos PROPOSTOS, não criados nesta etapa. `**` inclui a
 - Arquivos proibidos: todo caminho fora dos arquivos próprios, inclusive documentos canônicos de contratos, outras features, catálogos e configurações; mudança cruzada via handoff. O agente não altera este registro diretamente: coordenador é o único escritor do status.
 - Critério de aceite: Propriedades de armas e fórmulas de armadura são dados tipados; escudo separado; unidades/moedas explícitas; itens não existem como estados globais mutáveis.
 - Testes: IDs/propriedades válidas, unidade de peso, valor monetário, referência de proficiência e fórmula de armadura.
-- Handoff: entregar exports públicos/contratos usados, arquivos tocados, casos provados com comandos/resultados, limitações e pendências ao coordenador; consumidores destravados somente após revisão e `DONE`: CHAR-001, ITEM-002, COMP-001. Passo principal: 11.
+- Evidência: nome canônico de `leather-armor` agora é `Armadura de couro`; teste de catálogo valida nome e busca por “armadura”. Focal 4/4.
+- Correção complementar: checksum `equipment` atualizado de `dc3203c4` para `b7536b8a`; validação do pack 13/13 e integração do pack 4/4.
+- Handoff: correção integrada. Consumidores seguem liberados: CHAR-001, ITEM-002, COMP-001. Passo principal: 11.
 
 ## ITEM-002 — Domínio de inventário e equipamento
 

@@ -151,6 +151,7 @@ export interface DefinitionBase {
 
 export type Prerequisite =
   | { readonly kind: "min-ability-score"; readonly ability: Ability; readonly score: number }
+  | { readonly kind: "race-or-subrace"; readonly ids: readonly EntityId[]; readonly allowSmall?: true }
   | { readonly kind: "min-total-level"; readonly level: number }
   | { readonly kind: "min-class-level"; readonly classRef: DefinitionRef; readonly level: number }
   | { readonly kind: "has-proficiency"; readonly proficiencyRef: DefinitionRef }
@@ -224,7 +225,8 @@ export type RuleModifierTarget =
   | { readonly kind: "ability-score"; readonly ability: Ability }
   | { readonly kind: "ability-modifier"; readonly ability: Ability }
   | { readonly kind: "ability-check"; readonly ability?: Ability }
-  | { readonly kind: "attack-roll" }
+  /** Sem `weapon`, vale para toda jogada de ataque; com `weapon`, só para ataques com arma desse tipo (ex.: Arquearia: "ranged"). */
+  | { readonly kind: "attack-roll"; readonly weapon?: "melee" | "ranged" }
   | { readonly kind: "skill"; readonly skill: Skill }
   | { readonly kind: "saving-throw"; readonly ability: Ability }
   | { readonly kind: "armor-class" }
