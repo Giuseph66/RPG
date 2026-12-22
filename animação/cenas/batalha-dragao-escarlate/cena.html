@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>Batalha contra o Dragão Vermelho Escarlate</title>
+<style>body{margin:0;background:#000;display:grid;place-items:center;min-height:100vh}canvas{max-width:100vw;max-height:100vh}</style>
+<canvas id="tela" width="1920" height="1080"></canvas>
+<script type="module">
+const q = new URLSearchParams(location.search), w = q.get('w');
+const envia = (p, b) => fetch(p, { method: 'POST', body: b });
+addEventListener('error', (e) => w && envia('/erro', e.message + ' ' + (e.error?.stack ?? '')));
+try {
+  const { criar, FPS } = await import('./' + (q.get('cena') ?? 'cena') + '.mjs');
+  const dados = await (await fetch('/dados.json')).json();
+  await Promise.all([['Cinzel', 'cinzel-latin-700-normal', 700], ['Alegreya', 'alegreya-latin-500-normal', 500], ['Alegreya', 'alegreya-latin-800-normal', 800]].map(async ([n, f, w]) => document.fonts.add(await new FontFace(n, `url(./fontes/${f}.woff2)`, { weight: String(w) }).load())));
+  const esc = +(q.get('esc') ?? 1), tela = document.getElementById('tela');
+  tela.width = 1920 * esc; tela.height = 1080 * esc;
+  const c = tela.getContext('2d', { willReadFrequently: true });
+  const filme = criar(dados, tela.width, tela.height);
+  if (q.get('info')) { await envia('/info', JSON.stringify({ quadros: filme.quadros, fps: FPS, planos: filme.planos, sons: filme.sons, falas: filme.falas })); await envia('/fim?w=' + w, ''); }
+  else if (w !== null) {
+    for (const n of q.get('lista').split(',').map(Number)) {
+      try { filme.quadro(c, n); } catch (e) { await envia('/erro', `quadro ${n}: ${e.stack}`); }
+      const b = await new Promise((ok) => tela.toBlob(ok, 'image/jpeg', 0.96));
+      await envia('/quadro?n=' + n, b);
+    }
+    await envia('/fim?w=' + w, '');
+  } else { const t0 = performance.now(); const loop = () => { filme.quadro(c, Math.floor((performance.now() - t0) / 1000 * FPS) % filme.quadros); requestAnimationFrame(loop); }; loop(); }
+} catch (e) { if (w) { await envia('/erro', e.stack); await envia('/fim?w=' + w, ''); } else throw e; }
+</script>
