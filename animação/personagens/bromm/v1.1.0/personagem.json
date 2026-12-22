@@ -121,9 +121,9 @@
     "combate": "confirmado (usuário) + ficha"
   },
   "referencias": [
-    "referencias/Bromm1.png",
-    "referencias/Bromm2.png",
-    "referencias/Bromm3.png"
+    "referencias/Bromm/Imagem/Bromm1.png",
+    "referencias/Bromm/Imagem/Bromm2.png",
+    "referencias/Bromm/Imagem/Bromm3.png"
   ],
   "historico": [
     {

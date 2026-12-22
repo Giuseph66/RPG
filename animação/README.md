@@ -5,7 +5,7 @@
 | `personagens/` | Uma imagem por personagem (arte final / model sheet) |
 | `roteiro/personagens/` | Fichas narrativas: personalidade, voz, arco |
 | `roteiro/sessoes/` | Roteiro por sessão de jogo |
-| `referencias/` | Imagens e prompts de referência para gerar personagens |
+| [referencias/](referencias/AGENTS.md) | Imagens, transcrições e relatos por personagem e sessão. Leia as instruções antes de organizar um enredo. |
 | `cenarios/` | Fundos e locais |
 | `cenas/` | Cenas animadas em código (roteiro, câmera, efeitos, tela de mesa, som, vozes) |
 | `criaturas/` | Bestiário desenhado |

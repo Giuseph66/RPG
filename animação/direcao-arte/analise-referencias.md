@@ -1,6 +1,6 @@
 # Análise das referências
 
-Pasta: `referencias/` — 17 arquivos, 8 personagens de jogadores.
+Imagens em `referencias/<Personagem>/Imagem/` — 17 arquivos de 7 personagens de jogadores.
 
 ## Natureza das referências
 
@@ -55,7 +55,7 @@ Adotar o mesmo formato nas fichas, acrescentando a vista 3/4.
 
 ## Observações
 
-- `Kiran1.jpeg` e `Kiran2.jpeg` são **o mesmo arquivo** (bytes idênticos).
+- [Kiran1.jpeg](../referencias/Kiran/Imagem/Kiran1.jpeg) e [Kiran2.jpeg](../referencias/Kiran/Imagem/Kiran2.jpeg) são **o mesmo arquivo** (bytes idênticos).
   Provavelmente faltou a segunda imagem.
 - Bromm tem cenário (floresta litorânea) — útil para a regra "cenário mais
   detalhado que personagem".

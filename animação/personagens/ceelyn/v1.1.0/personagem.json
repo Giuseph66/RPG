@@ -131,10 +131,10 @@
     "combate": "confirmado (usuário) + ficha"
   },
   "referencias": [
-    "referencias/Ceelyn1.png",
-    "referencias/Ceelyn2.png",
-    "referencias/Ceelyn3.png",
-    "referencias/Ceelyn4.png"
+    "referencias/Ceelyn/Imagem/Ceelyn1.png",
+    "referencias/Ceelyn/Imagem/Ceelyn2.png",
+    "referencias/Ceelyn/Imagem/Ceelyn3.png",
+    "referencias/Ceelyn/Imagem/Ceelyn4.png"
   ],
   "historico": [
     {

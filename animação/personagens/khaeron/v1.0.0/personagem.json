@@ -145,10 +145,10 @@
     "equipamento": "referencia"
   },
   "referencias": [
-    "referencias/Khaeron1.png",
-    "referencias/Khaeron2.png",
-    "referencias/Khaeron3.png",
-    "referencias/Khaeron4.png"
+    "referencias/Khaeron/Imagem/Khaeron1.png",
+    "referencias/Khaeron/Imagem/Khaeron2.png",
+    "referencias/Khaeron/Imagem/Khaeron3.png",
+    "referencias/Khaeron/Imagem/Khaeron4.png"
   ],
   "historico": [
     {
