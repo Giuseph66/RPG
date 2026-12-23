@@ -6,6 +6,16 @@
 
 Guarde cada TXT intacto em [Transcrições/](Transcrições/). Liste aqui o nome original e o link da cópia antes de organizar as sessões.
 
+| Arquivo | Origem | Cobre |
+|---|---|---|
+| [001.txt](Transcrições/001.txt) | Áudio da jogadora no WhatsApp, 22/12/2026, 12h53 (transcrição automática) | antecedentes, 01, 02 e parte da 03 |
+| [002.txt](Transcrições/002.txt) | Áudio da jogadora no WhatsApp, 22/12/2026, 13h12 (transcrição automática) | fim da 03, 05 e trecho pendente |
+
+## Fora das sessões
+
+- [Antecedentes](antecedentes.md): antes da campanha
+- [Pendências](pendencias.md): trechos sem sessão confirmada, dúvidas e palavras trocadas na transcrição
+
 ## Sessões
 
 Cada relato indica o estado da coleta. A existência da pasta não comprova participação.
