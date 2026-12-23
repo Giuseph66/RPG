@@ -9,6 +9,8 @@ Use a V5 da Batalha do Dragão Escarlate como referência de som aprovada pelo u
 Ouça o vídeo, depois as falas isoladas e as audições. Preserve as boas interpretações, corrija só os trechos problemáticos e compare o resultado no MP4. A remontagem local reutiliza arquivos e dispensa chave, API e novos créditos. Se faltar interpretação ou texto, identifique os IDs a regravar e respeite a autorização de gasto vigente.
 
 ## Dublagem (local, gratuita)
+VoiceStudio 0.6.2 instalado na máquina do usuário. O motor OmniVoice GGUF Q4_K_M usa a Intel Iris Xe via Vulkan e pode ser executado diretamente, mesmo com a interface fechada. Para testes de fala inédita, consulte [voicestudio-local.md](../../../../skill/rpg-visual-studio/references/voicestudio-local.md). Mantenha as vozes de cada personagem consistentes, use os WAVs aprovados e preserve a mixagem V5. Quando usar o motor local, execute uma geração por vez e deixe o processo encerrar para liberar memória. Se iniciar a interface ou servidor exclusivamente para uma tarefa, encerre após terminar; preserve sessões abertas pelo usuário.
+
 Kokoro-82M gera a voz-base em português do Brasil; Qwen3-TTS 1.7B Base grava as falas com ela; faster-whisper confere. As vozes são sintéticas: não clone pessoas reais sem consentimento.
 
 - Vozes do elenco: `personagens/vozes/vozes.json` (voz, tom, velocidade) e `personagens/vozes/amostras/`. São as mesmas em todas as cenas. Personagem novo: acrescente ali e rode `vozes_base.py`.
